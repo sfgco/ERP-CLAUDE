@@ -7,6 +7,8 @@ import {
   type CreateOffboardingInput,
   type EosPolicy,
   type EosReason,
+  type OffboardingEventType,
+  type OffboardingTransition,
   type PregnancyRecordInput,
   type ResignInput,
   type SettlementLineCode,
@@ -84,7 +86,8 @@ export async function eosPolicy(): Promise<{ policy: EosPolicy; provisional: boo
   const m = await getSettingMeta('hr.eos');
   return { policy: m.value, provisional: m.provisional };
 }
-async function event(o: { _id: unknown }, type: string, actor: Actor, data: Record<string, unknown> = {}, session?: ClientSession) {
+/** One row of the end-of-service log; its `type` is one the screen names (OFFBOARDING_EVENT_TYPES — QA-b HR-2). */
+async function event(o: { _id: unknown }, type: OffboardingEventType, actor: Actor, data: Record<string, unknown> = {}, session?: ClientSession) {
   await OffboardingEvent.create([{ offboardingId: o._id, type, actorUserId: actor.userId, actorEmail: actor.email, ...data }], { session });
 }
 async function managerUserIdOf(employee: EmployeeDoc): Promise<string | undefined> {
@@ -331,7 +334,7 @@ export interface TransitionOpts {
   postponedUntil?: string;
   lastWorkingDay?: string;
 }
-export async function transitionOffboarding(o: OffboardingDoc, code: string, opts: TransitionOpts): Promise<OffboardingDoc> {
+export async function transitionOffboarding(o: OffboardingDoc, code: OffboardingTransition, opts: TransitionOpts): Promise<OffboardingDoc> {
   const def = await getWorkflow('hr_offboarding');
   const { policy } = await eosPolicy();
   const employee = await Employee.findById(o.employeeId);

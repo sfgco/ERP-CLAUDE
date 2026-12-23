@@ -414,7 +414,9 @@
     "listSeparator": "، ",
     "number": "#",
     "deleteConfirm": "هل تريد الحذف؟",
-    "loadFailed": "تعذّر التحميل"
+    "loadFailed": "تعذّر التحميل",
+    "unknownValue": "غير معروف",
+    "systemActor": "النظام"
   },
   "whoseData": {
     "label": "عرض بيانات",
@@ -5440,6 +5442,27 @@
       "contracted": "تم التعاقد",
       "onboarded": "تمت المباشرة"
     },
+    "requisitionTransitions": {
+      "submit": "رفع للاعتماد",
+      "return": "إعادة للاستكمال",
+      "approve": "اعتماد",
+      "reject": "رفض",
+      "post": "الإعلان عن الوظيفة",
+      "close": "إغلاق",
+      "cancel": "إلغاء"
+    },
+    "offerTransitions": {
+      "submit": "رفع للاعتماد",
+      "approve": "اعتماد العرض",
+      "reject": "رفض العرض",
+      "send": "إرسال للمرشح",
+      "accept": "تسجيل قبول المرشح",
+      "decline": "تسجيل رفض المرشح",
+      "expire": "انتهاء الصلاحية",
+      "withdraw": "سحب العرض",
+      "contract": "استكمال إجراءات التعاقد",
+      "onboard": "المباشرة"
+    },
     "wagePeriods": {
       "monthly": "شهري",
       "non_monthly": "غير شهري (أسبوعي / يومي / بالقطعة)"
@@ -5496,6 +5519,29 @@
       "custody_return": "استرداد العهد",
       "it_closure": "إغلاق الصلاحيات والحسابات",
       "exit_interview": "مقابلة الخروج"
+    },
+    "eventTypes": {
+      "created": "إنشاء الطلب",
+      "resignation_submitted": "تقديم الاستقالة",
+      "submit": "رفع للمراجعة",
+      "approve": "مراجعة واعتماد الإجراء",
+      "reject": "رفض",
+      "cancel": "إلغاء",
+      "complete": "إقفال — منتهي الخدمة",
+      "accept_resignation": "قبول الاستقالة",
+      "postpone_resignation": "تأجيل قبول الاستقالة",
+      "withdraw_resignation": "العدول عن الاستقالة",
+      "steps_started": "بدء الخطوات الأربع",
+      "settlement_computed": "حساب المخالصة",
+      "settlement_line_edited": "تعديل بند في المخالصة",
+      "settlement_approved": "اعتماد المخالصة",
+      "settlement_paid": "سداد المخالصة",
+      "custody_returned": "استرداد عهدة",
+      "custody_not_returned": "عهدة لم تُسترد",
+      "it_confirmed": "تأكيد إغلاق الصلاحيات والحسابات",
+      "exit_interview": "مقابلة الخروج",
+      "certificate_issued": "إصدار شهادة الخدمة",
+      "gov_exit_recorded": "تسجيل الخروج في التأمينات وقوى"
     },
     "stepDone": "تمت",
     "stepPending": "لم تتم",

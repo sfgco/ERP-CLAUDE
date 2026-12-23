@@ -10,6 +10,14 @@ export const interviewTone: Record<InterviewState, Tone> = { scheduled: 'blue', 
 export const offerTone: Record<OfferState, Tone> = { draft: 'slate', pending_approval: 'amber', approved: 'blue', sent: 'brand', accepted: 'green', declined: 'red', expired: 'slate', withdrawn: 'slate', contracted: 'green', onboarded: 'green' };
 export const offboardingTone: Record<OffboardingState, Tone> = { resignation_submitted: 'amber', resignation_postponed: 'amber', resignation_withdrawn: 'slate', requested: 'slate', under_review: 'amber', approved: 'blue', completed: 'green', rejected: 'red', cancelled: 'slate' };
 export const settlementTone: Record<SettlementState, Tone> = { pending: 'slate', computed: 'amber', approved: 'blue', at_finance: 'brand', paid: 'green' };
+/**
+ * «محضر إبداء أسباب المعارضة» as one line [HR §3.10; art. 80]: its date and summary, '' when the record has no hearing —
+ * the record always carries `hearing` (its files list has a default), and the page read «undefined — undefined» (QA-b HR-2).
+ */
+export const hearingLine = (h: { heldAt?: string; summary?: string; employeeDeclined?: boolean } | null | undefined, declinedWord: string): string => {
+  const line = [h?.heldAt, h?.summary].filter((x): x is string => !!x && !!x.trim()).join(' — ');
+  return line && h?.employeeDeclined ? `${line} (${declinedWord})` : line;
+};
 
 export interface RequisitionRow {
   _id: string;
@@ -163,7 +171,8 @@ export interface OffboardingRow {
   initiatedBy: 'employer' | 'employee' | 'law' | 'mutual';
   art80Case?: string;
   art81Case?: string;
-  hearing?: { heldAt: string; summary: string; employeeDeclined?: boolean };
+  /** Always present on the wire (its files list has a default), empty fields when there was no hearing (QA-b HR-2). */
+  hearing?: { heldAt?: string; summary?: string; employeeDeclined?: boolean };
   art87?: { event: string; eventDate: string; source: string; withinLimit: boolean };
   noticeDate?: string;
   lastWorkingDay: string;

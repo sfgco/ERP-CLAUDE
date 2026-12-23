@@ -8,6 +8,7 @@ import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { useAuth } from '@/lib/auth';
 import { localInputToIso } from '@/lib/dates';
+import { actorLabel, labelOf } from '@/lib/labels';
 import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, cx } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader } from '@/shared/files/FileUploader';
@@ -345,7 +346,7 @@ export function RequisitionPage() {
         <ul className="space-y-1 text-xs text-slate-600">
           {r.stages.map((s) => (
             <li key={s._id}>
-              {formatDateTime(s.at)} — {s.transition}: {s.fromState ?? '—'} → {s.toState} {s.actorEmail ? `(${s.actorEmail})` : ''} {s.reason ? `— ${s.reason}` : ''}
+              {formatDateTime(s.at)} — {labelOf('recruitment.requisitionTransitions', s.transition)}: {labelOf('recruitment.states', s.fromState)} → {labelOf('recruitment.states', s.toState)} {s.actorEmail ? `(${actorLabel(s.actorEmail)})` : ''} {s.reason ? `— ${s.reason}` : ''}
             </li>
           ))}
         </ul>

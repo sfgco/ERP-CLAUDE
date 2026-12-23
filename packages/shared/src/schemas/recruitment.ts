@@ -185,8 +185,11 @@ export const createRequisitionSchema = z.object({
 export type CreateRequisitionInput = z.infer<typeof createRequisitionSchema>;
 export const updateRequisitionSchema = createRequisitionSchema.omit({ draft: true }).partial();
 
+/** The transitions of the `hr_requisition` workflow [HR §3.2] — what its stage log records (`recruitment.requisitionTransitions`, QA-b HR-3). */
+export const REQUISITION_TRANSITIONS = ['submit', 'return', 'approve', 'reject', 'post', 'close', 'cancel'] as const;
+export type RequisitionTransition = (typeof REQUISITION_TRANSITIONS)[number];
 export const requisitionTransitionSchema = z.object({
-  transition: z.enum(['submit', 'return', 'approve', 'reject', 'post', 'close', 'cancel']),
+  transition: z.enum(REQUISITION_TRANSITIONS),
   reason: z.string().trim().max(2000).optional(),
   posting: z
     .object({
@@ -280,6 +283,12 @@ export const createOfferSchema = z.object({
 });
 export type CreateOfferInput = z.infer<typeof createOfferSchema>;
 export const updateOfferSchema = createOfferSchema.omit({ applicantId: true }).partial();
+/**
+ * The transitions of the `hr_offer` workflow [HR §3.2.7–3.2.9] — what its stage log records (`recruitment.offerTransitions`,
+ * QA-b HR-3). `expire` is the system's; `record_gov_registration` of the request body is no transition (no stage row).
+ */
+export const OFFER_TRANSITIONS = ['submit', 'approve', 'reject', 'send', 'accept', 'decline', 'expire', 'withdraw', 'contract', 'onboard'] as const;
+export type OfferTransition = (typeof OFFER_TRANSITIONS)[number];
 export const offerTransitionSchema = z.object({
   transition: z.enum(['submit', 'approve', 'reject', 'send', 'accept', 'decline', 'withdraw', 'contract', 'record_gov_registration', 'onboard']),
   reason: z.string().trim().max(2000).optional(),
