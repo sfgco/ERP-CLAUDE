@@ -200,6 +200,8 @@ export const CORE_ROLES: RoleDefinition[] = [
       { resource: 'exports', actions: ['view', 'create'], scope: 'all' },
       { resource: 'audit', actions: ['view'], scope: 'all' },
       { resource: 'hr.employees', actions: ['view', 'create', 'edit', 'export'], scope: 'all' },
+      // «دعوة الموظفين لتفعيل حساباتهم» [EP §3; DECISIONS §49]: invite, import, re-send, cancel, follow up.
+      { resource: 'hr.invitations', actions: ['view', 'create', 'edit'], scope: 'all' },
       { resource: 'hr.contracts', actions: ['view', 'create', 'edit'], scope: 'all' },
       { resource: 'hr.custody', actions: ['view', 'create', 'edit'], scope: 'all' },
       { resource: 'hr.profile_changes', actions: ['view'], scope: 'all' },
@@ -244,6 +246,7 @@ export const CORE_ROLES: RoleDefinition[] = [
       { resource: 'exports', actions: ['view', 'create'], scope: 'all' },
       { resource: 'audit', actions: ['view'], scope: 'all' },
       { resource: 'hr.employees', actions: ALL_ACTIONS, scope: 'all' },
+      { resource: 'hr.invitations', actions: ALL_ACTIONS, scope: 'all' }, // DECISIONS §49
       { resource: 'hr.contracts', actions: ALL_ACTIONS, scope: 'all' },
       { resource: 'hr.custody', actions: ALL_ACTIONS, scope: 'all' },
       { resource: 'hr.profile_changes', actions: ['view'], scope: 'all' },

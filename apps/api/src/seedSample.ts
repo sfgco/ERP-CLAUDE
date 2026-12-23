@@ -22,6 +22,7 @@ import { seedIt } from './seedIt';
 import { LEGAL_LOGINS, seedLegal } from './seedLegal';
 import { seedGovernance } from './seedGovernance';
 import { BD_DEMO_LOGINS, seedBd } from './seedBd';
+import { seedInvitations } from './seedInvitations';
 import { takeOverModuleTargets } from './core/targets/takeover';
 
 /** One password for every sample account (`pnpm seed`), or one per account (the staging demo: random, returned once). */
@@ -123,6 +124,8 @@ export const SAMPLE_STEPS: SampleStep[] = [
   { key: 'governance', run: () => seedGovernance() },
   // Business Development b1 [BD; DECISIONS §35]: its manager (its member comes from Legal's seed); later slices add samples.
   { key: 'bd', run: (password) => seedBd(password) },
+  // «دعوة الموظفين لتفعيل حساباتهم» [DECISIONS §49]: invented sample people, one invitation in every state.
+  { key: 'invitations', run: (password) => seedInvitations(password) },
   // g6 [GOV §1.4; answer a]: any target row left in a module's old collection is carried into the one store (idempotent).
   { key: 'targets', run: () => takeOverModuleTargets() },
 ];
@@ -138,9 +141,10 @@ export async function seedSampleData(password: SamplePassword): Promise<{
   const hr = results.hr as Awaited<ReturnType<typeof seedHr>>;
   const legalData = results.legal as Awaited<ReturnType<typeof seedLegal>>;
   const bdData = results.bd as Awaited<ReturnType<typeof seedBd>>;
+  const invitations = results.invitations as Awaited<ReturnType<typeof seedInvitations>>;
   // Legal's six demo people are employees too (DECISIONS §33 b).
   return {
-    sampleEmployees: hr.created + legalData.legalPeople + bdData.bdPeople,
+    sampleEmployees: hr.created + legalData.legalPeople + bdData.bdPeople + invitations.created,
     sampleLogins: [
       ...hr.logins,
       ...(legalData.legalPeople ? LEGAL_LOGINS : []),
