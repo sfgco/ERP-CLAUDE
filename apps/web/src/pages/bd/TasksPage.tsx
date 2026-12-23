@@ -59,7 +59,7 @@ export function BdTasksPage() {
         <Card>
           <div className="flex flex-wrap gap-2">
             {BD_TASK_VIEWS.map((v) => (
-              <Button key={v} variant={v === view ? 'primary' : 'secondary'} onClick={() => setSp(v === 'open' ? {} : { view: v }, { replace: true })}>
+              <Button key={v} variant={v === view ? 'primary' : 'secondary'} aria-pressed={v === view} onClick={() => setSp(v === 'open' ? {} : { view: v }, { replace: true })}>
                 {t(`bd.tasks.views.${v}`)}
                 {list.data?.counts[v] !== undefined && <span className="ms-1">({list.data.counts[v]})</span>}
               </Button>

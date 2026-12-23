@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/lib/auth';
+import { isoDatesInText } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { Button } from '@/shared/ui';
@@ -66,7 +67,8 @@ export function LogList({ items }: { items: LogRow[] }) {
           </div>
           <div className="text-xs text-slate-500">
             {e.byName}
-            {e.note && ` — ${e.note}`}
+            {e.note && ` — ${isoDatesInText(e.note, formatDateTime)}`}
+            {e.scheduledAt && ` — ${t('common.appointmentAt', { at: formatDateTime(e.scheduledAt) })}`}
           </div>
         </li>
       ))}

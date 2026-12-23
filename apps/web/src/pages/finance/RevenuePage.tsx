@@ -76,11 +76,11 @@ export function FinRevenuePage() {
         </div>
       )}
       <div className="mb-3 flex flex-wrap gap-2">
-        <Button variant={!val('kind') ? 'primary' : 'secondary'} onClick={() => set('kind', '')}>
+        <Button variant={!val('kind') ? 'primary' : 'secondary'} aria-pressed={!val('kind')} onClick={() => set('kind', '')}>
           {t('fin.inv.allKinds')}
         </Button>
         {FIN_REVENUE_KINDS.map((k) => (
-          <Button key={k} variant={val('kind') === k ? 'primary' : 'secondary'} onClick={() => set('kind', k)}>
+          <Button key={k} variant={val('kind') === k ? 'primary' : 'secondary'} aria-pressed={val('kind') === k} onClick={() => set('kind', k)}>
             {t(`fin.rev.kinds.${k}`)}
           </Button>
         ))}

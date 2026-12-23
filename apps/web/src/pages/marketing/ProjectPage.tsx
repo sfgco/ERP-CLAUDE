@@ -6,6 +6,8 @@ import { Lock } from 'lucide-react';
 import { MKT_PROJECT_STATES, MKT_SEGMENTS } from '@eayni/shared';
 import { get, patch, post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
+import { isoDatesInText } from '@/lib/dates';
+import { labelOf } from '@/lib/labels';
 import { usePrefs } from '@/lib/preferences';
 import {
   Alert,
@@ -386,16 +388,17 @@ export function HistoryList({ items }: { items: HistoryEvent[] }) {
         <li key={e._id} className="rounded-lg border border-slate-100 px-3 py-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-medium text-slate-800">
-              {t(`mkt.history.types.${e.type}`, { defaultValue: e.type })}
+              {labelOf('mkt.history.types', e.type)}
               {e.to &&
                 ['state_changed', 'item_status'].includes(e.type) &&
-                ` → ${t(`mkt.history.values.${e.to}`, { defaultValue: e.to })}`}
+                ` ← ${labelOf('mkt.history.values', e.to)}`}
             </span>
             <span className="text-xs text-slate-500 tabular">{formatDateTime(e.at)}</span>
           </div>
           <div className="text-xs text-slate-500">
             {e.byName}
-            {e.note && ` — ${e.note}`}
+            {e.note && ` — ${isoDatesInText(e.note, formatDateTime)}`}
+            {e.scheduledAt && ` — ${t('mkt.history.publishAt', { at: formatDateTime(e.scheduledAt) })}`}
           </div>
         </li>
       ))}

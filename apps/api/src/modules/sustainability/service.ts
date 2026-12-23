@@ -22,13 +22,13 @@ import { aggregateReceipts, receiptExists } from '../ops/weights/receipts';
 
 export async function logEvent(
   req: AuthedRequest | null,
-  e: { recordType: string; recordId: unknown; type: string; from?: string; to?: string; note?: string; fields?: string[] },
+  e: { recordType: string; recordId: unknown; type: string; from?: string; to?: string; note?: string; fields?: string[]; scheduledAt?: Date },
   session?: ClientSession,
 ): Promise<void> {
   await SusEvent.create([{ ...e, byUserId: req?.auth.user._id, byName: req?.auth.user.displayNameAr ?? 'النظام', at: new Date() }], { session });
 }
 export const eventsOf = async (recordType: string, id: unknown) =>
-  (await SusEvent.find({ recordType, recordId: id }).sort({ at: 1 }).lean()).map((e) => ({ _id: String(e._id), type: e.type, from: e.from ?? null, to: e.to ?? null, note: e.note ?? '', fields: e.fields ?? [], byName: e.byName ?? '', at: e.at }));
+  (await SusEvent.find({ recordType, recordId: id }).sort({ at: 1 }).lean()).map((e) => ({ _id: String(e._id), type: e.type, from: e.from ?? null, to: e.to ?? null, note: e.note ?? '', fields: e.fields ?? [], scheduledAt: e.scheduledAt ?? null, byName: e.byName ?? '', at: e.at }));
 
 export async function assertListValue(key: 'sustainability.sectors' | 'sustainability.regions', value: string | undefined, path: string) {
   if (value === undefined) return;

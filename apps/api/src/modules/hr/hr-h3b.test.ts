@@ -12,7 +12,7 @@ import { CalendarEvent } from '../../core/calendar/model';
 import { Branch, Site } from '../../core/org/model';
 import { Holiday } from '../../core/dates/model';
 import { User } from '../../core/auth/model';
-import { riyadhDate } from '../../core/dates/businessDays';
+import { formatRiyadhDateTime, riyadhDate } from '../../core/dates/businessDays';
 import { HrRequest } from './requests.model';
 import { AttendanceDay, LeaveLedger } from './attendance.model';
 import { addDays } from './attendance.service';
@@ -338,10 +338,15 @@ describe('H3b §3.2 — recruitment: requisition → posting → applicants → 
     expect((await api(dm).post(`/hr/recruitment/requisitions/${rid}/applicants`, { fullNameAr: 'x y', phone: '0559990000', nationality: 'سعودي' })).status).toBe(403);
     // Interviews: a calendar event of type `interview`, the panel is notified, the result uses the policy's criteria and scale.
     const dmUser = await User.findOne({ email: 'dm@eayni.local' });
-    const iv = await api(hro).post(`/hr/recruitment/applicants/${saad._id}/interviews`, { round: 1, scheduledAt: new Date(Date.now() + 2 * DAY).toISOString(), durationMinutes: 45, mode: 'in_person', panelUserIds: [String(dmUser!._id)] });
+    const ivAt = new Date(Date.now() + 2 * DAY).toISOString();
+    const iv = await api(hro).post(`/hr/recruitment/applicants/${saad._id}/interviews`, { round: 1, scheduledAt: ivAt, durationMinutes: 45, mode: 'in_person', panelUserIds: [String(dmUser!._id)] });
     expect(iv.status, JSON.stringify(iv.body)).toBe(201);
     expect(await CalendarEvent.countDocuments({ type: 'interview' })).toBe(1);
     expect(await notifCount('interview.scheduled')).toBe(1);
+    // QA-e: the panel's notice gives the interview's date and time in Riyadh, not the UTC timestamp.
+    const told = (await Notification.findOne({ type: 'interview.scheduled' }).lean())!.bodyAr;
+    expect(told).toContain(formatRiyadhDateTime(new Date(ivAt)));
+    expect(told).not.toMatch(/\d{4}-\d{2}-\d{2}/);
     expect((await Applicant.findById(saad._id))!.stage).toBe('interviewing');
     expect((await api(dm).post(`/hr/recruitment/interviews/${iv.body._id}/result`, { state: 'done', scores: [{ criterion: 'looks', value: 5 }] })).status).toBe(400);
     expect((await api(dm).post(`/hr/recruitment/interviews/${iv.body._id}/result`, { state: 'done', scores: [{ criterion: 'skills', value: 9 }] })).status).toBe(400);

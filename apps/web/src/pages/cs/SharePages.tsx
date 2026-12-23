@@ -57,7 +57,7 @@ export function ShareLogPage() {
             </option>
           ))}
         </Select>
-        <Button variant={f.mine ? 'primary' : 'secondary'} onClick={() => set('mine', f.mine ? '' : 'true')}>
+        <Button variant={f.mine ? 'primary' : 'secondary'} aria-pressed={!!f.mine} onClick={() => set('mine', f.mine ? '' : 'true')}>
           {t('cs.share.mineOnly')}
         </Button>
         {f.customerId && (
