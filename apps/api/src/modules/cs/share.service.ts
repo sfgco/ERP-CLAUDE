@@ -26,6 +26,7 @@ import { csAddContact, csCustomerBase, csListCustomers, csSalesLogMeta, setCusto
 import { certificatesForShare as salesCertificates, contractFileForShare, contractsForShare, requestsForShare } from '../sales/share';
 import { invoiceFileForShare, lastInvoiceForShare } from '../finance/share';
 import { certificatesForShare as susCertificates, weightsForShare } from '../sustainability/share';
+import { transferWeightsForShare } from '../ops/share';
 import { OID, dayEnd, dayStart, logEvent, perm, wide } from './access';
 import { listConversations, reach } from './conversations.service';
 import { CsConversation, CsMessage, CsShareLog } from './model';
@@ -84,7 +85,9 @@ export async function getCustomerFile(req: AuthedRequest, id: string) {
   if (can('weights')) {
     const fromSales = ((data.requests as Awaited<ReturnType<typeof requestsForShare>> | undefined) ?? (await requestsForShare(id))).filter((r) => r.weightKg).map((r) => ({ _id: r._id, number: r.number, receivedOn: r.completedAt, sourceLabel: r.typeAr, totalKg: r.weightKg as number, lines: [] as { materialName: string; weightKg: number }[] }));
     const fromSus = await weightsForShare(customer.partyId);
-    const rows = [...fromSus, ...fromSales];
+    // QA-f FLW-14: and what Operations collected on the requests Customer Service transferred for this customer.
+    const fromTransfers = await transferWeightsForShare(id);
+    const rows = [...fromTransfers, ...fromSus, ...fromSales];
     data.weights = { rows, totalKg: rows.reduce((s, r) => s + (r.totalKg ?? 0), 0) };
   }
   if (can('certificates')) {
