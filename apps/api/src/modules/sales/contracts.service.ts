@@ -373,10 +373,12 @@ export async function addScheduleEntry(
       },
     },
   );
+  // The planned time is kept as a date; the page shows it in Riyadh time and the reader's calendar (QA-e SUS-2).
   await ContractEvent.create({
     contractId: c._id,
     type: 'schedule_added',
-    note: `${SCHEDULE_KIND_AR[input.kind as keyof typeof SCHEDULE_KIND_AR] ?? input.kind} ${input.plannedAt}`,
+    note: SCHEDULE_KIND_AR[input.kind as keyof typeof SCHEDULE_KIND_AR] ?? input.kind,
+    data: { plannedAt: new Date(input.plannedAt) },
     byUserId: String(req.auth.user._id),
     byEmail: req.auth.user.email,
   });

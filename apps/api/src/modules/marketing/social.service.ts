@@ -204,7 +204,8 @@ export async function scheduleContent(req: AuthedRequest, id: string, input: Sch
     { _id: item._id, state: 'approved' },
     { $set: { scheduledAt: input.scheduledAt, scheduledByUserId: req.auth.user._id, publishAuto: input.auto, publishAccountId: accountId, publishAttempts: 0, nextAttemptAt: null, lastPublishError: null, publishFailedAt: null, publishDueNotifiedAt: null } },
   );
-  await logEvent(req, { recordType: 'content', recordId: item._id, projectId: p._id, type: 'content_scheduled', note: `${item.title} — ${input.scheduledAt.toISOString()}` });
+  // The publish time is kept as a date on the row; the page shows it in Riyadh time and the reader's calendar (QA-e SUS-2).
+  await logEvent(req, { recordType: 'content', recordId: item._id, projectId: p._id, type: 'content_scheduled', note: item.title, scheduledAt: input.scheduledAt });
   await recordAudit(actorFrom(req), { action: 'update', resource: 'marketing.content', resourceId: String(item._id), after: { scheduledAt: input.scheduledAt, auto: input.auto } });
   return { _id: String(item._id), scheduledAt: input.scheduledAt, auto: input.auto };
 }

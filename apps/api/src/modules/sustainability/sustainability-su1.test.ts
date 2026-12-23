@@ -192,6 +192,13 @@ describe('Sustainability SU1 — initiatives [SUS §6]', () => {
     for (const who of [fx.u.sara, fx.u.reem]) expect(await Notification.exists({ userId: who._id, type: 'sustainability.initiative.completed' })).toBeTruthy();
     // Log, stage log, audit and hand-off events.
     expect(seen.body.log.map((l: { type: string }) => l.type)).toEqual(['created', 'ops_review', 'ops_schedule', 'edited', 'ops_start', 'ops_complete']);
+    // QA-e SUS-2: «تحديد الموعد» keeps the appointment as a date on the row (the page formats it), never as text in a
+    // note; Operations reads the same date in the request's history.
+    expect(seen.body.log.find((l: { type: string }) => l.type === 'ops_schedule')).toMatchObject({ scheduledAt: at, note: '' });
+    expect(JSON.stringify(seen.body.log.map((l: { note: string }) => l.note))).not.toMatch(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/);
+    const job = await api(fx.t.majed).get(`/ops/requests/sus_initiative/${id}`);
+    expect(job.status, JSON.stringify(job.body)).toBe(200);
+    expect(job.body.source.log.filter((l: { scheduledAt?: string | null }) => l.scheduledAt)).toEqual([expect.objectContaining({ labelAr: 'مجدول', scheduledAt: at })]);
     expect(await StageLog.countDocuments({ recordType: 'sustainability_initiative' })).toBeGreaterThanOrEqual(4);
     expect(await AuditLog.countDocuments({ resource: 'sustainability.initiatives', action: 'transition' })).toBe(4);
     for (const type of ['sustainability.initiative.scheduled', 'sustainability.initiative.completed', 'sustainability.receipt.recorded']) expect(await OutboxEvent.exists({ type }), type).toBeTruthy();

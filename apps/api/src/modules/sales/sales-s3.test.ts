@@ -467,6 +467,11 @@ describe('Sales S3 — price list, discount matrix, quotes, orders, contracts, i
       .set(auth(t.reem))
       .send({ plannedAt: '2026-12-05T06:00:00.000Z', kind: 'delivery' });
     expect(added.body.schedule).toHaveLength(2);
+    // QA-e SUS-2: «إضافة موعد» keeps the planned time as a date; the note is the kind's name, no timestamp as text.
+    expect(added.body.events.find((e: { type: string }) => e.type === 'schedule_added')).toMatchObject({
+      note: 'تسليم',
+      data: { plannedAt: '2026-12-05T06:00:00.000Z' },
+    });
     const done = await request(app())
       .post(`/api/v1/sales/contracts/${id}/schedule/${added.body.schedule[0]._id}/status`)
       .set(auth(t.reem))

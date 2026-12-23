@@ -145,8 +145,12 @@ describe('Marketing M4 — scheduling and the publish job [MKT-06, §16]', () =>
     expect((await api(fx.t.hind).post(`/marketing/content/${id}/schedule`, { scheduledAt: inMinutes(-5) })).status).toBe(400);
     // No connection yet: automatic is refused, a reminder schedule is accepted.
     expect((await api(fx.t.hind).post(`/marketing/content/${id}/schedule`, { scheduledAt: inMinutes(60), auto: true })).status).toBe(400);
-    const manual = await api(fx.t.hind).post(`/marketing/content/${id}/schedule`, { scheduledAt: inMinutes(60) });
+    const when = inMinutes(60);
+    const manual = await api(fx.t.hind).post(`/marketing/content/${id}/schedule`, { scheduledAt: when });
     expect(manual.body).toMatchObject({ auto: false });
+    // QA-e SUS-2: the project log keeps the publish time as a date (the page formats it); the note is the title only.
+    const logged = (await api(fx.t.hind).get(`/marketing/projects/${fx.projectId}/history`)).body.items.find((e: { type: string }) => e.type === 'content_scheduled');
+    expect(logged).toMatchObject({ note: 'ريلز: طريقة الفرز', scheduledAt: when.toISOString() });
     const listed = (await api(fx.t.lama).get(`/marketing/content?projectId=${fx.projectId}&state=approved`)).body.items[0];
     expect(listed).toMatchObject({ publishAuto: false, canSchedule: false });
     expect(new Date(listed.scheduledAt).getTime()).toBeGreaterThan(Date.now());

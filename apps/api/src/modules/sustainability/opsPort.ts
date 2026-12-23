@@ -116,7 +116,7 @@ function port(kind: SusRequestKind): OpsSourcePort {
         row,
         facts,
         attachmentIds: r.attachmentIds,
-        log: r.log.map((e: { at: Date; byName: string; type: string; to: string | null; note: string }) => ({ at: e.at, byName: e.byName, labelAr: e.to ?? e.type, note: e.note })),
+        log: r.log.map((e: { at: Date; byName: string; type: string; to: string | null; note: string; scheduledAt: Date | null }) => ({ at: e.at, byName: e.byName, labelAr: e.to ?? e.type, note: e.note, scheduledAt: e.scheduledAt })),
         actions,
         sourceLink: `/sustainability/${kind === 'initiative' ? 'initiatives' : 'destruction'}/${id}`,
         extra: { ops: r.ops, receipts: r.receipts, receivedKg: r.receivedKg, materials: r.materialCodes, newFiles: await filesAddedAfterSending(doc) },
