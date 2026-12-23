@@ -6,6 +6,8 @@ import { StageLog } from './core/workflow/model';
 import { loginAs, makeUser } from './test/helpers';
 import { opsApi as api, opsSetup, salesCustomer } from './test/opsFixtures';
 import { upload } from './test/salesFixtures';
+import { day, deptAct, inboxAct, prcSetup, requestBody } from './test/prcFixtures';
+import { PrcRequest } from './modules/procurement/model';
 import { FinCase } from './modules/finance/cases.model';
 import { OpsJob } from './modules/ops/model';
 import { WeightReceipt } from './modules/ops/weights/model';
@@ -393,5 +395,409 @@ describe('QA flows — Sales service request → Finance → Operations → clos
     expect((await move(fx.t.sami, id, 'return_to_sales', { reason: 'تعديل مدة العقد' })).status).toBe(200);
     expect((await move(fx.t.sami, id, 'contract')).status).toBe(200);
     expect((await move(fx.t.sami, id, 'send_to_operations')).status).toBe(409);
+  });
+});
+
+describe('QA flows — Purchase request → Procurement → Finance → supply [PRC §2–§6; FIN §11; EP §9.1]', () => {
+  it('a department manager’s purchase walked to its receipt and the supplier’s payment: the request keeps its number, the department follows every state [PRC §2, §3, §4, §5, §6; FIN §11, §12; EP §9.1]', async () => {
+    const fx = await prcSetup();
+    const { u, t } = fx;
+    let id = '';
+    const dept = (token: string) => api(token).get(`/procurement/requests/${id}`);
+    const inbox = (token: string, action: string, extra: Record<string, unknown> = {}) =>
+      inboxAct(token, 'prc_request', id, { action, values: {}, ...extra });
+    const finAct = (token: string, action: string, extra: Record<string, unknown> = {}) =>
+      api(token).post(`/finance/cases/prc_request/${id}/actions`, { action, ...extra });
+    const stages = async () =>
+      (await StageLog.find({ recordType: 'prc_request', recordId: id }).sort({ at: 1 }).lean()).map(
+        (s) => s.transition,
+      );
+    const toldN = (type: string, user: { _id: unknown }) =>
+      Notification.countDocuments({ type, userId: user._id });
+
+    // ---- 1. The requesting department: «طلب شراء جديد» is raised by its manager [PRC §2; EP §9.1] ---------------------
+    // An employee who is neither the manager nor his named delegate raises nothing.
+    expect((await api(t.omar).post('/procurement/requests', requestBody())).status).toBe(403);
+    const draft = await api(t.khalid).post(
+      '/procurement/requests',
+      requestBody({ estimatedBudgetHalalas: 120_000, notes: 'لتغليف حاويات الملابس' }),
+    );
+    expect(draft.status, JSON.stringify(draft.body)).toBe(201);
+    id = draft.body._id as string;
+    const number = draft.body.number as string;
+    expect(number).toMatch(/^PRQ-\d{4}-\d{5}$/);
+    expect(draft.body).toMatchObject({ state: 'draft', departmentAr: 'التشغيل', requesterName: 'khalid' });
+    expect(
+      await AuditLog.exists({ resource: 'procurement.requests', resourceId: id, action: 'create' }),
+    ).toBeTruthy();
+    // A draft is the department's: Procurement does not see it.
+    expect((await api(t.talal).get(`/procurement/requests/${id}`)).status).toBe(404);
+    const sent = await deptAct(t.khalid, id, { action: 'send' });
+    expect(sent.status, JSON.stringify(sent.body)).toBe(200);
+    expect(sent.body).toMatchObject({ number, state: 'new', stateAr: 'جديد' });
+    id = sent.body._id as string;
+
+    // ---- 2. Hand-off department → Procurement [PRC §2 «يرسل الطلب إلى المشتريات»] -----------------------------------
+    const prcInbox = await api(t.talal).get('/procurement/inbox?source=prc_request');
+    expect(prcInbox.status, JSON.stringify(prcInbox.body)).toBe(200);
+    expect(prcInbox.body.items.map((i: { number: string }) => i.number)).toEqual([number]);
+    for (const p of [u.nasser, u.talal, u.salem])
+      expect(await toldN('procurement.request.received', p)).toBe(1);
+    expect(await toldN('procurement.request.received', u.khalid)).toBe(0);
+    expect(await Outbox.exists({ type: 'procurement.request.sent', aggregateId: id })).toBeTruthy();
+    // The department has no Procurement door.
+    expect((await inbox(t.khalid, 'take')).status).toBe(403);
+
+    // ---- 3. Procurement: take, quotes, comparison, recommendation [PRC §3] ------------------------------------------
+    const taken = await inbox(t.talal, 'take');
+    expect(taken.status, JSON.stringify(taken.body)).toBe(200);
+    expect((await dept(t.khalid)).body).toMatchObject({
+      number,
+      state: 'under_review',
+      stateAr: 'قيد المراجعة',
+      buyerName: 'talal',
+    });
+    const quote = async (partyId: unknown, net: number, deliveryDays: number) =>
+      api(t.talal).post(`/procurement/inbox/prc_request/${id}/quotes`, {
+        supplier: { partyId: String(partyId) },
+        netHalalas: net,
+        vatRateBp: 1500,
+        vatHalalas: Math.round(net * 0.15),
+        totalHalalas: net + Math.round(net * 0.15),
+        deliveryDays,
+        validUntil: day(30),
+        attachmentId: await upload(t.talal, 'quote.pdf'),
+      });
+    // Only Procurement adds quotes.
+    expect(
+      (
+        await api(t.khalid).post(`/procurement/inbox/prc_request/${id}/quotes`, {
+          supplier: { partyId: String(fx.p.paper._id) },
+          netHalalas: 1,
+          vatRateBp: 0,
+          vatHalalas: 0,
+          totalHalalas: 1,
+          deliveryDays: 1,
+          validUntil: day(30),
+          attachmentId: await upload(t.khalid),
+        })
+      ).status,
+    ).toBe(403);
+    expect((await quote(fx.p.paper._id, 100_000, 7)).status).toBe(201);
+    const second = await quote(fx.p.tools._id, 120_000, 3);
+    expect(second.status, JSON.stringify(second.body)).toBe(201);
+    const cheapest = second.body.quotes.find((q: { totalHalalas: number }) => q.totalHalalas === 115_000);
+    const rec = await api(t.talal).post(`/procurement/inbox/prc_request/${id}/recommendation`, {
+      quoteId: cheapest._id,
+      reason: 'الأقل سعراً بمواصفات مطابقة',
+    });
+    expect(rec.status, JSON.stringify(rec.body)).toBe(200);
+    // The department reads the comparison, it does not edit it.
+    expect((await dept(t.khalid)).body.comparison).toEqual([
+      expect.objectContaining({
+        supplierName: 'مؤسسة ورق تجريبية',
+        totalHalalas: 115_000,
+        recommended: true,
+      }),
+      expect.objectContaining({
+        supplierName: 'شركة عدد تجريبية',
+        totalHalalas: 138_000,
+        recommended: false,
+      }),
+    ]);
+
+    // ---- 4. Hand-off Procurement → Finance under the same number [PRC §4; FIN §11] -----------------------------------
+    // Staff prepare; the Procurement manager sends.
+    expect((await inbox(t.talal, 'send_to_finance')).status).toBe(403);
+    const toFin = await inbox(t.nasser, 'send_to_finance', { values: { notes: 'العرض الأقل' } });
+    expect(toFin.status, JSON.stringify(toFin.body)).toBe(200);
+    expect(toFin.body).toMatchObject({ number, state: 'at_finance', stateAr: 'بانتظار اعتماد المالية' });
+    const finRow = (await api(t.shahad).get('/finance/inbox?source=prc_request')).body.items;
+    expect(finRow).toHaveLength(1);
+    expect(finRow[0]).toMatchObject({
+      sourceType: 'prc_request',
+      sourceId: id,
+      number,
+      kind: 'approval_only',
+      departmentAr: 'التشغيل',
+    });
+    expect(finRow[0].sourceAmountHalalas ?? finRow[0].amountHalalas).toBe(115_000);
+    expect(await toldN('procurement.request.sent_to_finance', u.aziz)).toBe(1);
+    expect((await dept(t.khalid)).body).toMatchObject({ state: 'at_finance', finance: { decision: null } });
+
+    // ---- 5. Who may not approve [FIN §12; MKT §10 «لا يعتمد مالياً»] ----------------------------------------------------
+    for (const [who, token] of [
+      ['requester', t.khalid],
+      ['sender', t.nasser],
+      ['buyer', t.talal],
+      ['finance staff', t.shahad],
+      ['system admin', t.admin],
+    ] as const)
+      expect((await finAct(token, 'finance_approve')).status, who).toBe(403);
+    expect((await inbox(t.nasser, 'finance_approve')).status).toBe(403);
+
+    // ---- 6. Finance approves [PRC §4 «معتمد»] -------------------------------------------------------------------------------
+    const approved = await finAct(t.aziz, 'finance_approve', { values: { notes: 'ضمن ميزانية التشغيل' } });
+    expect(approved.status, JSON.stringify(approved.body)).toBe(200);
+    expect(approved.body).toMatchObject({ number, finState: 'approved' });
+    expect((await dept(t.khalid)).body).toMatchObject({
+      number,
+      state: 'approved',
+      finance: { decision: 'approved', approvedHalalas: 115_000, supplierName: 'مؤسسة ورق تجريبية' },
+    });
+    for (const p of [u.khalid, u.talal])
+      expect(await toldN('procurement.request.finance_decided', p)).toBe(1);
+    // FLW-2: khalid's delegate did not prepare this request and cannot open it — he is not told of it either.
+    expect(await toldN('procurement.request.finance_decided', u.turki)).toBe(0);
+    expect((await dept(t.turki)).status).toBe(404);
+    expect(await AuditLog.exists({ resourceId: id, action: 'transition' })).toBeTruthy();
+
+    // ---- 7. Procurement supplies: the order, the supply, the receipt [PRC §5] ----------------------------------------
+    const orderBody = {
+      lines: [{ description: 'أوراق تغليف للحاويات', quantity: 20, unit: 'كرتون', unitPriceHalalas: 5_000 }],
+      vatRatePercent: 15,
+      expectedDeliveryDate: day(7),
+      deliveryPlace: 'مستودع تجريبي',
+    };
+    // The order is the Procurement manager's.
+    expect((await api(t.talal).post(`/procurement/inbox/prc_request/${id}/order`, orderBody)).status).toBe(
+      403,
+    );
+    const o = await api(t.nasser).post(`/procurement/inbox/prc_request/${id}/order`, orderBody);
+    expect(o.status, JSON.stringify(o.body)).toBe(201);
+    const orderId = o.body._id as string;
+    const lineId = o.body.lines[0]._id as string;
+    expect((await dept(t.khalid)).body).toMatchObject({
+      number,
+      state: 'awaiting_supply',
+      order: { number: o.body.number },
+    });
+    expect(await toldN('procurement.order.issued', u.khalid)).toBe(1);
+    expect(
+      (await api(t.talal).post(`/procurement/orders/${orderId}/start`, { note: 'أكد المورد موعد التوريد' }))
+        .status,
+    ).toBe(200);
+    expect((await dept(t.khalid)).body).toMatchObject({ state: 'in_supply', stateAr: 'قيد التوريد' });
+    const receipt = async (token: string, received: number, rejected = 0) =>
+      api(token).post(`/procurement/orders/${orderId}/receipts`, {
+        receivedAt: day(0),
+        lines: [{ lineId, received, rejected }],
+        documentAttachmentIds: [await upload(token, 'receipt.pdf')],
+      });
+    // The department confirms receipts; it does not record them.
+    expect((await receipt(t.khalid, 20)).status).toBe(403);
+    const partial = await receipt(t.talal, 12, 2);
+    expect(partial.status, JSON.stringify(partial.body)).toBe(201);
+    expect((await dept(t.khalid)).body).toMatchObject({
+      state: 'partially_received',
+      stateAr: 'استلام جزئي',
+    });
+    expect(await toldN('procurement.receipt.recorded', u.khalid)).toBe(1);
+    expect(await toldN('procurement.receipt.recorded', u.aziz)).toBe(1);
+    const full = await receipt(t.salem, 10);
+    expect(full.status, JSON.stringify(full.body)).toBe(201);
+    expect(full.body).toMatchObject({ supplyState: 'received', receivedPercent: 100 });
+    expect((await dept(t.khalid)).body).toMatchObject({ number, state: 'received', stateAr: 'تم الاستلام' });
+    expect(await AuditLog.countDocuments({ resource: 'procurement.receipts' })).toBe(2);
+    // The requesting department confirms what arrived — never the recorder.
+    const rows = (await api(t.khalid).get(`/procurement/orders/${orderId}`)).body.receipts.filter(
+      (x: { kind: string }) => x.kind === 'receipt',
+    );
+    expect(
+      (await api(t.talal).post(`/procurement/orders/${orderId}/receipts/${rows[0]._id}/confirm`, {})).status,
+    ).toBe(403);
+    const confirmed = await api(t.khalid).post(
+      `/procurement/orders/${orderId}/receipts/${rows[0]._id}/confirm`,
+      { note: 'وصلت سليمة عدا كرتونين' },
+    );
+    expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);
+    expect(await toldN('procurement.receipt.confirmed', u.talal)).toBe(1);
+
+    // ---- 8. The supplier's invoice to Finance and its payment [PRC §6; FIN §3, §6, §12] ------------------------------
+    const raised = await api(t.talal).post(`/procurement/orders/${orderId}/invoices`, {
+      supplierInvoiceNumber: 'INV-QA-0001',
+      invoiceDate: day(0),
+      dueDate: day(30),
+      netHalalas: 100_000,
+      vatRateBp: 1500,
+      vatHalalas: 15_000,
+      totalHalalas: 115_000,
+      invoiceAttachmentId: await upload(t.talal, 'invoice.pdf'),
+      receiptIds: rows.map((x: { _id: string }) => x._id),
+    });
+    expect(raised.status, JSON.stringify(raised.body)).toBe(201);
+    const invId = raised.body.raised.id as string;
+    expect((await api(t.nasser).post(`/procurement/invoices/${invId}/send`, {})).status).toBe(200);
+    // Finance's file names the purchase it belongs to — the order and the request's own number.
+    const invFile = (await api(t.shahad).get(`/finance/cases/fin_request/${invId}`)).body;
+    expect(invFile.facts.find((f: { labelAr: string }) => f.labelAr === 'أمر الشراء').value).toBe(
+      `${o.body.number} — ${number}`,
+    );
+    const fin = (token: string, action: string, extra: Record<string, unknown> = {}) =>
+      api(token).post(`/finance/cases/fin_request/${invId}/actions`, { action, ...extra });
+    expect((await fin(t.shahad, 'start_review')).status).toBe(200);
+    expect(
+      (
+        await api(t.shahad).put(`/finance/cases/fin_request/${invId}/figures`, {
+          lines: [
+            {
+              expenseTypeCode: 'operational',
+              taxCategory: 'standard',
+              netHalalas: 100_000,
+              vatHalalas: 15_000,
+            },
+          ],
+        })
+      ).status,
+    ).toBe(200);
+    expect((await fin(t.shahad, 'submit_for_approval')).status).toBe(200);
+    // Who typed Finance's figures does not approve them; the Procurement people who raised it do not either.
+    expect((await fin(t.shahad, 'approve')).status).toBe(403);
+    expect((await fin(t.nasser, 'approve')).status).toBe(403);
+    expect((await fin(t.aziz, 'approve')).status).toBe(200);
+    const pay = async (token: string) =>
+      api(token).post(`/finance/cases/fin_request/${invId}/payments`, {
+        amountHalalas: 115_000,
+        paidAt: day(0),
+        method: 'bank_transfer',
+        reference: 'TRF-QA-1',
+        proofAttachmentId: await upload(token, 'transfer.pdf'),
+      });
+    // Segregation of duties [FIN §12]: who approved does not pay; the system admin has no payment door.
+    const byApprover = await pay(t.aziz);
+    expect(byApprover.status).toBe(403);
+    expect(byApprover.body.error.message).toContain('فصل المهام');
+    expect((await pay(t.admin)).status).toBe(403);
+    expect((await pay(t.shahad)).status).toBe(201);
+    const invoicing = (await api(t.nasser).get(`/procurement/orders/${orderId}/invoicing`)).body;
+    expect(invoicing.invoices[0]).toMatchObject({ prcStateAr: 'تم الصرف', paidHalalas: 115_000 });
+    for (const p of [u.talal, u.nasser]) expect(await toldN('finance.request.paid', p)).toBe(1);
+
+    // ---- 9. The end: the department reads the outcome; one record, one number, an append-only log ------------------
+    const end = (await dept(t.khalid)).body;
+    expect(end).toMatchObject({
+      number,
+      state: 'received',
+      finance: { decision: 'approved', approvedHalalas: 115_000 },
+      order: { number: o.body.number },
+    });
+    expect(end.log.length).toBeGreaterThanOrEqual(8);
+    expect(await stages()).toEqual([
+      'send',
+      'take',
+      'send_to_finance',
+      'finance_approve',
+      'issue_order',
+      'start_supply',
+      'receive_partial',
+      'receive_full',
+    ]);
+    expect(await PrcRequest.countDocuments({})).toBe(1);
+    expect(await FinCase.countDocuments({ sourceType: 'prc_request', sourceId: id })).toBe(1);
+  });
+
+  it('FLW-2: the department’s delegate is told only of the purchase requests he can open [PRC §9; EP §15; DECISIONS §31 Q2]', async () => {
+    const fx = await prcSetup();
+    const { u, t } = fx;
+    const toldOf = async (type: string, user: { _id: unknown }, requestId: string) =>
+      Notification.exists({ type, userId: user._id, 'data.requestId': requestId });
+    const opens = async (requestId: string) =>
+      (await api(t.turki).get(`/procurement/requests/${requestId}`)).status;
+    const toFinance = async (requestId: string) => {
+      const q = await api(t.talal).post(`/procurement/inbox/prc_request/${requestId}/quotes`, {
+        supplier: { partyId: String(fx.p.paper._id) },
+        netHalalas: 100_000,
+        vatRateBp: 1500,
+        vatHalalas: 15_000,
+        totalHalalas: 115_000,
+        deliveryDays: 7,
+        validUntil: day(30),
+        attachmentId: await upload(t.talal),
+      });
+      expect(q.status, JSON.stringify(q.body)).toBe(201);
+      await api(t.talal).post(`/procurement/inbox/prc_request/${requestId}/recommendation`, {
+        quoteId: q.body.quotes[0]._id,
+        reason: 'الوحيد',
+      });
+      expect(
+        (await inboxAct(t.nasser, 'prc_request', requestId, { action: 'send_to_finance', values: {} }))
+          .status,
+      ).toBe(200);
+    };
+
+    // khalid raised and sent it; turki, his named delegate, neither prepared nor answered it.
+    const plain = (
+      await deptAct(t.khalid, (await api(t.khalid).post('/procurement/requests', requestBody())).body._id, {
+        action: 'send',
+      })
+    ).body;
+    expect((await inboxAct(t.talal, 'prc_request', plain._id, { action: 'take' })).status).toBe(200);
+    await toFinance(plain._id);
+    expect(
+      (
+        await api(t.aziz).post(`/finance/cases/prc_request/${plain._id}/actions`, {
+          action: 'finance_approve',
+        })
+      ).status,
+    ).toBe(200);
+    // Before the fix turki was told of Finance's decision, and the notice's link answered him 404.
+    expect(await opens(plain._id)).toBe(404);
+    expect(await toldOf('procurement.request.finance_decided', u.turki, plain._id)).toBeFalsy();
+    expect(await toldOf('procurement.request.finance_decided', u.khalid, plain._id)).toBeTruthy();
+    // The same for a refusal by the Procurement manager.
+    const refused = (
+      await deptAct(t.khalid, (await api(t.khalid).post('/procurement/requests', requestBody())).body._id, {
+        action: 'send',
+      })
+    ).body;
+    expect(
+      (
+        await inboxAct(t.nasser, 'prc_request', refused._id, {
+          action: 'procurement_reject',
+          reason: 'يتوفر في المخزون',
+        })
+      ).status,
+    ).toBe(200);
+    expect(await opens(refused._id)).toBe(404);
+    expect(await toldOf('procurement.request.rejected', u.turki, refused._id)).toBeFalsy();
+    expect(await toldOf('procurement.request.rejected', u.khalid, refused._id)).toBeTruthy();
+
+    // While Procurement's completion request is open every delegate may answer it — and every delegate is told.
+    const asked = (
+      await deptAct(t.khalid, (await api(t.khalid).post('/procurement/requests', requestBody())).body._id, {
+        action: 'send',
+      })
+    ).body;
+    expect((await inboxAct(t.talal, 'prc_request', asked._id, { action: 'take' })).status).toBe(200);
+    expect(
+      (
+        await inboxAct(t.talal, 'prc_request', asked._id, {
+          action: 'ask_department',
+          reason: 'أرفقوا المواصفات',
+        })
+      ).status,
+    ).toBe(200);
+    expect(await toldOf('procurement.request.returned', u.turki, asked._id)).toBeTruthy();
+    expect(await opens(asked._id)).toBe(200);
+    expect(
+      (
+        await deptAct(t.turki, asked._id, {
+          action: 'answer',
+          note: 'أُرفقت المواصفات',
+          attachmentIds: [await upload(t.turki, 'specs.pdf')],
+        })
+      ).status,
+    ).toBe(200);
+    // Having answered it, he keeps opening it — and he is told of Finance's decision.
+    await toFinance(asked._id);
+    expect(
+      (
+        await api(t.aziz).post(`/finance/cases/prc_request/${asked._id}/actions`, {
+          action: 'finance_approve',
+        })
+      ).status,
+    ).toBe(200);
+    expect(await opens(asked._id)).toBe(200);
+    expect(await toldOf('procurement.request.finance_decided', u.turki, asked._id)).toBeTruthy();
   });
 });
