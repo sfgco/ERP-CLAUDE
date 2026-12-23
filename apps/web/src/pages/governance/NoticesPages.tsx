@@ -27,8 +27,6 @@ function DeskReaderOnly({ base, children }: { base: Base; children: ReactNode })
   return <>{children}</>;
 }
 
-/** «الإشعارات والتعاميم» [GOV §1.7, §2 «إرسال الإشعارات», §4; DECISIONS §34 Q10–Q13]. */
-
 /** Under a circular's code: the notice's own number, kept as its internal reference (DECISIONS §47 NUM2 G5). */
 function InternalRef({ value }: { value: string }) {
   const { t } = useTranslation();
@@ -38,6 +36,8 @@ function InternalRef({ value }: { value: string }) {
     </p>
   );
 }
+
+/** «الإشعارات والتعاميم» [GOV §1.7, §2 «إرسال الإشعارات», §4; DECISIONS §34 Q10–Q13]. */
 interface NoticeRow {
   _id: string;
   number: string;

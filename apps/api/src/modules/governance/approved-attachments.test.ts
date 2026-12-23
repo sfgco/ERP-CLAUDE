@@ -6,6 +6,7 @@ import { loginAs, makeDepartment, makeUser } from '../../test/helpers';
 import { bdApi as api, bdFile, bdSetup, english, messagesOf } from '../../test/bdFixtures';
 import { GovApprovedAttachment, GovApprovedAttachmentEvent } from './attachments.model';
 import { codesOf, getCode } from '../../core/coding';
+import { CodingClassification } from '../../core/coding/model';
 
 /**
  * «المرفقات الإدارية المعتمدة» — the reviewer's note د of 2026-12-20 on Business Development [DECISIONS §35 «BD-r part 2»]:
@@ -84,7 +85,7 @@ describe('BD-r د — who uploads [DECISIONS §35 «BD-r part 2»]', () => {
     const msgs = messagesOf(empty.body);
     for (const m of [
       'اسم المرفق مطلوب',
-      'اختر التصنيف: اللوائح أو السياسات أو اللائحة الأساسية للجمعية أو القوائم المالية أو الاستبيانات',
+      'اختر التصنيف: اللوائح أو السياسات أو اللائحة الأساسية للجمعية أو القوائم المالية أو الاستبيانات أو الإجراءات أو الأدلة',
       'اختر الأقسام: قسم أو أكثر، أو جميع الأقسام',
       'أرفق الملف',
     ])
@@ -509,6 +510,15 @@ describe('POL-ADM-001 — the approved attachments take their codes [DECISIONS �
     // A reader finds it by its code.
     expect(ids((await api(fx.t.reem).get(`/governance/attachments?q=${pol.code}`)).body)).toEqual([pol._id]);
     expect((await api(fx.t.reem).get(`/governance/attachments/${pol._id}`)).body.code).toBe(pol.code);
+    // The same file submitted twice: the second is refused whole — no second card, no code without a file (S4).
+    const fileId = await bdFile(fx.u.ziad, 'سياسة-مكررة.pdf');
+    const once = await api(fx.t.ziad).post('/governance/attachments', input(fileId, { title: 'سياسة مكررة', category: 'policies' }));
+    expect(once.status).toBe(201);
+    const twice = await api(fx.t.ziad).post('/governance/attachments', input(fileId, { title: 'سياسة مكررة', category: 'policies' }));
+    expect(twice.status).toBe(400);
+    expect(await GovApprovedAttachment.countDocuments({ title: 'سياسة مكررة' })).toBe(1);
+    expect((await codesOf('gov.approvedAttachment', once.body._id)).map((c) => c.code)).toEqual([code('POL-DOC', 2)]);
+    expect(await getCode(code('POL-DOC', 3))).toBeNull();
   });
 
   it('a correction keeps the number; «تعديل جوهري» needs its reason and takes a new number linked to the old; none outside the policy', async () => {
@@ -544,6 +554,35 @@ describe('POL-ADM-001 — the approved attachments take their codes [DECISIONS �
       code('REG-DOC', 1),
     ]);
     expect((amended.body as Card).history!.find((h) => h.type === 'amended')!.note).toContain(code('REG-DOC', 2));
+    // The version's note is its reason, on the versions list too.
+    expect((amended.body as { versions: { version: number; note: string }[] }).versions[0]).toMatchObject({
+      version: 3,
+      note: 'تعديل جوهري في الباب الثاني',
+    });
+    // From Business Development's desk the amended number stays Governance's, with Governance's page (S6).
+    const fromBd = await api(fx.t.raghad).post(`/bd/attachments/${a._id}/versions`, {
+      fileId: await bdFile(fx.u.raghad, 'لائحة-ثالثة.pdf'),
+      note: 'تعديل جوهري ثان',
+      substantive: true,
+    });
+    expect(fromBd.status, JSON.stringify(fromBd.body)).toBe(201);
+    expect(await getCode(code('REG-DOC', 3))).toMatchObject({
+      departmentId: String(fx.dept.governance._id),
+      link: `/governance/attachments/${a._id}`,
+      amendsCode: code('REG-DOC', 2),
+    });
+    // A refused code adds no version: the classification stopped, the file stays unclaimed, the card unchanged.
+    await CodingClassification.updateOne({ code: 'REG-DOC' }, { $set: { active: false } });
+    const before = await DocumentRecord.countDocuments({ ownerType: 'gov_approved_attachment', ownerId: a._id });
+    const stopped = await api(fx.t.ziad).post(`/governance/attachments/${a._id}/versions`, {
+      fileId: await bdFile(fx.u.ziad, 'لائحة-رابعة.pdf'),
+      note: 'تعديل جوهري ثالث',
+      substantive: true,
+    });
+    expect(stopped.status).toBe(400);
+    expect(await DocumentRecord.countDocuments({ ownerType: 'gov_approved_attachment', ownerId: a._id })).toBe(before);
+    expect((await GovApprovedAttachment.findById(a._id).lean())!).toMatchObject({ version: 4, code: code('REG-DOC', 3) });
+    await CodingClassification.updateOne({ code: 'REG-DOC' }, { $set: { active: true } });
     // Outside the policy a version can not be «جوهري».
     const fs = (await upload(fx, 'ziad', { title: 'القوائم المالية', category: 'financial_statements' })) as unknown as Card;
     const refused = await api(fx.t.ziad).post(`/governance/attachments/${fs._id}/versions`, {

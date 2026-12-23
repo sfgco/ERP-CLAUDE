@@ -212,13 +212,17 @@ async function logEvent(
   );
 }
 
-/** The department responsible for a desk's documents in «سجل الترميز»: the desk's own department, else the uploader's. */
+/**
+ * The department responsible for an attachment in «سجل الترميز», and the page its link opens: those of the desk it was
+ * uploaded from (`createdDesk`) — whichever desk adds a version later — else the uploader's department.
+ */
 const DESK_DEPARTMENT: Record<DeskCode, string> = {
   governance: GOV_DEPARTMENT_CODE,
   business_development: BD_DEPARTMENT_CODE,
 };
-async function responsibleDepartment(desk: AttachmentsDesk, r: PlaceReach): Promise<string> {
-  const d = await Department.findOne({ code: DESK_DEPARTMENT[desk.code], deletedAt: null }).select('_id').lean();
+const DESK_BASE: Record<DeskCode, string> = { governance: '/governance', business_development: '/bd' };
+async function responsibleDepartment(deskCode: DeskCode, r: PlaceReach): Promise<string> {
+  const d = await Department.findOne({ code: DESK_DEPARTMENT[deskCode], deletedAt: null }).select('_id').lean();
   const id = d ? str(d._id) : r.departmentId;
   if (!id) throw refuse([{ path: 'category', message: 'لا توجد إدارة مسؤولة يصدر لها رقم المستند' }]);
   return id;
@@ -227,14 +231,14 @@ const codeDoc = (
   d: Pick<ApprovedAttachmentDoc, '_id' | 'title'>,
   classification: string,
   departmentId: string,
-  desk: AttachmentsDesk,
+  deskCode: DeskCode,
 ) => ({
   classification,
   documentType: ATTACHMENT_DOCUMENT_TYPE,
   documentId: str(d._id),
   title: d.title,
   departmentId,
-  link: `${desk.base}/attachments/${str(d._id)}`,
+  link: `${DESK_BASE[deskCode]}/attachments/${str(d._id)}`,
 });
 
 /** An audience change says from what to what; the note typed with a step follows it. */
@@ -282,7 +286,7 @@ async function versionsOf(ids: unknown[]) {
     userNames(rows.map((v) => v.uploadedBy)),
     GovApprovedAttachmentEvent.find({
       attachmentId: { $in: ids },
-      type: { $in: ['created', 'version_added'] },
+      type: { $in: ['created', 'version_added', 'amended'] },
     })
       .select('attachmentId version note')
       .lean(),
@@ -435,8 +439,9 @@ export async function createApprovedAttachment(
   const departmentIds = input.audience === 'all' ? [] : await checkDepartments(input.departmentIds);
   await checkUpload(req, input.fileId);
   const classification = APPROVED_ATTACHMENT_CODING[input.category];
-  const responsible = classification ? await responsibleDepartment(desk, r) : null;
-  // The card and its code together: a code is never issued for an attachment that was not created, nor the reverse.
+  const responsible = classification ? await responsibleDepartment(desk.code, r) : null;
+  // One transaction: the card, its code, its first version (the file claimed) and their log — a code is never issued
+  // for an attachment that has no file, and a second submit of the same file leaves nothing behind (DECISIONS §47 NUM2).
   const d = await withTransaction(async (session) => {
     const [card] = await GovApprovedAttachment.create(
       [
@@ -454,9 +459,21 @@ export async function createApprovedAttachment(
       ],
       session ? { session } : {},
     );
+    const v = await createDocument(
+      req,
+      {
+        ownerType: APPROVED_ATTACHMENT_OWNER,
+        ownerId: str(card._id),
+        type: APPROVED_ATTACHMENT_OWNER,
+        titleAr: input.title,
+        attachmentId: input.fileId,
+        sensitive: false,
+      },
+      session,
+    );
     if (classification) {
       const issued = await issueCode(
-        codeDoc(card, classification, responsible!, desk),
+        codeDoc(card, classification, responsible!, desk.code),
         actorFrom(req),
         session ?? null,
       );
@@ -464,27 +481,26 @@ export async function createApprovedAttachment(
       card.searchText = `${card.searchText} ${issued.code.toLowerCase()}`;
       await card.save(session ? { session } : {});
     }
+    await logEvent(
+      card,
+      desk,
+      r,
+      'created',
+      { version: v.version, note: input.note ?? '', data: card.code ? { code: card.code } : null },
+      session,
+    );
+    await recordAudit(
+      actorFrom(req),
+      {
+        action: 'create',
+        resource: desk.auditResource,
+        resourceId: str(card._id),
+        after: card,
+        meta: { version: v.version, attachmentId: input.fileId, desk: desk.code, code: card.code ?? null },
+      },
+      session ?? undefined,
+    );
     return card;
-  });
-  const v = await createDocument(req, {
-    ownerType: APPROVED_ATTACHMENT_OWNER,
-    ownerId: str(d._id),
-    type: APPROVED_ATTACHMENT_OWNER,
-    titleAr: input.title,
-    attachmentId: input.fileId,
-    sensitive: false,
-  });
-  await logEvent(d, desk, r, 'created', {
-    version: v.version,
-    note: input.note ?? '',
-    data: d.code ? { code: d.code } : null,
-  });
-  await recordAudit(actorFrom(req), {
-    action: 'create',
-    resource: desk.auditResource,
-    resourceId: str(d._id),
-    after: d,
-    meta: { version: v.version, attachmentId: input.fileId, desk: desk.code, code: d.code ?? null },
   });
   return getApprovedAttachment(req, str(d._id), desk);
 }
@@ -502,32 +518,40 @@ export async function addApprovedAttachmentVersion(
   const classification = APPROVED_ATTACHMENT_CODING[d.category as ApprovedAttachmentCategory];
   if (input.substantive && !classification)
     throw refuse([{ path: 'substantive', message: 'هذا التصنيف خارج سياسة الترميز: لا يصدر له رقم' }]);
-  const v = await createDocument(req, {
-    ownerType: APPROVED_ATTACHMENT_OWNER,
-    ownerId: id,
-    type: APPROVED_ATTACHMENT_OWNER,
-    titleAr: d.title,
-    attachmentId: input.fileId,
-    sensitive: false,
-  });
-  // The code [DECISIONS §47 NUM2 G7]: a substantive version takes a new number linked to the old one; an older upload of a
-  // coded category takes its first code now; any other version keeps the number it has.
-  const responsible = classification && (input.substantive || !d.code) ? await responsibleDepartment(desk, r) : null;
+  // The code [DECISIONS §47 NUM2 G7]: a substantive version takes a new number linked to the old one (its department and
+  // link carry over from the original); an older upload of a coded category takes its first code now, under the desk it
+  // was uploaded from; any other version keeps the number it has. The file, the code and the card change together: a
+  // refused code (a stopped classification, an amendment at the same moment) leaves the version unadded.
+  const createdDesk = (d.createdDesk as DeskCode) ?? desk.code;
+  const responsible = classification && !d.code ? await responsibleDepartment(createdDesk, r) : null;
   await withTransaction(async (session) => {
+    const v = await createDocument(
+      req,
+      {
+        ownerType: APPROVED_ATTACHMENT_OWNER,
+        ownerId: id,
+        type: APPROVED_ATTACHMENT_OWNER,
+        titleAr: d.title,
+        attachmentId: input.fileId,
+        sensitive: false,
+      },
+      session,
+    );
     let next: string | null = d.code ?? null;
     if (classification && d.code && input.substantive)
       next = (
         await issueAmendedCode(
           { code: d.code, documentType: ATTACHMENT_DOCUMENT_TYPE, documentId: id },
-          { reason: (input.note ?? '').trim(), departmentId: responsible!, link: `${desk.base}/attachments/${id}` },
+          { reason: (input.note ?? '').trim() },
           actorFrom(req),
           session ?? null,
         )
       ).code;
     else if (classification && !d.code)
-      next = (await issueCode(codeDoc(d, classification, responsible!, desk), actorFrom(req), session ?? null)).code;
-    await GovApprovedAttachment.updateOne(
-      { _id: id },
+      next = (await issueCode(codeDoc(d, classification, responsible!, createdDesk), actorFrom(req), session ?? null))
+        .code;
+    const res = await GovApprovedAttachment.updateOne(
+      { _id: id, deletedAt: null },
       {
         $set: {
           version: v.version,
@@ -537,6 +561,7 @@ export async function addApprovedAttachmentVersion(
       },
       session ? { session } : {},
     );
+    if (res.matchedCount !== 1) throw notFound('المرفق غير موجود');
     const amended = !!(d.code && next && next !== d.code);
     await logEvent(
       d,

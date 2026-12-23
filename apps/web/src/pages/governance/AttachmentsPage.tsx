@@ -850,7 +850,9 @@ export function ApprovedAttachmentPage({ base = '/governance' }: { base?: Base }
               {r.code ? (
                 <GovNumber value={r.code} />
               ) : (
-                <span className="text-slate-500">{t('approvedAttachments.noCode')}</span>
+                <span className="text-slate-500">
+                  {t(APPROVED_ATTACHMENT_CODING[r.category] ? 'approvedAttachments.codeNext' : 'approvedAttachments.noCode')}
+                </span>
               )}
             </dd>
           </div>

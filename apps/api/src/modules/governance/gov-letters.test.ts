@@ -6,7 +6,7 @@ import { Attachment } from '../../core/files/model';
 import { storage } from '../../core/files/storage';
 import { auth, loginAs, makeUser, testApp } from '../../test/helpers';
 import { govApi as api, govSetup, messagesOf, english, type GovFx } from '../../test/govFixtures';
-import { getCode, liveCodeOf } from '../../core/coding';
+import { codesOf, getCode, liveCodeOf } from '../../core/coding';
 import { GovLetter } from './letters.model';
 
 /**
@@ -374,6 +374,27 @@ describe('POL-ADM-001 — «LTR-OUT» at approval, never before [DECISIONS §47 
     const results = await Promise.all(letters.map((l) => step(fx.t.ceo, l._id, 'approve')));
     expect(results.map((r) => r.status)).toEqual([200, 200, 200, 200]);
     expect(results.map((r) => r.body.number as string).sort()).toEqual([LTR(1), LTR(2), LTR(3), LTR(4)]);
+  });
+
+  it('the same letter approved twice at the same moment: one 200 and one 409, one code; the next letter takes 002', async () => {
+    const fx = await govSetup();
+    const l = await toExecutive(fx);
+    const both = await Promise.all([step(fx.t.ceo, l._id, 'approve'), step(fx.t.ceo, l._id, 'approve')]);
+    expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(both.find((r) => r.status === 200)!.body.number).toBe(LTR(1));
+    expect((await codesOf('gov.letter', l._id)).map((c) => c.code)).toEqual([LTR(1)]);
+    expect(await getCode(LTR(2))).toBeNull();
+    const next = await toExecutive(fx);
+    expect((await step(fx.t.ceo, next._id, 'approve')).body.number).toBe(LTR(2));
+  });
+
+  it('a cancelled letter prints as cancelled, never as a draft waiting for its number', async () => {
+    const fx = await govSetup();
+    const l = await write(fx.t.sultan);
+    await step(fx.t.sultan, l._id, 'cancel');
+    const html = (await api(fx.t.sultan).get(`/governance/letters/${l._id}/print`)).text;
+    expect(html).toContain('ملغى — لم يصدر له رقم');
+    expect(html).not.toContain('يصدر الرقم عند الاعتماد');
   });
 
   it('a letter approved before the policy keeps its NNNNN/ع; the hold is gone from the screens and the settings', async () => {
