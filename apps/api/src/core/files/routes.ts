@@ -6,7 +6,7 @@ import type { z } from 'zod';
 import { asyncHandler } from '../http/async';
 import { validate } from '../http/validate';
 import { actorFrom, type AuthedRequest } from '../http/context';
-import { badRequest, conflict, forbidden, notFound } from '../http/errors';
+import { AppError, badRequest, conflict, forbidden, notFound } from '../http/errors';
 import { requireAuth } from '../auth/middleware';
 import { authorize } from '../rbac/authorize';
 import { recordAudit } from '../audit/service';
@@ -18,6 +18,8 @@ import { localStorageAdapter, signLocal, storage } from './storage';
 import { HTML_SECURITY_HEADERS } from '../templates/render';
 
 export const filesRouter = Router();
+
+const tooLarge = () => new AppError(413, 'payload_too_large', 'حجم الملف أكبر من المصرّح به');
 
 /**
  * Who may read an attachment (security review A3): its uploader; anyone who may access the owner
@@ -171,11 +173,17 @@ filesRouter.put(
     const mime = String(req.query.mime ?? '');
     if (!exp || exp < Date.now()) throw badRequest('انتهت صلاحية رابط الرفع');
     if (req.query.sig !== signLocal('put', key, exp, `${mime}|${size}`)) throw forbidden('توقيع غير صالح');
-    const written = await local.write(key, req);
-    if (written > size) {
-      await local.delete(key);
-      throw badRequest('حجم الملف أكبر من المصرّح به');
-    }
+    // The type and the size signed at /presign are the only ones accepted, as S3 does with its signed headers
+    // (DECISIONS §48 «رفع الملفات»): another Content-Type, or more bytes than signed, is refused and nothing is kept.
+    const sent = String(req.headers['content-type'] ?? '')
+      .split(';')[0]
+      .trim()
+      .toLowerCase();
+    if (sent !== mime.toLowerCase())
+      throw new AppError(415, 'unsupported_media_type', 'نوع الملف لا يطابق النوع المصرّح به');
+    if (Number(req.headers['content-length'] ?? 0) > size) throw tooLarge();
+    const written = await local.write(key, req, size);
+    if (written < 0) throw tooLarge();
     await Attachment.updateOne(
       { key, status: 'pending' },
       { $set: { status: 'uploaded', uploadedAt: new Date(), size: written } },

@@ -173,8 +173,10 @@ const KEYS_FILE = join(KEYS_DIR, `totp-${DB_NAME}.json`);
 const totpKeys = existsSync(KEYS_FILE) ? JSON.parse(readFileSync(KEYS_FILE, 'utf8')) : {};
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const nextStep = () => sleep(30000 - (Date.now() % 30000) + 500);
+// The API refuses a write that carries the session cookie but no Origin (DECISIONS §48 «CSRF»); a browser sends it,
+// Playwright's request context does not.
 const post = (ctx, path, data) =>
-  ctx.request.post(`${BASE}/api/v1${path}`, { data, failOnStatusCode: false });
+  ctx.request.post(`${BASE}/api/v1${path}`, { data, headers: { Origin: BASE }, failOnStatusCode: false });
 
 /** Signs the context in; returns null, or why it could not. With `stopAtMfa` it returns once a second factor is asked. */
 async function signIn(ctx, account, { password = PASSWORD, stopAtMfa = false } = {}) {
