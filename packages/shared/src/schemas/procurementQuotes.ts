@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isoDateSchema, objectIdSchema } from './common';
+import { isoDateSchema, objectIdSchema, zodMessages } from './common';
 
 /**
  * Procurement P2 [PRC §3, §4, §10.2, §10.3; DECISIONS §31 Q5, Q7, Q8, Q23]: suppliers seen from Procurement, «طلب إضافة
@@ -7,7 +7,7 @@ import { isoDateSchema, objectIdSchema } from './common';
  * the quotes rule and its exception, and the hand-over to Finance. Labels in «…» are the spec's own words.
  */
 const text = (max: number) => z.string().trim().max(max, `النص لا يتجاوز ${max} حرف`);
-const halalas = z.number({ invalid_type_error: 'المبلغ رقم' }).int('المبلغ بالهللات عدد صحيح').min(0, 'المبلغ لا يكون سالباً').max(1_000_000_000_000, 'المبلغ كبير جداً');
+const halalas = z.number(zodMessages(undefined, 'المبلغ رقم')).int('المبلغ بالهللات عدد صحيح').min(0, 'المبلغ لا يكون سالباً').max(1_000_000_000_000, 'المبلغ كبير جداً');
 const code = z.string().trim().regex(/^[a-z][a-z0-9_]{1,39}$/, 'رمز غير صالح');
 /** The shapes of Finance's proposed supplier (FIN §8): ten digits for a commercial registration, fifteen for VAT. */
 const crNumber = z.string().trim().regex(/^\d{10}$/, 'رقم السجل التجاري 10 أرقام');
@@ -50,7 +50,7 @@ export type PrcSupplierRef = z.infer<typeof prcSupplierRefSchema>;
 export const prcQuoteLineSchema = z
   .object({
     description: text(500).min(2, 'صف المنتج أو الخدمة'),
-    quantity: z.number({ invalid_type_error: 'الكمية رقم' }).positive('الكمية أكبر من صفر').max(1_000_000).optional(),
+    quantity: z.number(zodMessages(undefined, 'الكمية رقم')).positive('الكمية أكبر من صفر').max(1_000_000).optional(),
     unit: text(40).optional(),
     unitPriceHalalas: halalas.optional(),
   })
@@ -67,10 +67,10 @@ export const prcQuoteInputSchema = z
     contact: prcContactSchema.optional(),
     lines: z.array(prcQuoteLineSchema).max(50).optional(),
     netHalalas: halalas,
-    vatRateBp: z.number({ invalid_type_error: 'نسبة الضريبة رقم' }).int('نسبة الضريبة غير صالحة').min(0, 'نسبة الضريبة لا تكون سالبة').max(10_000, 'نسبة الضريبة لا تتجاوز 100٪'),
+    vatRateBp: z.number(zodMessages(undefined, 'نسبة الضريبة رقم')).int('نسبة الضريبة غير صالحة').min(0, 'نسبة الضريبة لا تكون سالبة').max(10_000, 'نسبة الضريبة لا تتجاوز 100٪'),
     vatHalalas: halalas,
     totalHalalas: halalas,
-    deliveryDays: z.number({ invalid_type_error: 'مدة التوريد رقم' }).int('مدة التوريد أيام كاملة').min(0, 'مدة التوريد لا تكون سالبة').max(365, 'مدة التوريد لا تتجاوز 365 يوماً').nullable().optional(),
+    deliveryDays: z.number(zodMessages(undefined, 'مدة التوريد رقم')).int('مدة التوريد أيام كاملة').min(0, 'مدة التوريد لا تكون سالبة').max(365, 'مدة التوريد لا تتجاوز 365 يوماً').nullable().optional(),
     validUntil: isoDateSchema.nullable().optional(),
     /** «عرض السعر»: the supplier's document. */
     attachmentId: objectIdSchema,
@@ -127,7 +127,7 @@ export type PrcRecommendInput = z.infer<typeof prcRecommendSchema>;
 
 /** «عدد عروض الأسعار المطلوبة» (Q5): from a total with VAT, the minimum number of quotes. Empty until the owner's rows. */
 export const prcQuoteRulesSchema = z
-  .array(z.object({ fromHalalas: halalas, minQuotes: z.number({ invalid_type_error: 'عدد العروض رقم' }).int('عدد العروض عدد صحيح').min(1, 'عرض واحد على الأقل').max(10, 'عشرة عروض على الأكثر') }).strict())
+  .array(z.object({ fromHalalas: halalas, minQuotes: z.number(zodMessages(undefined, 'عدد العروض رقم')).int('عدد العروض عدد صحيح').min(1, 'عرض واحد على الأقل').max(10, 'عشرة عروض على الأكثر') }).strict())
   .max(10, 'عشرة حدود على الأكثر')
   .refine((rows) => new Set(rows.map((r) => r.fromHalalas)).size === rows.length, 'حد مكرر');
 export type PrcQuoteRule = z.infer<typeof prcQuoteRulesSchema>[number];

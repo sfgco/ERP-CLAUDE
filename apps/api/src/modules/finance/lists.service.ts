@@ -5,6 +5,7 @@ import {
   type FinCostCentreInput,
   type FinDelegateInput,
   type SettingKey,
+  zodIssues,
 } from '@eayni/shared';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { badRequest, conflict, forbidden, notFound } from '../../core/http/errors';
@@ -83,7 +84,7 @@ export async function setFinSetting(req: AuthedRequest, key: string, value: unkn
   const r = await assertFinSettingEditor(req, key);
   if (!ALL_KEYS.includes(key)) throw notFound();
   const parsed = SETTING_DEFINITIONS[key as SettingKey].schema.safeParse(value);
-  if (!parsed.success) throw badRequest('القيمة غير صحيحة', parsed.error.issues.map((i) => ({ path: ['value', ...i.path].join('.'), message: i.message })));
+  if (!parsed.success) throw badRequest('القيمة غير صحيحة', zodIssues(parsed.error.issues).map((i) => ({ path: ['value', ...i.path].join('.'), message: i.message })));
   if (key === 'finance.requestTypes' || key === 'finance.expenseTypes' || key === 'finance.taxCategories') {
     // A code already used on records is never removed — it is switched off instead, so old records keep their label.
     const before = (await getSetting(key as 'finance.requestTypes')) as { code: string }[];

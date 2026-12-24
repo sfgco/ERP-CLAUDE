@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { calendarDaySchema } from './common';
+import { calendarDaySchema, zodMessages, strictAr } from './common';
 
 /**
  * «محضر الاجتماع» — the minutes of a calendar meeting [EP §13; DECISIONS §40 Q22 (b), §47 NUM2 «محاضر الاجتماعات»].
@@ -59,7 +59,7 @@ export const MEETING_MINUTES_EVENT_AR: Record<string, string> = {
 
 // ---- The content -----------------------------------------------------------------------------------------------------
 const NO_NUMBER = 'لا يُقبل رقم أو حقل غير معروف: يصدر رقم المحضر من النظام عند اعتماده';
-const need = (message: string) => ({ required_error: message, invalid_type_error: message });
+const need = (message: string) => zodMessages(message, message);
 const line = (label: string, max: number) =>
   z
     .string(need(`${label} نص`))
@@ -76,7 +76,7 @@ export const meetingMinutesAttendeeSchema = z
     },
     need('بيانات الحضور غير صالحة'),
   )
-  .strict(NO_NUMBER);
+  .apply(strictAr, NO_NUMBER);
 
 export const meetingMinutesActionItemSchema = z
   .object(
@@ -91,7 +91,7 @@ export const meetingMinutesActionItemSchema = z
     },
     need('المهمة غير صالحة'),
   )
-  .strict(NO_NUMBER);
+  .apply(strictAr, NO_NUMBER);
 
 const contentShape = {
   title: z
@@ -131,17 +131,17 @@ const contentShape = {
 /** A draft saved whole (`PUT /calendar/minutes/:id`). Strict: a code, a number or a state is refused. */
 export const meetingMinutesContentSchema = z
   .object(contentShape, need('بيانات المحضر مطلوبة'))
-  .strict(NO_NUMBER);
+  .apply(strictAr, NO_NUMBER);
 export type MeetingMinutesContent = z.infer<typeof meetingMinutesContentSchema>;
 
 /** A new draft for a meeting (`POST /calendar/events/:id/minutes`): the title defaults to the meeting's. */
 export const meetingMinutesCreateSchema = z
   .object({ ...contentShape, title: contentShape.title.optional() }, need('بيانات المحضر مطلوبة'))
-  .strict(NO_NUMBER);
+  .apply(strictAr, NO_NUMBER);
 export type MeetingMinutesCreate = z.infer<typeof meetingMinutesCreateSchema>;
 
 /** A step without a body (submit, approve): nothing is accepted — the number is the system's alone. */
-export const meetingMinutesStepSchema = z.object({}, need('طلب غير صالح')).strict(NO_NUMBER);
+export const meetingMinutesStepSchema = z.object({}, need('طلب غير صالح')).apply(strictAr, NO_NUMBER);
 
 /** A return, a cancellation or a substantive amendment: the reason is required (500 at most, as the coding service keeps). */
 export const meetingMinutesReasonSchema = z
@@ -151,18 +151,18 @@ export const meetingMinutesReasonSchema = z
     },
     need('السبب مطلوب'),
   )
-  .strict(NO_NUMBER);
+  .apply(strictAr, NO_NUMBER);
 
 const blank = <T extends z.ZodTypeAny>(schema: T) =>
   z.preprocess((v) => (v === '' ? undefined : v), schema.optional());
 export const meetingMinutesListQuerySchema = z.object({
   /** Search by code and title. */
   q: blank(z.string().trim().max(200, 'نص البحث لا يتجاوز 200 حرف')),
-  state: blank(z.enum(MEETING_MINUTES_STATES, { errorMap: () => ({ message: 'حالة المحضر غير معروفة' }) })),
+  state: blank(z.enum(MEETING_MINUTES_STATES, { error: 'حالة المحضر غير معروفة' })),
   departmentId: blank(objectId('القسم غير صالح')),
-  page: z.coerce.number({ invalid_type_error: 'رقم الصفحة رقم' }).int().min(1, 'رقم الصفحة من 1').default(1),
+  page: z.coerce.number(zodMessages(undefined, 'رقم الصفحة رقم')).int().min(1, 'رقم الصفحة من 1').default(1),
   limit: z.coerce
-    .number({ invalid_type_error: 'عدد الصفوف رقم' })
+    .number(zodMessages(undefined, 'عدد الصفوف رقم'))
     .int()
     .min(1)
     .max(100, 'عدد الصفوف حتى 100')

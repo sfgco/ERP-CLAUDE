@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { zodMessages } from './common';
 import { govBlank, govFlag, govId, govLimit, govNeed, govOptText, govPage, govText } from './governance';
 
 /**
@@ -71,7 +72,7 @@ export function targetPeriodAr(period: string): string {
 
 const numberIn = (label: string) =>
   z
-    .number({ required_error: `${label} مطلوب`, invalid_type_error: `${label} رقم` })
+    .number(zodMessages(`${label} مطلوب`, `${label} رقم`))
     .finite(`${label} رقم`)
     .min(0, `${label} لا يقل عن صفر`)
     .max(1e13, `${label} أكبر من المسموح`);
@@ -81,12 +82,12 @@ const bound = (label: string) => z.preprocess((v) => (v === '' ? null : v), numb
 export const targetInputSchema = z
   .object(
     {
-      year: z.preprocess((v) => (v === undefined || v === null || v === '' ? undefined : Number(v)), z.number({ required_error: 'السنة مطلوبة', invalid_type_error: 'السنة رقم' }).int('السنة عدد صحيح').min(2020, 'السنة من 2020').max(2100, 'السنة حتى 2100')),
-      periodKind: z.enum(TARGET_PERIOD_KINDS, { errorMap: () => ({ message: 'اختر الفترة: شهري أو ربع سنوي أو سنوي' }) }),
+      year: z.preprocess((v) => (v === undefined || v === null || v === '' ? undefined : Number(v)), z.number(zodMessages('السنة مطلوبة', 'السنة رقم')).int('السنة عدد صحيح').min(2020, 'السنة من 2020').max(2100, 'السنة حتى 2100')),
+      periodKind: z.enum(TARGET_PERIOD_KINDS, { error: 'اختر الفترة: شهري أو ربع سنوي أو سنوي' }),
       period: z.string(govNeed('اختر الفترة')).regex(/^\d{4}(-Q[1-4]|-(0[1-9]|1[0-2]))?$/, 'اختر الفترة'),
       departmentId: govId('اختر الإدارة المسؤولة'),
       siteId: govBlank(govId('المنطقة غير صالحة')),
-      classificationKind: govBlank(z.enum(TARGET_CLASSIFICATION_KINDS, { errorMap: () => ({ message: 'التصنيف مادة أو خدمة أو مشروع' }) })),
+      classificationKind: govBlank(z.enum(TARGET_CLASSIFICATION_KINDS, { error: 'التصنيف مادة أو خدمة أو مشروع' })),
       classificationRef: govBlank(govText('اختر عنصر التصنيف', 1, 120)),
       measure: govText('اختر المؤشر', 1, 80),
       minValue: bound('الحد الأدنى'),
@@ -114,7 +115,7 @@ export const targetChangeSchema = z
       maxValue: bound('الحد الأقصى'),
       developmentActions: govBlank(govOptText(5000, 'الإجراءات التطويرية')),
       reason: govText('اذكر سبب التعديل', 3, 1000, 'سبب التعديل لا يتجاوز 1000 حرف', 'سبب التعديل قصير: 3 أحرف على الأقل'),
-      version: z.number({ required_error: 'رقم النسخة مطلوب', invalid_type_error: 'رقم النسخة رقم' }).int('رقم النسخة عدد صحيح').min(1, 'رقم النسخة من 1'),
+      version: z.number(zodMessages('رقم النسخة مطلوب', 'رقم النسخة رقم')).int('رقم النسخة عدد صحيح').min(1, 'رقم النسخة من 1'),
     },
     govNeed('بيانات التعديل مطلوبة'),
   )
@@ -125,13 +126,13 @@ export const targetChangeSchema = z
 export type TargetChange = z.infer<typeof targetChangeSchema>;
 
 export const targetListQuerySchema = z.object({
-  year: govBlank(z.coerce.number({ invalid_type_error: 'السنة رقم' }).int('السنة عدد صحيح').min(2020, 'السنة من 2020').max(2100, 'السنة حتى 2100')),
-  periodKind: govBlank(z.enum(TARGET_PERIOD_KINDS, { errorMap: () => ({ message: 'الفترة شهري أو ربع سنوي أو سنوي' }) })),
+  year: govBlank(z.coerce.number(zodMessages(undefined, 'السنة رقم')).int('السنة عدد صحيح').min(2020, 'السنة من 2020').max(2100, 'السنة حتى 2100')),
+  periodKind: govBlank(z.enum(TARGET_PERIOD_KINDS, { error: 'الفترة شهري أو ربع سنوي أو سنوي' })),
   period: govBlank(z.string().regex(/^\d{4}(-Q[1-4]|-(0[1-9]|1[0-2]))?$/, 'الفترة غير صالحة')),
   departmentId: govBlank(govId('الإدارة غير صالحة')),
   siteId: govBlank(govId('المنطقة غير صالحة')),
   measure: govBlank(z.string().max(80, 'المؤشر غير صالح')),
-  status: govBlank(z.enum(TARGET_STATUSES, { errorMap: () => ({ message: 'حالة المستهدف غير معروفة' }) })),
+  status: govBlank(z.enum(TARGET_STATUSES, { error: 'حالة المستهدف غير معروفة' })),
   mine: govFlag,
   page: govPage,
   limit: govLimit,

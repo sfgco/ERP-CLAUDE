@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isCalendarDay, NOT_A_CALENDAR_DAY } from './common';
+import { isCalendarDay, NOT_A_CALENDAR_DAY, zodMessages } from './common';
 
 /**
  * Governance and Oversight «الحوكمة والرقابة» [GOV; docs/GOV_PLAN.md; DECISIONS §34]. The section numbers §1–§4 are ours:
@@ -8,7 +8,7 @@ import { isCalendarDay, NOT_A_CALENDAR_DAY } from './common';
  */
 
 // ---- Required values say what is missing, in Arabic (the rule of every module since the IT walk) -----------------
-export const govNeed = (message: string, typeMessage = message) => ({ required_error: message, invalid_type_error: typeMessage });
+export const govNeed = (message: string, typeMessage = message) => zodMessages(message, typeMessage);
 export const govId = (message: string) => z.string(govNeed(message)).regex(/^[a-f\d]{24}$/i, message);
 /** A required text: empty answers `message`; shorter than `min` answers its own short-text message. */
 export const govText = (message: string, min: number, max: number, maxMessage = `لا يتجاوز ${max} حرف`, shortMessage = message) => {
@@ -30,11 +30,11 @@ export const govFiles = () => z.array(govId('مرفق غير صالح'), govNeed
 /** An empty filter is no filter: '' becomes undefined before the check (no zod union, whose error is English). */
 export const govBlank = <T extends z.ZodTypeAny>(schema: T) => z.preprocess((v) => (v === '' ? undefined : v), schema.optional());
 export const govFlag = z
-  .enum(['true', 'false', ''], { errorMap: () => ({ message: 'القيمة نعم أو لا' }) })
+  .enum(['true', 'false', ''], { error: 'القيمة نعم أو لا' })
   .optional()
   .transform((v) => v === 'true');
-export const govPage = z.coerce.number({ invalid_type_error: 'رقم الصفحة رقم' }).int('رقم الصفحة عدد صحيح').min(1, 'رقم الصفحة من 1').default(1);
-export const govLimit = z.coerce.number({ invalid_type_error: 'عدد الصفوف رقم' }).int('عدد الصفوف عدد صحيح').min(1, 'عدد الصفوف من 1').max(100, 'عدد الصفوف حتى 100').default(25);
+export const govPage = z.coerce.number(zodMessages(undefined, 'رقم الصفحة رقم')).int('رقم الصفحة عدد صحيح').min(1, 'رقم الصفحة من 1').default(1);
+export const govLimit = z.coerce.number(zodMessages(undefined, 'عدد الصفوف رقم')).int('عدد الصفوف عدد صحيح').min(1, 'عدد الصفوف من 1').max(100, 'عدد الصفوف حتى 100').default(25);
 
 // ---- The department and its roles [GOV §2; DECISIONS §34 Q1, Q2, Q21] ---------------------------------------------
 export const GOV_DEPARTMENT_CODE = 'governance';
@@ -81,7 +81,7 @@ export const govTaskInputSchema = z.object(
       .max(50, 'الموظفون المسؤولون لا يتجاوزون 50'),
     details: govText('تفاصيل المهمة مطلوبة', 3, 20_000, 'تفاصيل المهمة لا تتجاوز 20000 حرف', 'تفاصيل المهمة قصيرة: 3 أحرف على الأقل'),
     attachmentIds: govFiles(),
-    priority: z.enum(GOV_PRIORITIES, { errorMap: () => ({ message: 'اختر الأولوية: عادي أو عاجل' }) }),
+    priority: z.enum(GOV_PRIORITIES, { error: 'اختر الأولوية: عادي أو عاجل' }),
     dueDate: govDay('تاريخ التسليم'),
   },
   govNeed('بيانات المهمة مطلوبة'),
@@ -110,10 +110,10 @@ export const govApproveSchema = z.object({ note: govOptText(2000, 'الملاح�
 
 export const govTaskListQuerySchema = z.object({
   q: govOptText(200, 'نص البحث').optional(),
-  status: govBlank(z.enum(GOV_TASK_STATUSES, { errorMap: () => ({ message: 'حالة المهمة غير معروفة' }) })),
+  status: govBlank(z.enum(GOV_TASK_STATUSES, { error: 'حالة المهمة غير معروفة' })),
   departmentId: govBlank(govId('الإدارة غير صالحة')),
   assigneeUserId: govBlank(govId('الموظف غير صالح')),
-  priority: govBlank(z.enum(GOV_PRIORITIES, { errorMap: () => ({ message: 'الأولوية غير معروفة' }) })),
+  priority: govBlank(z.enum(GOV_PRIORITIES, { error: 'الأولوية غير معروفة' })),
   from: govBlank(govDay('من تاريخ')),
   to: govBlank(govDay('إلى تاريخ')),
   mine: govFlag,
@@ -124,14 +124,14 @@ export type GovTaskListQuery = z.infer<typeof govTaskListQuerySchema>;
 
 // ---- Settings (group «الحوكمة والرقابة») [GOV §1.9; plan §4.5] -----------------------------------------------------
 export const govBusinessDaysSchema = z
-  .number({ invalid_type_error: 'عدد أيام العمل رقم' })
+  .number(zodMessages(undefined, 'عدد أيام العمل رقم'))
   .int('عدد أيام العمل عدد صحيح')
   .min(1, 'عدد أيام العمل من 1')
   .max(30, 'عدد أيام العمل حتى 30');
 export const govOptBusinessDaysSchema = govBusinessDaysSchema.nullable();
 /** g4 [GOV §1.6; DECISIONS §34 Q19]: the share of the expected pace under which a running period alerts, in basis points (owner's value, empty). */
 export const govOptPaceBpSchema = z
-  .number({ invalid_type_error: 'النسبة رقم' })
+  .number(zodMessages(undefined, 'النسبة رقم'))
   .int('النسبة عدد صحيح من مئة')
   .min(100, 'النسبة من 1٪')
   .max(10_000, 'النسبة حتى 100٪')
@@ -153,12 +153,12 @@ export const GOV_READ_AR = { read: 'مقروء', unread: 'غير مقروء' } a
 export const govNoticeInputSchema = z
   .object(
     {
-      recipientKind: z.enum(GOV_RECIPIENT_KINDS, { errorMap: () => ({ message: 'اختر المستلم: موظف أو إدارة أو جميع الموظفين' }) }),
+      recipientKind: z.enum(GOV_RECIPIENT_KINDS, { error: 'اختر المستلم: موظف أو إدارة أو جميع الموظفين' }),
       recipientUserIds: z.array(govId('موظف غير صالح'), govNeed('الموظفون قائمة')).max(200, 'الموظفون لا يتجاوزون 200').default([]),
       recipientDepartmentIds: z.array(govId('إدارة غير صالحة'), govNeed('الإدارات قائمة')).max(50, 'الإدارات لا تتجاوز 50').default([]),
       title: govText('عنوان الإشعار مطلوب', 3, 200, 'عنوان الإشعار لا يتجاوز 200 حرف', 'عنوان الإشعار قصير: 3 أحرف على الأقل'),
       body: govText('محتوى الإشعار مطلوب', 3, 20_000, 'محتوى الإشعار لا يتجاوز 20000 حرف', 'محتوى الإشعار قصير: 3 أحرف على الأقل'),
-      type: z.enum(GOV_NOTICE_TYPES, { errorMap: () => ({ message: 'اختر نوع الإشعار: تنبيه أو تعميم أو تذكير أو ملاحظة' }) }),
+      type: z.enum(GOV_NOTICE_TYPES, { error: 'اختر نوع الإشعار: تنبيه أو تعميم أو تذكير أو ملاحظة' }),
       attachmentIds: govFiles(),
     },
     govNeed('بيانات الإشعار مطلوبة'),
@@ -171,8 +171,8 @@ export type GovNoticeInput = z.infer<typeof govNoticeInputSchema>;
 
 export const govNoticeListQuerySchema = z.object({
   q: govOptText(200, 'نص البحث').optional(),
-  type: govBlank(z.enum(GOV_NOTICE_TYPES, { errorMap: () => ({ message: 'نوع الإشعار غير معروف' }) })),
-  recipientKind: govBlank(z.enum(GOV_RECIPIENT_KINDS, { errorMap: () => ({ message: 'نوع المستلم غير معروف' }) })),
+  type: govBlank(z.enum(GOV_NOTICE_TYPES, { error: 'نوع الإشعار غير معروف' })),
+  recipientKind: govBlank(z.enum(GOV_RECIPIENT_KINDS, { error: 'نوع المستلم غير معروف' })),
   from: govBlank(govDay('من تاريخ')),
   to: govBlank(govDay('إلى تاريخ')),
   page: govPage,
@@ -209,7 +209,7 @@ export const govAcknowledgeSchema = z.object({ actionSeq: z.coerce.number().int(
 export const govNoteInputSchema = z.object(
   {
     departmentId: govId('اختر الإدارة'),
-    kind: z.enum(GOV_NOTE_KINDS, { errorMap: () => ({ message: 'اختر نوع الملاحظة: مخالفة أو ملاحظة إدارية' }) }),
+    kind: z.enum(GOV_NOTE_KINDS, { error: 'اختر نوع الملاحظة: مخالفة أو ملاحظة إدارية' }),
     title: govText('عنوان الملاحظة مطلوب', 3, 200, 'عنوان الملاحظة لا يتجاوز 200 حرف', 'عنوان الملاحظة قصير: 3 أحرف على الأقل'),
     description: govText('وصف الملاحظة مطلوب', 3, 20_000, 'وصف الملاحظة لا يتجاوز 20000 حرف', 'وصف الملاحظة قصير: 3 أحرف على الأقل'),
     employeeUserId: govBlank(govId('الموظف المعني غير صالح')),
@@ -241,8 +241,8 @@ export const govActionReplySchema = z.object(
 export const govNoteCloseSchema = z.object({ note: govOptText(2000, 'ملاحظة الإغلاق').optional() }, govNeed('بيانات الإغلاق مطلوبة'));
 export const govNoteListQuerySchema = z.object({
   q: govOptText(200, 'نص البحث').optional(),
-  state: govBlank(z.enum(GOV_NOTE_STATES, { errorMap: () => ({ message: 'حالة الملاحظة غير معروفة' }) })),
-  kind: govBlank(z.enum(GOV_NOTE_KINDS, { errorMap: () => ({ message: 'نوع الملاحظة غير معروف' }) })),
+  state: govBlank(z.enum(GOV_NOTE_STATES, { error: 'حالة الملاحظة غير معروفة' })),
+  kind: govBlank(z.enum(GOV_NOTE_KINDS, { error: 'نوع الملاحظة غير معروف' })),
   departmentId: govBlank(govId('الإدارة غير صالحة')),
   overdue: govFlag,
   page: govPage,
@@ -275,8 +275,8 @@ export const GOV_REPORT_FORMATS = ['preview', 'xlsx', 'pdf'] as const;
 export const govHubReportSchema = z.object(
   {
     fields: z.array(z.string(govNeed('الحقل نص')).min(1, 'الحقل مطلوب').max(120, 'الحقل غير صالح'), govNeed('الحقول قائمة')).max(200, 'الحقول لا تتجاوز 200').optional(),
-    filters: z.record(z.unknown(), govNeed('عوامل التصفية كائن')).default({}),
-    format: z.enum(GOV_REPORT_FORMATS, { errorMap: () => ({ message: 'صيغة التقرير: معاينة أو Excel أو PDF' }) }).default('preview'),
+    filters: z.record(z.string(), z.unknown(), govNeed('عوامل التصفية كائن')).default({}),
+    format: z.enum(GOV_REPORT_FORMATS, { error: 'صيغة التقرير: معاينة أو Excel أو PDF' }).default('preview'),
     limit: z.number(govNeed('عدد الصفوف رقم')).int('عدد الصفوف عدد صحيح').min(1, 'عدد الصفوف من 1').max(5000, 'عدد الصفوف حتى 5000').default(1000),
   },
   govNeed('بيانات التقرير مطلوبة'),
@@ -289,7 +289,7 @@ export type GovLogType = (typeof GOV_LOG_TYPES)[number];
 export const GOV_LOG_TYPE_AR: Record<GovLogType, string> = { task: 'مهمة', notice: 'إشعار', note: 'ملاحظة رقابية', action: 'إجراء تصحيحي' };
 export const govLogQuerySchema = z.object({
   q: govOptText(200, 'نص البحث').optional(),
-  type: govBlank(z.enum(GOV_LOG_TYPES, { errorMap: () => ({ message: 'النوع: مهمة أو إشعار أو ملاحظة رقابية أو إجراء تصحيحي' }) })),
+  type: govBlank(z.enum(GOV_LOG_TYPES, { error: 'النوع: مهمة أو إشعار أو ملاحظة رقابية أو إجراء تصحيحي' })),
   departmentId: govBlank(govId('الإدارة غير صالحة')),
   userId: govBlank(govId('الموظف غير صالح')),
   late: govFlag,

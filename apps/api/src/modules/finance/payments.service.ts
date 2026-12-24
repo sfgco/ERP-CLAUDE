@@ -18,6 +18,7 @@ import {
   type FinPaymentMethod,
   type FinRequestState,
   type FinSourceType,
+  zodIssues,
 } from '@eayni/shared';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { badRequest, conflict, forbidden, notFound } from '../../core/http/errors';
@@ -288,7 +289,7 @@ function paidDayOf(paidAt: string | Date): string {
   if (typeof paidAt === 'string' && isCalendarDay(paidAt)) return paidAt;
   const read = strictDateSchema.safeParse(paidAt);
   if (!read.success) {
-    const message = read.error.issues[0]?.message ?? '';
+    const message = zodIssues(read.error.issues)[0]?.message ?? '';
     throw badRequest(message, [{ path: 'paidAt', message }]);
   }
   return riyadhDate(read.data);

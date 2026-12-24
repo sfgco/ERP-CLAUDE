@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { emailSchema, objectIdSchema, paginationSchema, phoneSchema, requiredAr, riyadhDaySchema } from './common';
+import { emailSchema, objectIdSchema, paginationSchema, phoneSchema, requiredAr, riyadhDaySchema, strictAr, dateTimeAr } from './common';
 import { CUSTOMER_KINDS } from './crm';
 import { checkHeatmapRange, heatmapRangeShape } from '../heatmap';
 
@@ -118,7 +118,7 @@ export const createCsConversationSchema = z
     details: text(8000),
     priority: z.enum(CS_PRIORITIES).default('medium'),
     /** When the customer wrote or called; now when omitted. */
-    receivedAt: z.string().datetime({ offset: true }).optional(),
+    receivedAt: z.string().apply(dateTimeAr).optional(),
     attachmentIds: z.array(objectIdSchema).max(20).default([]),
     /** «متابعة طلب سابق», or the earlier complaint a repeated complaint points at [CS §6.11]. */
     previousConversationId: objectIdSchema.optional(),
@@ -162,13 +162,13 @@ export const addCsMessageSchema = z
     kind: z.enum(CS_MESSAGE_KINDS),
     body: text(8000),
     attachmentIds: z.array(objectIdSchema).max(20).default([]),
-    occurredAt: z.string().datetime({ offset: true }).optional(),
+    occurredAt: z.string().apply(dateTimeAr).optional(),
     /** «تسجيل ملخص المكالمة ونتيجتها … إنشاء طلب متابعة من المكالمة» [CS §6.9] — the body is the summary. */
     call: z
       .object({
         direction: z.enum(CS_CALL_DIRECTIONS),
         outcome: z.string().trim().max(2000).optional(),
-        followUp: z.object({ title: text(200), dueAt: z.string().datetime({ offset: true }) }).strict().optional(),
+        followUp: z.object({ title: text(200), dueAt: z.string().apply(dateTimeAr) }).strict().optional(),
       })
       .strict()
       .optional(),
@@ -231,7 +231,7 @@ export type CsWorkingHours = z.infer<typeof csWorkingHoursSchema>;
 
 /** Settings the Customer Service manager edits from the department's own screen. */
 export const CS_MANAGER_SETTINGS = ['cs.inactiveAfterDays', 'cs.activityKinds', 'cs.transferTopics', 'cs.platforms', 'cs.responseTargetMinutes', 'cs.resolutionTargetMinutes', 'cs.workingHours', 'cs.repeatComplaintDays', 'cs.satisfiedFromScore'] as const;
-export const setCsSettingSchema = z.object({ value: z.unknown() }).strict();
+export const setCsSettingSchema = z.object({ value: z.unknown().optional() }).strict();
 
 // ---- Transfers to the departments [CS §6.7; DECISIONS §27 Q2, Q12, Q15] -------------------------------
 /** «الأقسام المرتبطة» [CS §6.7], in the spec's order — department codes of the org chart. */
@@ -361,7 +361,7 @@ export const CS_SHARE_KIND_AR: Record<CsShareKind, string> = {
 export const CS_FILE_TRANSFER_AR = 'تحويل من خدمة العملاء';
 export const CS_SHARE_LEVELS = ['none', 'agent', 'manager'] as const;
 export type CsShareLevel = (typeof CS_SHARE_LEVELS)[number];
-export const csSharePolicySchema = z.record(z.enum(CS_SHARE_KINDS), z.object({ view: z.enum(CS_SHARE_LEVELS), send: z.enum(CS_SHARE_LEVELS) }).strict());
+export const csSharePolicySchema = z.partialRecord(z.enum(CS_SHARE_KINDS), z.object({ view: z.enum(CS_SHARE_LEVELS), send: z.enum(CS_SHARE_LEVELS) }).strict());
 export type CsSharePolicy = Record<CsShareKind, { view: CsShareLevel; send: CsShareLevel }>;
 /** The defaults the owner approved (DECISIONS §27 Q3). Tax and bank data and internal notes are on no kind at all. */
 export const DEFAULT_CS_SHARE_POLICY: CsSharePolicy = {
@@ -461,14 +461,14 @@ export const csPeriodSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'ال�
 export const setCsTargetSchema = z
   .object(
     {
-      kpiCode: z.enum(CS_KPIS.map((k) => k.code) as [CsKpiCode, ...CsKpiCode[]], { errorMap: () => ({ message: 'اختر مؤشراً من مؤشرات خدمة العملاء' }) }),
+      kpiCode: z.enum(CS_KPIS.map((k) => k.code) as [CsKpiCode, ...CsKpiCode[]], { error: 'اختر مؤشراً من مؤشرات خدمة العملاء' }),
       period: z.string(requiredAr('اختر الشهر', 'الشهر بصيغة YYYY-MM')).regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'الشهر بصيغة YYYY-MM'),
       value: z.number(requiredAr('القيمة مطلوبة', 'القيمة رقم')).min(0, 'القيمة لا تكون سالبة').max(1_000_000, 'القيمة كبيرة جداً'),
       reason: z.string(requiredAr('السبب نص')).trim().max(1000, 'السبب لا يتجاوز 1000 حرف').optional(),
     },
     requiredAr('بيانات المستهدف مطلوبة'),
   )
-  .strict('حقل غير معروف في المستهدف');
+  .apply(strictAr, 'حقل غير معروف في المستهدف');
 export type SetCsTargetInput = z.infer<typeof setCsTargetSchema>;
 export const csDashboardQuerySchema = z.object({ period: csPeriodSchema.optional() }).strict();
 /** The dashboard's weekday × hour heatmap [DECISIONS §45 Q23]: conversations by when they arrived, one channel or all. */
