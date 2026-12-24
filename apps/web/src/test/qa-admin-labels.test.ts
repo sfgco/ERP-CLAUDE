@@ -48,6 +48,11 @@ describe('QA ADM-1 — the audit log names the document of each entry', () => {
     expect(page).toContain('<TechCode>{r.action}</TechCode>');
     expect(page).toContain('<TechCode>{r.resource}</TechCode>');
     expect(page).not.toMatch(/title=\{\[r\.resource, r\.resourceId\]/);
+    // On a phone card the document's number shows without opening the details; the short id keeps the full one as a title.
+    expect(page).toContain('primary={[0, 1, 2, 3, 4]}');
+    expect(page).toContain('<TechCode title={row.resourceId}>{ref.text}</TechCode>');
+    expect(page).toContain("t('admin.audit.noDocument')");
+    expect(page).not.toMatch(/>—</);
   });
 });
 
@@ -56,6 +61,14 @@ describe('QA ADM-2 — the admin screens name every code in Arabic, the code bes
     const html = renderToStaticMarkup(createElement(TechCode, null, 'business_development'));
     expect(html).toMatch(/^<code dir="ltr" data-tech-code=""/);
     expect(html).toContain('break-all');
+    // Readable contrast for small text (slate-500, not slate-400).
+    expect(html).toContain('text-slate-500');
+    expect(html).not.toContain('text-slate-400');
+    expect(
+      renderToStaticMarkup(
+        createElement(TechCode, { title: '65f0c0ffee0000000000abcd', children: '…00abcd' }),
+      ),
+    ).toContain('title="65f0c0ffee0000000000abcd"');
     expect(html).toContain('business_development');
   });
 
@@ -67,6 +80,15 @@ describe('QA ADM-2 — the admin screens name every code in Arabic, the code bes
     expect(name('ticket.in_progress')).toBe('تذاكر الموظفين');
     expect(name('sustainability.unknown.step')).toBe('التنمية المستدامة');
     expect(name('nobody.knows.this')).toBe('nobody.knows.this');
+  });
+
+  it('the kind of record an event is about is named in Arabic, its code and id beside it', () => {
+    const records = (ar.admin as unknown as { outbox: { records: Record<string, string> } }).outbox.records;
+    expect(records.sales_request).toBe('طلب خدمة مبيعات');
+    expect(records.hr_requisition).toBe('طلب احتياج وظيفي');
+    const page = read('pages/admin/OutboxPage.tsx');
+    expect(page).toContain('{labels.records[r.aggregateType] ?? r.aggregateType}');
+    expect(page).toMatch(/<TechCode>\s*\{r\.aggregateType\} \{r\.aggregateId\}\s*<\/TechCode>/);
   });
 
   it('a permission resource reads as the audit log names it; every action has a name', () => {

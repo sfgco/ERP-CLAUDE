@@ -287,12 +287,22 @@ export function Badge({
  * left to right, broken anywhere so a long code never widens a phone screen. `data-tech-code` tells the QA sweep the code
  * is shown on purpose.
  */
-export function TechCode({ children, className }: { children: ReactNode; className?: string }) {
+export function TechCode({
+  children,
+  className,
+  title,
+}: {
+  children: ReactNode;
+  className?: string;
+  /** The full value when the code shows a short form of it (a database id). */
+  title?: string;
+}) {
   return (
     <code
       dir="ltr"
       data-tech-code=""
-      className={cx('break-all font-mono text-[11px] font-normal text-slate-400', className)}
+      title={title}
+      className={cx('break-all font-mono text-[11px] font-normal text-slate-500', className)}
     >
       {children}
     </code>

@@ -119,6 +119,8 @@ export function AuditPage() {
           <Spinner />
         ) : (
           <Table
+            // On a phone card the document's number shows without opening the details (QA ADM-1).
+            primary={[0, 1, 2, 3, 4]}
             head={[
               t('admin.audit.when'),
               t('admin.audit.who'),
@@ -190,7 +192,7 @@ export function AuditPage() {
 function AuditRecordRef({ row }: { row: Row }) {
   const { t } = useTranslation();
   const ref = auditRecordRef(row);
-  if (!ref) return <span className="text-slate-400">—</span>;
+  if (!ref) return <span className="text-slate-400">{t('admin.audit.noDocument')}</span>;
   if (ref.kind === 'number')
     return (
       <span dir="ltr" className="tabular break-all font-medium text-slate-800">
@@ -198,8 +200,8 @@ function AuditRecordRef({ row }: { row: Row }) {
       </span>
     );
   return (
-    <span className="text-slate-400">
-      {t('admin.audit.internalId')} <TechCode>{ref.text}</TechCode>
+    <span className="text-slate-500">
+      {t('admin.audit.internalId')} <TechCode title={row.resourceId}>{ref.text}</TechCode>
     </span>
   );
 }

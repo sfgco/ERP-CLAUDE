@@ -63,8 +63,8 @@ export function documentNumberOf(entry: {
     if (!o || typeof o !== 'object' || Array.isArray(o)) continue;
     const rec = o as Record<string, unknown>;
     for (const k of NUMBER_FIELDS) {
-      const v = rec[k];
-      if (typeof v === 'string' && v.trim() && v.length <= MAX_NUMBER_LENGTH) return v.trim();
+      const v = typeof rec[k] === 'string' ? (rec[k] as string).trim() : '';
+      if (v && v.length <= MAX_NUMBER_LENGTH) return v;
     }
     const code = rec.code;
     if (typeof code === 'string' && code.length <= MAX_NUMBER_LENGTH && REFERENCE_CODE.test(code))
@@ -73,13 +73,51 @@ export function documentNumberOf(entry: {
   return null;
 }
 
-/** The same choice as `documentNumberOf`, as an aggregation expression over one entry. */
+/**
+ * The same choice as `documentNumberOf`, as an aggregation expression over one entry — the same rules (a string, trimmed,
+ * not empty, at most 60 characters; a code of a reference number's shape), so an empty or over-long value on one field
+ * never hides a valid one on the next.
+ */
 function documentNumberExpr(): Record<string, unknown> {
-  const str = (path: string) => ({ $cond: [{ $eq: [{ $type: path }, 'string'] }, path, null] });
+  const isString = (path: string) => ({ $eq: [{ $type: path }, 'string'] });
+  const str = (path: string) => ({
+    $cond: [
+      isString(path),
+      {
+        $let: {
+          vars: { t: { $trim: { input: path } } },
+          in: {
+            $cond: [
+              {
+                $and: [
+                  { $gt: [{ $strLenCP: '$$t' }, 0] },
+                  { $lte: [{ $strLenCP: '$$t' }, MAX_NUMBER_LENGTH] },
+                ],
+              },
+              '$$t',
+              null,
+            ],
+          },
+        },
+      },
+      null,
+    ],
+  });
   const ref = (path: string) => ({
     $cond: [
-      { $eq: [{ $type: path }, 'string'] },
-      { $cond: [{ $regexMatch: { input: path, regex: REFERENCE_CODE.source } }, path, null] },
+      isString(path),
+      {
+        $cond: [
+          {
+            $and: [
+              { $regexMatch: { input: path, regex: REFERENCE_CODE.source } },
+              { $lte: [{ $strLenCP: path }, MAX_NUMBER_LENGTH] },
+            ],
+          },
+          path,
+          null,
+        ],
+      },
       null,
     ],
   });
@@ -116,6 +154,8 @@ export async function withDocumentNumbers<
         $match: {
           resourceId: { $in: [...new Set(missing.map((i) => String(i.resourceId)))] },
           resource: { $in: [...new Set(missing.map((i) => i.resource))] },
+          // A record's views pile up and never carry its number (QA ADM-1 review).
+          action: { $ne: 'view' },
         },
       },
       { $project: { resource: 1, resourceId: 1, at: 1, n: documentNumberExpr() } },

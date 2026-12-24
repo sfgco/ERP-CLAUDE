@@ -21,8 +21,8 @@ interface Route {
 }
 interface ClassifyApi {
   KINDS: Record<string, { severity: string; ar: string }>;
-  flattenKeys(locale: unknown): Keys;
-  findRawKeys(text: string, keys: Keys): string[];
+  flattenKeys(locale: unknown): Keys & { codeRoots: Set<string> };
+  findRawKeys(text: string, keys: Keys, o?: { tech?: boolean }): string[];
   findLatin(
     text: string,
     o?: { ltr?: boolean; rawKeys?: string[] },
@@ -30,7 +30,10 @@ interface ClassifyApi {
   findBadValues(text: string): string[];
   findRawIds(text: string): string[];
   looksLikeJson(text: string, o?: { code?: boolean }): boolean;
-  isShownOnPurpose(piece: { t: string; code?: boolean; tech?: boolean }): boolean;
+  pieceFindings(
+    piece: { t: string; code?: boolean; tech?: boolean; ltr?: boolean; attr?: string },
+    keys: Keys,
+  ): { findings: { kind: string; token: string }[]; other: string[] };
   pageShapeFindings(
     scan: { hasMain: boolean; mainTextLength: number; media: number; spinners?: number },
     o?: { expectMain?: boolean },
@@ -276,17 +279,38 @@ describe('check:qa — machine text and states', () => {
     expect(c.findRawIds('CSR-2026-00001 و 12345')).toEqual([]);
   });
 
-  it('leaves a technical code shown beside its Arabic name alone (TechCode — QA ADM-1, ADM-2)', async () => {
+  it('a technical code shown beside its Arabic name (TechCode) is not a leak, but a broken value or a key in it is (QA ADM-1, ADM-2)', async () => {
     const c = await load<ClassifyApi>('classify.mjs');
-    expect(c.isShownOnPurpose({ t: 'hr.employees', tech: true })).toBe(true);
-    expect(c.isShownOnPurpose({ t: 'business_development', code: true, tech: true })).toBe(true);
-    // Unmarked, the same code is read as any other text and reported.
-    expect(c.isShownOnPurpose({ t: 'hr.employees' })).toBe(false);
-    expect(c.isShownOnPurpose({ t: 'business_development', code: true })).toBe(false);
-    expect(c.findLatin('business_development', { ltr: true }).enums).toEqual(['business_development']);
-    // JSON stays data as before.
-    expect(c.isShownOnPurpose({ t: '["a","b"]' })).toBe(true);
-    expect(c.isShownOnPurpose({ t: 'null', code: true })).toBe(true);
+    const keys = c.flattenKeys(ar);
+    const kinds = (piece: Parameters<ClassifyApi['pieceFindings']>[0]) =>
+      c.pieceFindings(piece, keys).findings.map((f) => `${f.kind}:${f.token}`);
+    // The codes the locale names start with these: a code shown on purpose is not a translation key.
+    for (const root of ['hr', 'cs', 'sales', 'ticket']) expect(keys.codeRoots.has(root), root).toBe(true);
+    expect(keys.codeRoots.has('admin')).toBe(false);
+    // In a TechCode: its words, internal values and database ids are the code itself.
+    for (const t of [
+      'hr.employees',
+      'cs.transfer.created',
+      'business_development',
+      'update',
+      'cs_transfer 6b2b0713b4e3acca40376aca',
+    ])
+      expect(kinds({ t, code: true, ltr: true, tech: true }), t).toEqual([]);
+    // The same text outside a TechCode is reported as before.
+    expect(kinds({ t: 'hr.employees' })).toEqual(['raw-key:hr.employees']);
+    expect(kinds({ t: 'business_development', ltr: true })).toEqual(['enum-value:business_development']);
+    expect(kinds({ t: 'المستلم 6b2b0713b4e3acca40376aca' })).toEqual(['raw-id:6b2b0713b4e3acca40376aca']);
+    // Inside a TechCode a broken value and a key of the interface are still reported.
+    expect(kinds({ t: 'undefined', code: true, tech: true })).toEqual(['bad-value:undefined']);
+    expect(kinds({ t: '[object Object]', code: true, tech: true })).toEqual(['bad-value:[object Object]']);
+    expect(kinds({ t: 'NaN', code: true, tech: true })).toEqual(['bad-value:NaN']);
+    expect(kinds({ t: 'admin.audit.title', code: true, tech: true })).toEqual(['raw-key:admin.audit.title']);
+    expect(kinds({ t: 'common.somethingMissing', code: true, tech: true })).toEqual([
+      'raw-key:common.somethingMissing',
+    ]);
+    // JSON stays data, read for nothing.
+    expect(kinds({ t: '["a","b"]' })).toEqual([]);
+    expect(kinds({ t: 'null', code: true })).toEqual([]);
   });
 
   it('reports interface states left in English (asset «working», a stage «submitted»)', async () => {

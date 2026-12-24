@@ -56,6 +56,8 @@ export function scanPage({ routeErrorTitle, maxChars = 120000, mainOnly = false 
           t: v.trim(),
           ltr: !!el.closest('[dir="ltr"]'),
           main: !!el.closest('main, [role="dialog"]'),
+          // The full value of a technical code shown short (TechCode's title) — QA ADM-1.
+          tech: !!el.closest('[data-tech-code]'),
           attr: a,
         });
     }

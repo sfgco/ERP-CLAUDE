@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   ACTIONS,
@@ -12,12 +14,13 @@ import {
 } from '@eayni/shared';
 import { auth, loginAs, makeUser, testApp } from './test/helpers';
 import { csApi, csSetup, conversation } from './test/csFixtures';
-import { publishedEventTypes } from './test/eventTypes';
+import { publishedValues } from './test/eventTypes';
 import { baselineDefinitions } from './bootstrap';
 import { collectRoutes } from './core/openapi/service';
 import { setSetting } from './core/settings/service';
 import { SYSTEM_ACTOR } from './core/http/context';
 import { recordAudit, documentNumberOf } from './core/audit/service';
+import { AuditLog } from './core/audit/model';
 
 /**
  * The owner's decisions of 2026-12-24 on the QA sweep (docs/QA_SWEEP_2026-12.md; DECISIONS §50):
@@ -36,12 +39,20 @@ const locale = JSON.parse(
     settings: { groups: Record<string, string> };
     audit: { resourceNames: Record<string, string>; modules: Record<string, string> };
     roles: { actions: Record<string, string>; scopes: Record<string, string> };
-    outbox: { events: Record<string, string>; families: Record<string, string> };
+    outbox: {
+      events: Record<string, string>;
+      families: Record<string, string>;
+      records: Record<string, string>;
+    };
   };
 };
 const ARABIC = /[\u0600-\u06FF]/;
 /** An internal value in a text — `snake_case` or `lowerCamel`, the QA sweep's own rule (scripts/qa-sweep/classify.mjs). */
 const INTERNAL_VALUE = /\b(?:[a-z]+(?:_[a-z0-9]+)+|[a-z]+(?:[A-Z][a-z0-9]+)+)\b/;
+
+let read: ReturnType<typeof publishedValues> | undefined;
+/** What the API publishes, read once for the file (one TypeScript parse per publishing file). */
+const published = () => (read ??= publishedValues(apiSrc));
 
 async function as(email: string, roles: Parameters<typeof makeUser>[1]) {
   await setSetting('auth.mfaRequiredRoles', [], SYSTEM_ACTOR);
@@ -65,6 +76,47 @@ describe('QA ADM-1 — the audit log names each entry’s document by its number
     expect(documentNumberOf({ after: { state: 'closed' } })).toBeNull();
     expect(documentNumberOf({ after: ['x'] })).toBeNull();
     expect(documentNumberOf({})).toBeNull();
+    // Blank or longer than 60 characters is no number; the next field is read.
+    expect(documentNumberOf({ after: { number: '   ' }, before: { number: ' PRQ-2026-00004 ' } })).toBe(
+      'PRQ-2026-00004',
+    );
+    expect(documentNumberOf({ after: { number: 'N'.repeat(61), employeeNumber: 'E-7' } })).toBe('E-7');
+  });
+
+  it('GET /audit: the record’s earliest number follows the same rules — a blank or over-long value and a view never hide a valid one', async () => {
+    const resource = 'qa.adm1';
+    const resourceId = '65f0c0ffee0000000000beef';
+    const at = (s: number) => new Date(Date.UTC(2026, 11, 24, 8, 0, s));
+    await AuditLog.create([
+      // A view comes first and carries another number: views are not read for the record's number.
+      { at: at(1), action: 'view', resource, resourceId, after: { number: 'VIEW-2026-00001' } },
+      { at: at(2), action: 'create', resource, resourceId, after: { number: '   ' } },
+      // An over-long value on one field, the valid number on the next.
+      {
+        at: at(3),
+        action: 'update',
+        resource,
+        resourceId,
+        after: { number: 'N'.repeat(61) },
+        before: { number: 'PRQ-2026-00009' },
+      },
+      { at: at(4), action: 'update', resource, resourceId, after: { state: 'sent' } },
+    ]);
+    const admin = await as('adm1-rules@eayni.local', [{ role: 'employee' }, { role: 'system_admin' }]);
+    const res = await request(testApp()).get(`/api/v1/audit?resource=${resource}&limit=200`).set(auth(admin));
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const byAt = Object.fromEntries(
+      (res.body.items as { at: string; action: string; documentNumber: string | null }[]).map((r) => [
+        new Date(r.at).getUTCSeconds(),
+        r.documentNumber,
+      ]),
+    );
+    expect(byAt).toEqual({
+      1: 'VIEW-2026-00001',
+      2: 'PRQ-2026-00009',
+      3: 'PRQ-2026-00009',
+      4: 'PRQ-2026-00009',
+    });
   });
 
   it('GET /audit: an update reads the number of its record’s creation; an entry with none stays null; HR reads the log, an employee does not', async () => {
@@ -180,7 +232,7 @@ describe('QA ADM-2 — every code the system admin’s screens show has an Arabi
   it('every event type the API publishes has its own name; a type built at run time is named by its family', () => {
     const { events, families } = locale.admin.outbox;
     const { modules } = locale.admin.audit;
-    const found = publishedEventTypes(apiSrc);
+    const found = published().types;
     // Every `publish()` call's type was followed to its strings; a new call the reader cannot follow fails here.
     expect(found.unresolved).toEqual([]);
     expect(found.literals.length).toBeGreaterThan(100);
@@ -195,5 +247,49 @@ describe('QA ADM-2 — every code the system admin’s screens show has an Arabi
     expect(found.templateHeads.length).toBeGreaterThan(5);
     expect(unnamed).toEqual([]);
     expect(Object.values(events).filter((v) => !ARABIC.test(v))).toEqual([]);
+  });
+  it('every kind of record an event is about (`aggregateType`) has an Arabic name; one built at run time has its expansions named', () => {
+    const { records } = locale.admin.outbox;
+    const found = published().aggregateTypes;
+    expect(found.unresolved).toEqual([]);
+    expect(found.literals.length).toBeGreaterThan(30);
+    expect(found.literals.filter((t) => !records[t])).toEqual([]);
+    // `marketing_${kind}` → «طلب مصروف تسويقي», «تذكرة مشتريات تسويقية».
+    expect(found.templateHeads).toEqual(['marketing_']);
+    for (const head of found.templateHeads)
+      expect(Object.keys(records).filter((r) => r.startsWith(head)).length, head).toBeGreaterThan(0);
+    expect(records.marketing_expense).toBeTruthy();
+    expect(Object.values(records).filter((v) => !ARABIC.test(v))).toEqual([]);
+  });
+
+  it('the reader fails on what it cannot vouch for: a mistyped value in a map, an exported helper called from another file', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'qa-adm2-'));
+    try {
+      mkdirSync(join(dir, 'mod'));
+      const file = (name: string, text: string) => writeFileSync(join(dir, name), text);
+      file(
+        'mod/a.ts',
+        [
+          "import { publish } from '../core/outbox/service';",
+          "import { RECORD } from './records';",
+          "const EVENT = { done: 'mod.thing.done', oops: 'Mod Thing Oops' };",
+          "export async function step(k: 'done' | 'oops') { await publish({ type: EVENT[k], aggregateType: RECORD, payload: {} }); }",
+          'export async function emit(type: string) { await publish({ type, payload: {} }); }',
+        ].join('\n'),
+      );
+      file('mod/records.ts', "export const RECORD = 'mod_thing' as const;\n");
+      file('mod/b.ts', "import { emit } from './a';\nexport const go = () => emit('mod.thing.other');\n");
+      const r = publishedValues(dir);
+      expect(r.types.literals).toEqual(['mod.thing.done']);
+      // A constant imported from another file is followed.
+      expect(r.aggregateTypes.literals).toEqual(['mod_thing']);
+      expect(r.types.unresolved).toEqual([
+        expect.stringMatching(/^mod\/a\.ts:3 'Mod Thing Oops' is not a type among the map's values$/),
+        expect.stringMatching(/^mod\/a\.ts:5 emit\(\) carries the type and is called from mod\/b\.ts$/),
+        expect.stringMatching(/^mod\/a\.ts:5 type$/),
+      ]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

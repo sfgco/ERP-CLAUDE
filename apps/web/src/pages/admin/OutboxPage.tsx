@@ -46,7 +46,8 @@ const TONE: Record<Status, 'red' | 'amber' | 'slate' | 'blue' | 'green'> = {
 
 /**
  * Outbox admin (go-live review G8): events that gave up, expired or found no subscriber, with a manual requeue. QA ADM-2
- * (owner 2026-12-24): each event is named in Arabic, its type beside it in small text; the record stays technical.
+ * (owner 2026-12-24): each event and the kind of record it is about are named in Arabic, the stored type and the record's
+ * id beside them in small text.
  */
 export function OutboxPage() {
   const { t } = useTranslation();
@@ -61,6 +62,7 @@ export function OutboxPage() {
       events: map('admin.outbox.events'),
       families: map('admin.outbox.families'),
       modules: map('admin.audit.modules'),
+      records: map('admin.outbox.records'),
     };
   }, [t]);
   const q = useQuery({
@@ -134,9 +136,14 @@ export function OutboxPage() {
                   </div>
                 </Td>
                 <Td className="text-xs">
-                  <TechCode>
-                    {r.aggregateType} {r.aggregateId}
-                  </TechCode>
+                  {r.aggregateType && (
+                    <div className="text-slate-800">{labels.records[r.aggregateType] ?? r.aggregateType}</div>
+                  )}
+                  <div className="mt-0.5">
+                    <TechCode>
+                      {r.aggregateType} {r.aggregateId}
+                    </TechCode>
+                  </div>
                 </Td>
                 <Td>
                   <Badge tone={TONE[r.status]}>{t(`admin.outbox.statuses.${r.status}`)}</Badge>
