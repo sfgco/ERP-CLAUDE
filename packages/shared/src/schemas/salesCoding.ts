@@ -14,6 +14,14 @@ export const SALES_CODING_DOCUMENT_TYPES = {
   certificate: 'sales.certificate',
 } as const;
 
+/**
+ * «مستندات العميل» on the customer file [DECISIONS §52 ح]: the kinds of document whose codes it lists — Sales' quote,
+ * contract and cooperation certificate, and the certificate Sustainability issued to the entity of the customer's party
+ * (SUS §6.2). One list for the API and the page.
+ */
+export const CUSTOMER_CODE_KINDS = ['quote', 'contract', 'certificate', 'sus_certificate'] as const;
+export type CustomerCodeKind = (typeof CUSTOMER_CODE_KINDS)[number];
+
 /** «عروض الأسعار — عام». */
 export const SALES_QUOTE_CLASSIFICATION = 'QTN-GEN';
 /** «الشهادات — إنجاز»: the cooperation certificate (SAL §6.3). */

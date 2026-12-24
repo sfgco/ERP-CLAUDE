@@ -1,6 +1,8 @@
 import { SusCertificate, SusEntity } from './model';
 import { aggregateReceipts, findReceipts } from '../ops/weights/receipts';
 import { materialNames } from './service';
+import { perm } from './access';
+import type { AuthedRequest } from '../../core/http/context';
 import type { Id } from '../../db';
 
 /**
@@ -38,6 +40,23 @@ export async function certificatesForShare(partyId: Id | null | undefined) {
   // NUM2 [POL-ADM-001; DECISIONS §47]: the number shared is the official code printed on the certificate (the record's
   // `CRT-…` for one issued before the policy).
   return rows.map((c) => ({ _id: String(c._id), number: c.code ?? c.number, kindAr: 'شهادة مبادرة', issuedAt: c.issuedAt, attachmentId: String(c.attachmentId), weightKg: c.weightKg }));
+}
+
+/**
+ * «مستندات العميل» in the Sales customer file [DECISIONS §52 ح]: the certificates issued to the entity that shares the
+ * customer's party (FIN §8), as references for «سجل الترميز» — the id, the record's number and the page that lists them.
+ * Only for a reader who may read Sustainability's certificates (`sustainability.certificates` view, as the list's own
+ * route); null for anyone else, so the file adds nothing of them.
+ */
+export async function certificatesForCustomerFile(
+  req: AuthedRequest,
+  partyId: Id | null | undefined,
+): Promise<{ id: string; number: string; link: string }[] | null> {
+  if (!(await perm(req, 'sustainability.certificates', 'view'))) return null;
+  const entity = await entityOfParty(partyId);
+  if (!entity) return [];
+  const rows = await SusCertificate.find({ entityId: entity._id }).select('_id number').lean();
+  return rows.map((c) => ({ id: String(c._id), number: c.number, link: '/sustainability/certificates' }));
 }
 
 /** The latest receipt of each party's entity — «أوزان مسجلة للعميل» [CS §6.2; DECISIONS §27 Q8]. */

@@ -11,9 +11,11 @@ import {
 import { notFound } from '../../core/http/errors';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { recordAudit } from '../../core/audit/service';
-import { canAccessCustomer, permissionOn } from '../crm/service';
+import { canAccessCustomer, customerPartyId, permissionOn } from '../crm/service';
 import { invoiceFacts } from '../finance/invoices.service';
-import { SalesContract } from './contracts.model';
+import { certificatesForCustomerFile } from '../sustainability/share';
+import { customerDocumentCodes, documentsAwaitingCode } from './coding';
+import { CooperationCertificate, SalesContract } from './contracts.model';
 import { contractScopeFilter } from './contracts.service';
 import { Quote, SalesOrder } from './quotes.model';
 import { quoteScopeFilter } from './quotes.service';
@@ -105,6 +107,60 @@ export async function customerDocuments(req: AuthedRequest, customerId: string) 
     invoiceEff ? invoiceFacts(req, invoiceEff, { customerId }) : null,
   ]);
   const routes = requests ? await routesOf(requests) : new Map();
+  // «مستندات العميل» [DECISIONS §52 ح]: every code of the customer's documents the caller may see on their own lists
+  // (all of them, not only the hundred newest above), read from «سجل الترميز»; Sustainability's certificates to the
+  // entity of the customer's party come from its own module, for a reader it lets see them.
+  const [codeQuotes, codeContracts, partyId] = await Promise.all([
+    quoteView
+      ? Quote.find({ ...quoteView, customerId: cid })
+          .select('_id number state code version')
+          .lean()
+      : null,
+    contractView
+      ? SalesContract.find({ ...contractView, customerId: cid })
+          .select('_id number state code')
+          .lean()
+      : null,
+    customerPartyId(customerId),
+  ]);
+  const [codeCertificates, susCertificates] = await Promise.all([
+    codeContracts
+      ? CooperationCertificate.find({
+          customerId: cid,
+          contractId: { $in: codeContracts.map((c) => c._id) },
+        })
+          .select('_id number contractId')
+          .lean()
+      : null,
+    partyId ? certificatesForCustomerFile(req, partyId) : null,
+  ]);
+  const quoteRefs =
+    codeQuotes?.map((q) => ({
+      id: String(q._id),
+      number: q.number,
+      state: q.state,
+      code: q.code ?? null,
+      version: q.version,
+    })) ?? null;
+  const contractRefs =
+    codeContracts?.map((c) => ({
+      id: String(c._id),
+      number: c.number,
+      state: c.state,
+      code: c.code ?? null,
+    })) ?? null;
+  const codes = await customerDocumentCodes({
+    quotes: quoteRefs,
+    contracts: contractRefs,
+    certificates:
+      codeCertificates?.map((c) => ({
+        id: String(c._id),
+        number: c.number,
+        contractId: String(c.contractId),
+      })) ?? null,
+    susCertificates,
+  });
+  const codesPending = documentsAwaitingCode({ quotes: quoteRefs, contracts: contractRefs });
   // «طلب فوترة» from the file (Q17): what the caller may mark ready — an order with a remainder, a contract with
   // schedule entries done and not yet invoiced — read with the same rules the order and contract pages use.
   const editableOrders = new Set(
@@ -134,6 +190,8 @@ export async function customerDocuments(req: AuthedRequest, customerId: string) 
     meta: { customerDocuments: true },
   });
   return {
+    codes,
+    codesPending,
     contractState: contracts ? customerContractState(contracts.map((c) => c.state)) : null,
     contracts:
       contracts?.map((c) => ({
