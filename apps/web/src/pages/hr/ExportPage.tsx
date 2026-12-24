@@ -454,7 +454,7 @@ export function ExportPage() {
               >
                 {t('export.excel')}
               </Button>
-              {/* The export builder's printable format, saved as PDF by the browser [HR §4; DECISIONS §52 ط]. */}
+              {/* The export builder's printable format, saved as PDF by the browser [HR §4; DECISIONS §52]. */}
               <PdfButton
                 disabled={!fields.length}
                 load={async () =>

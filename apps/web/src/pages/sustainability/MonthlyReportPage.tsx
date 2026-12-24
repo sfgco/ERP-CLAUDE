@@ -140,7 +140,7 @@ export function MonthlyReportPage() {
                 {t('sus.monthly.excel')}
               </Button>
             )}
-            {/* The issued copy's figures as issued, or the live month's [DECISIONS §52 ط]. */}
+            {/* The issued copy's figures as issued, or the live month's [DECISIONS §52]. */}
             {issuedId ? (
               <PdfButton kind="sustainability.monthly-issued" id={issuedId} />
             ) : (
