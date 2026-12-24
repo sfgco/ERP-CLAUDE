@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { govLetterInputSchema, govReturnSchema } from '@eayni/shared';
+import { govLetterInputSchema, govReturnSchema, type GovLetterNote } from '@eayni/shared';
 import { api, get, post, put } from '@/lib/api';
 import { openSignedUrl } from '@/lib/download';
 import {
@@ -66,6 +66,10 @@ interface Letter extends LetterRow {
   returnReason: string | null;
   sealed: { signature: boolean; stamp: boolean } | null;
   events: { type: string; typeAr: string; number: string; note: string; byName: string; at: string }[];
+  /** FLW-22 (DECISIONS §50): who wrote the letter's text — its creator, then whoever edited it. */
+  writers: string[];
+  /** Why the API refuses the caller a step the page therefore hides (FLW-22). */
+  notes: GovLetterNote[];
   can: {
     edit: boolean;
     submit: boolean;
@@ -95,7 +99,13 @@ const useLettersMeta = () =>
  * «رقم الصادر» as issued: `LTR-OUT-2026-001` (a letter approved before POL-ADM-001 keeps its `00042/ع`). Before approval a
  * letter has no number — «مسودة» (DECISIONS §47 NUM2 G2).
  */
-export function OutgoingNumber({ value, status }: { value: string | null; status?: LetterRow['numberStatus'] }) {
+export function OutgoingNumber({
+  value,
+  status,
+}: {
+  value: string | null;
+  status?: LetterRow['numberStatus'];
+}) {
   const { t } = useTranslation();
   if (!value)
     return (
@@ -105,6 +115,30 @@ export function OutgoingNumber({ value, status }: { value: string | null; status
     );
   // `bdi` takes its direction from the text: a code reads left to right, an old `00042/ع` right to left, as written.
   return <bdi className="whitespace-nowrap font-mono">{value}</bdi>;
+}
+
+/**
+ * Why a step is not offered (FLW-22, the owner's decision of 2026-12-24 — DECISIONS §50): the writer of a letter's text
+ * neither reviews, raises nor returns it; when every member of Governance wrote it nobody may; a draft is cancelled by its
+ * writer or the Governance manager. The API decides (`notes`); the page only says why.
+ */
+export function LetterNotes({ notes }: { notes: readonly GovLetterNote[] }) {
+  const { t } = useTranslation();
+  if (!notes.length) return null;
+  const copy: Record<GovLetterNote, string> = {
+    writer: t('gov.letters.flw22.writer'),
+    no_reviewer: t('gov.letters.flw22.noReviewer'),
+    cancel_by_writer: t('gov.letters.flw22.cancelByWriter'),
+  };
+  return (
+    <div className="space-y-2">
+      {notes.map((n) => (
+        <Alert key={n} kind={n === 'no_reviewer' ? 'warning' : 'info'}>
+          {copy[n]}
+        </Alert>
+      ))}
+    </div>
+  );
 }
 
 // ---- The register ------------------------------------------------------------------------------------------------
@@ -341,10 +375,7 @@ export function GovNewLetterPage() {
   if (!meta.data?.author) return <Alert kind="warning">{t('gov.letters.authorsOnly')}</Alert>;
   return (
     <div className="space-y-4">
-      <PageHeader
-        title={t('gov.letters.new')}
-        subtitle={t('gov.letters.newSubtitle')}
-      />
+      <PageHeader title={t('gov.letters.new')} subtitle={t('gov.letters.newSubtitle')} />
       <LetterForm
         meta={meta.data}
         initial={form}
@@ -476,6 +507,7 @@ export function GovLetterPage() {
       {l.returnReason && (
         <Alert kind="warning">{t('gov.letters.returnedBecause', { reason: l.returnReason })}</Alert>
       )}
+      <LetterNotes notes={l.notes} />
       <Card>
         <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
           <div>
@@ -510,6 +542,12 @@ export function GovLetterPage() {
             <dt className="text-slate-500">{t('gov.letters.department')}</dt>
             <dd>{l.departmentNameAr}</dd>
           </div>
+          {l.writers.length > 0 && (
+            <div>
+              <dt className="text-slate-500">{t('gov.letters.flw22.writers')}</dt>
+              <dd className="break-words">{l.writers.join(t('common.listSeparator'))}</dd>
+            </div>
+          )}
           {l.approvedByName && (
             <div>
               <dt className="text-slate-500">{t('gov.letters.approvedBy', { name: l.approvedByName })}</dt>
