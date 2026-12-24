@@ -9105,8 +9105,10 @@
         "figures_corrected": "تصحيح أرقام المالية",
         "recommended": "توصية للإدارة التنفيذية",
         "payment": "تسجيل سداد",
-        "payment_reversed": "عكس سداد"
+        "payment_reversed": "عكس سداد",
+        "closed_with_source": "إغلاق تلقائي مع المصدر"
       },
+      "closedWithSource": "أُغلق ملف المالية تلقائياً في {{at}} لانتهاء مصدره («{{state}}»)؛ اعتماد المالية باقٍ ولا خطوة عليه للمالية.",
       "registeredSupplier": "المورد في السجل الموحد",
       "noVatNumber": "بلا رقم ضريبي",
       "figuresFromSource": "أرقام هذا السجل من القسم المصدر ولا تُدخلها المالية.",
