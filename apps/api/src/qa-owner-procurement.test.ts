@@ -90,16 +90,32 @@ describe('QA owner FLW-4 — the department’s delegate reads every purchase re
         .map((x: { number: string }) => x.number)
         .sort();
 
-    // The list: every sent request of the department and his own drafts — never the manager's draft.
-    expect(await numbers(t.turki)).toEqual([a.number, own.number].sort());
-    expect(await numbers(t.omar)).toEqual([a.number]);
-    expect(await numbers(t.khalid)).toEqual([a.number, draft.number, own.number].sort());
-    // Another department's delegate: an empty list (his department has none) and 404 on Operations' request.
+    // The list: every request of the department, as the manager's — «كل طلبات الشراء», the drafts too.
+    const all = [a.number, draft.number, own.number].sort();
+    for (const token of [t.khalid, t.turki, t.omar]) expect(await numbers(token)).toEqual(all);
+    // Another department's delegate: an empty list (his department has none) and 404 on each of Operations' requests.
     expect(await numbers(t.lama)).toEqual([]);
-    expect((await api(t.lama).get(`/procurement/requests/${a._id}`)).status).toBe(404);
-    for (const token of [t.turki, t.omar, t.lama])
-      expect((await api(token).get(`/procurement/requests/${draft._id}`)).status).toBe(404);
-    expect((await api(t.omar).get(`/procurement/requests/${own._id}`)).status).toBe(404);
+    for (const id of [a._id, draft._id, own._id])
+      expect((await api(t.lama).get(`/procurement/requests/${id}`)).status).toBe(404);
+    // A draft another prepared: read only, nothing to send, edit or delete.
+    for (const [token, id] of [
+      [t.turki, draft._id],
+      [t.omar, draft._id],
+      [t.omar, own._id],
+    ])
+      expect((await api(token).get(`/procurement/requests/${id}`)).body).toMatchObject({
+        state: 'draft',
+        side: null,
+        departmentReader: true,
+        actions: [],
+        can: { edit: false, delete: false },
+      });
+    // His own draft stays his to edit and delete, as before.
+    expect((await api(t.turki).get(`/procurement/requests/${own._id}`)).body).toMatchObject({
+      side: 'delegate',
+      departmentReader: false,
+      can: { edit: true, delete: true },
+    });
 
     // The page: the department's own view, field for field what the manager reads, with no step and no edit.
     const manager = (await api(t.khalid).get(`/procurement/requests/${a._id}`)).body;
@@ -133,9 +149,10 @@ describe('QA owner FLW-4 — the department’s delegate reads every purchase re
     const { t } = fx;
     await name(fx, 'khalid', 'omar');
     const a = await khalidSends(fx);
+    const draft = (await api(t.khalid).post('/procurement/requests', requestBody())).body as { _id: string };
     const written = async () => [
-      await AuditLog.countDocuments({ resourceId: a._id }),
-      await StageLog.countDocuments({ recordId: a._id }),
+      await AuditLog.countDocuments({ resourceId: { $in: [a._id, draft._id] } }),
+      await StageLog.countDocuments({ recordId: { $in: [a._id, draft._id] } }),
     ];
     const before = await written();
     expect((await api(t.turki).patch(`/procurement/requests/${a._id}`, { priority: 'low' })).status).toBe(
@@ -145,6 +162,12 @@ describe('QA owner FLW-4 — the department’s delegate reads every purchase re
     expect((await deptAct(t.turki, a._id, { action: 'send' })).status).toBe(403);
     expect((await deptAct(t.turki, a._id, { action: 'withdraw', reason: 'لم نعد نحتاجه' })).status).toBe(403);
     expect((await deptAct(t.turki, a._id, { action: 'answer', note: 'رد' })).status).toBe(403);
+    // The manager's draft: he reads it and does nothing on it either.
+    expect((await api(t.turki).patch(`/procurement/requests/${draft._id}`, { priority: 'low' })).status).toBe(
+      403,
+    );
+    expect((await api(t.turki).del(`/procurement/requests/${draft._id}`)).status).toBe(403);
+    expect((await deptAct(t.turki, draft._id, { action: 'send' })).status).toBe(403);
     // Procurement's door stays closed to him too.
     expect((await inboxAct(t.turki, 'prc_request', a._id, { action: 'take' })).status).toBe(403);
     expect(await written()).toEqual(before);

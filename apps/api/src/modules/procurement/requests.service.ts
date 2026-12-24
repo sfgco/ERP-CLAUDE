@@ -103,10 +103,10 @@ export function side(r: PrcReach, d: Pick<Doc, 'departmentId' | 'requesterUserId
 }
 /**
  * FLW-4 [PRC §2, §9; EP §9.1; DECISIONS §50, widening §29 Q5 and §31 Q2]: a delegate the manager named reads every
- * purchase request of the department once it was sent, read only — the department's page, its files and its log, not
- * Procurement's file. A draft stays with who prepared it and the manager («مؤقت حتى اعتماد المالك»).
+ * purchase request of the department («كل طلبات الشراء», the drafts too), read only — the department's page, its files
+ * and its log, never Procurement's file. What he may do on it is still `side`'s.
  */
-const delegateReads = (r: PrcReach, d: Pick<Doc, 'departmentId' | 'state'>) => r.delegated.includes(String(d.departmentId)) && d.state !== 'draft';
+const delegateReads = (r: PrcReach, d: Pick<Doc, 'departmentId'>) => r.delegated.includes(String(d.departmentId));
 /**
  * Procurement and the executive read every request that has been sent; a draft is the department's alone. P2: the
  * Finance roles read the requests that reached Finance (FIN §11 — the same record, never a copy).
@@ -135,12 +135,8 @@ export function listScope(r: PrcReach): Record<string, unknown> | null {
   const or: Record<string, unknown>[] = [];
   if (r.reader) or.push({ state: { $ne: 'draft' } });
   if (r.managed.length) or.push({ departmentId: { $in: r.managed.map((x) => new Types.ObjectId(x)) } });
-  // FLW-4: the delegate's own drafts and every request of the department once sent (`delegateReads`).
-  if (r.delegated.length)
-    or.push({
-      departmentId: { $in: r.delegated.map((x) => new Types.ObjectId(x)) },
-      $or: [{ requesterUserId: new Types.ObjectId(r.userId) }, { state: { $ne: 'draft' } }],
-    });
+  // FLW-4: every request of a department that named the caller its delegate, as its manager's list (`delegateReads`).
+  if (r.delegated.length) or.push({ departmentId: { $in: r.delegated.map((x) => new Types.ObjectId(x)) } });
   return or.length ? { $or: or } : null;
 }
 export async function loadRequest(req: AuthedRequest, id: string): Promise<{ r: PrcReach; d: Doc }> {
@@ -393,7 +389,8 @@ export async function updateRequest(req: AuthedRequest, id: string, input: PrcRe
   const s = side(r, d);
   const draftEditor = d.state === 'draft' && (s === 'manager' || String(d.requesterUserId) === r.userId);
   const completing = d.state === 'needs_info' && d.completion?.askedBy === 'procurement' && !!s;
-  if (!draftEditor && !completing) throw d.state === 'draft' || s ? badRequest('لا يُعدَّل الطلب بعد إرساله إلا عند طلب الاستكمال من المشتريات') : forbidden();
+  // FLW-4: a delegate who only reads it (no `side`) is refused 403 in every state, a draft too.
+  if (!draftEditor && !completing) throw s ? badRequest('لا يُعدَّل الطلب بعد إرساله إلا عند طلب الاستكمال من المشتريات') : forbidden();
   if (input.departmentId && input.departmentId !== String(d.departmentId)) throw badRequest('لا يتغير القسم مقدم الطلب', [{ path: 'departmentId', message: 'أنشئ طلباً جديداً للقسم الآخر' }]);
   const { set, unset } = await resolveFields(req, input, d.departmentId);
   const touched = [...Object.keys(set), ...unset];

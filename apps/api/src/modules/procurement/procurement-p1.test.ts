@@ -89,7 +89,7 @@ describe('Procurement P1 — roles and the department side of «طلب الشر�
     expect(sent.body.log.map((e: { type: string }) => e.type)).toEqual(['created', 'updated', 'send']);
   });
 
-  it('a department sees only its own requests; Procurement and the executive read what was sent, never a draft; a delegate reads his drafts and every request of his department once sent (FLW-4)', async () => {
+  it('a department sees only its own requests; Procurement and the executive read what was sent, never a draft; a delegate reads every request of his department, read only (FLW-4)', async () => {
     const fx = await prcSetup();
     const sent = await sentRequest(fx.t.khalid);
     const draft = await api(fx.t.khalid).post('/procurement/requests', requestBody());
@@ -103,9 +103,9 @@ describe('Procurement P1 — roles and the department side of «طلب الشر�
     expect(await numbers(fx.t.talal)).toEqual([sent.number, marketing.number].sort());
     expect(await numbers(fx.t.ceo)).toEqual([sent.number, marketing.number].sort());
     expect((await api(fx.t.talal).get(`/procurement/requests/${draft.body._id}`)).status).toBe(404);
-    // FLW-4 [DECISIONS §50]: khalid's delegate reads what khalid sent, never khalid's draft nor Marketing's request.
-    expect(await numbers(fx.t.turki)).toEqual([sent.number]);
-    expect((await api(fx.t.turki).get(`/procurement/requests/${draft.body._id}`)).status).toBe(404);
+    // FLW-4 [DECISIONS §50]: khalid's delegate reads every request of Operations, khalid's draft too — never Marketing's.
+    expect(await numbers(fx.t.turki)).toEqual([sent.number, draft.body.number].sort());
+    expect((await api(fx.t.turki).get(`/procurement/requests/${draft.body._id}`)).body).toMatchObject({ side: null, departmentReader: true, can: { edit: false, delete: false }, actions: [] });
     expect((await api(fx.t.turki).get(`/procurement/requests/${marketing._id}`)).status).toBe(404);
     // Filters and search.
     expect((await api(fx.t.khalid).get('/procurement/requests?state=draft')).body.items.map((x: { number: string }) => x.number)).toEqual([draft.body.number]);
@@ -113,6 +113,7 @@ describe('Procurement P1 — roles and the department side of «طلب الشر�
     expect((await api(fx.t.talal).get(`/procurement/requests?q=${sent.number.toLowerCase()}`)).body.total).toBe(1);
     // A draft is deleted by its department only; a sent request is withdrawn instead.
     expect((await api(fx.t.talal).del(`/procurement/requests/${draft.body._id}`)).status).toBe(404);
+    expect((await api(fx.t.turki).del(`/procurement/requests/${draft.body._id}`)).status).toBe(403); // FLW-4: he reads it only
     expect((await api(fx.t.khalid).del(`/procurement/requests/${sent._id}`)).status).toBe(400);
     expect((await api(fx.t.khalid).del(`/procurement/requests/${draft.body._id}`)).status).toBe(200);
     expect((await api(fx.t.khalid).get(`/procurement/requests/${draft.body._id}`)).status).toBe(404);
