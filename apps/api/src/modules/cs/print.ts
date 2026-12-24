@@ -18,10 +18,14 @@ import { logCustomerFileDownload, readCustomerFile } from './share.service';
  * contracts and their schedule (no file), the last invoice and its state, the requests and visits, the weights with
  * their total, the certificates, the complaints and the Sales log (date, method and employee only). Never: internal
  * notes, the other conversations, the share log or its recipients, other departments' discussions (CS §6.6). A kind
- * the caller may not see is absent; the last section names it, as the page's «بيانات غير متاحة لك» does. A print is a
- * download of the customer's data: one «download» row per kind printed in the share log, and a sensitive audit entry.
+ * the caller may not see is absent; the last section names it, as the page's «بيانات غير متاحة لك» does, and a fixed
+ * line tells every reader that the signed files and attachments are not in it. It is Customer Service's internal copy,
+ * not a send to the customer (sends go through «إرسال للعميل» and their own log row). A print is a download of the
+ * customer's data: one «download» row per kind printed in the share log, marked as a print, and a sensitive audit entry.
  */
-const SCOPE_AR = 'لخدمة العملاء — حسب سياسة المشاركة';
+const SCOPE_AR = 'لخدمة العملاء — حسب سياسة المشاركة — للاستخدام الداخلي';
+const FILES_AR =
+  'الملفات الموقعة والمرفقات (العقود والفواتير والشهادات) ليست جزءاً من هذه النسخة؛ تُنزَّل من ملف العميل لمن تتيحها له سياسة المشاركة.';
 const kg = (v: number | null | undefined) => (typeof v === 'number' ? v.toLocaleString('en-US') : '');
 const label = <K extends string>(map: Record<K, string>, k: unknown) => (k ? (map[k as K] ?? String(k)) : '');
 /** The transfer rows of «طلبات الجمع» carry the Operations visit they show (QA owner FLW-15). */
@@ -35,7 +39,7 @@ registerPrintable({
   async build(req, id) {
     const f = await readCustomerFile(req, id);
     const c = f.customer;
-    const full = 'phone' in c ? c : null;
+    const full = f.basic ? f.customer : null;
     const d = f.data;
     const pairs: PrintPair[] = [
       ['النسخة', SCOPE_AR],
@@ -185,6 +189,7 @@ registerPrintable({
         },
         empty: 'لا يوجد تواصل مسجل',
       });
+    sections.push({ title: 'الملفات والمرفقات', text: FILES_AR });
     sections.push({ title: 'غير مشمول حسب سياسة المشاركة', list: f.hidden.map((k) => CS_SHARE_KIND_AR[k]) });
     const html = await printDocument(req, { title: 'ملف العميل', code: c.number, pairs, sections });
     await logCustomerFileDownload(req, id, f);

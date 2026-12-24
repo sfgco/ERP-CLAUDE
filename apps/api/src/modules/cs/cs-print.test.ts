@@ -13,6 +13,7 @@ import { Invoice } from '../finance/invoices.model';
 import { SusEntity } from '../sustainability/model';
 import { WeightReceipt as SusReceipt } from '../ops/weights/model';
 import { CsShareLog } from './model';
+import { CS_FILE_PRINT_NOTE_AR } from './share.service';
 
 /**
  * «تنزيل PDF» of the customer file [CS §6.3, §6.6; DECISIONS §27 Q3, §52 ط]: the print holds exactly what the share
@@ -35,6 +36,15 @@ async function customerWithData(fx: CsFx) {
       email: 'print@example.test',
     })
   ).body as { _id: string; number: string };
+  // A contact person through the real route [CS §6.3], before the contract and the invoice exist: the route answers
+  // with the page's file, whose views would otherwise be logged.
+  const contact = await api(fx.t.arwa).post(`/cs/customers/${customer._id}/contacts`, {
+    nameAr: 'مسؤول تجريبي للطباعة',
+    jobTitle: 'مدير المرافق',
+    phone: '0500000062',
+    notes: 'ملاحظة على المسؤول لا تطبع',
+  });
+  expect(contact.status, JSON.stringify(contact.body)).toBe(201);
   const party = await Party.create({
     legalNameAr: 'جهة تجريبية للطباعة',
     normalizedName: 'جهه تجريبيه للطباعه',
@@ -149,7 +159,11 @@ const NEVER = [
   '300000000000061', // the party's VAT number
   'EXT-61', // the invoice's external number
   '0500000077', // the recipient of a send, from the share log
+  'ملاحظة على المسؤول لا تطبع', // a contact person's notes
 ];
+/** Every reader is told the files are not in the print (DECISIONS §52 ط rule 9). */
+const FILES_LINE = 'ليست جزءاً من هذه النسخة';
+const hiddenItem = (label: string) => `<li>${label}</li>`;
 
 describe('«ملف العميل» as a PDF [CS §6.6; DECISIONS §52 ط]', () => {
   it('the agent prints what the policy gives agents; a kind for the manager only is in the manager’s print alone', async () => {
@@ -176,11 +190,14 @@ describe('«ملف العميل» as a PDF [CS §6.6; DECISIONS §52 ط]', () =>
     expect(agent.headers['content-type']).toMatch(/text\/html/);
     for (const text of [
       'ملف العميل',
-      'لخدمة العملاء — حسب سياسة المشاركة',
+      'لخدمة العملاء — حسب سياسة المشاركة — للاستخدام الداخلي',
       d.customer.number,
       'جهة تجريبية للطباعة',
       '0500000061',
       'print@example.test',
+      'مسؤول تجريبي للطباعة',
+      '0500000062',
+      'مدير المرافق',
       'CNT-2026-09061',
       'عقد فرز تجريبي',
       'ساري',
@@ -190,7 +207,9 @@ describe('«ملف العميل» as a PDF [CS §6.6; DECISIONS §52 ط]', () =>
       d.complaint.number,
       'اتصال',
       'غير مشمول حسب سياسة المشاركة',
-      'ملف العقد الموقع ومرفقاته',
+      hiddenItem('ملف العقد الموقع ومرفقاته'),
+      hiddenItem('آخر فاتورة وحالتها'),
+      FILES_LINE,
     ])
       expect(agent.text, text).toContain(text);
     expect(agent.text).not.toContain('INV-2026-09061');
@@ -205,6 +224,7 @@ describe('«ملف العميل» as a PDF [CS §6.6; DECISIONS §52 ط]', () =>
       '11,498.85 ر.س',
       'مستحق',
       'CNT-2026-09061',
+      FILES_LINE,
     ])
       expect(manager.text, text).toContain(text);
     expect(manager.text).not.toContain('غير مشمول حسب سياسة المشاركة');
@@ -222,6 +242,8 @@ describe('«ملف العميل» as a PDF [CS §6.6; DECISIONS §52 ط]', () =>
       recordNumber: 'CNT-2026-09061',
     });
     expect(String(agentRows.find((r) => r.dataKind === 'contract')?.recordId)).toBe(String(d.contract._id));
+    // Each print's rows are marked, so the log tells them from a file's download.
+    expect(agentRows.every((r) => r.note === CS_FILE_PRINT_NOTE_AR)).toBe(true);
     const managerRows = await rows(fx.u.muneera);
     expect(managerRows).toHaveLength(8);
     const invoiceRow = managerRows.find((r) => r.dataKind === 'invoice');
@@ -255,7 +277,13 @@ describe('«ملف العميل» as a PDF [CS §6.6; DECISIONS §52 ط]', () =>
     expect(res.status, res.text).toBe(200);
     expect(res.text).toContain('جهة تجريبية للطباعة');
     expect(res.text).toContain(d.customer.number);
-    for (const leak of ['0500000061', 'print@example.test', 'المسؤولون المعنيون'])
+    for (const leak of [
+      '0500000061',
+      'print@example.test',
+      'المسؤولون المعنيون',
+      'مسؤول تجريبي للطباعة',
+      '0500000062',
+    ])
       expect(res.text, leak).not.toContain(leak);
     expect(res.text).toContain('بيانات العميل الأساسية ووسائل التواصل'); // named under «غير مشمول»
     expect(
@@ -266,6 +294,57 @@ describe('«ملف العميل» as a PDF [CS §6.6; DECISIONS §52 ط]', () =>
     expect(page.status, JSON.stringify(page.body)).toBe(200);
     expect(page.body.customer.phone).toBeUndefined();
     expect(await CsShareLog.countDocuments({ customerId: d.customer._id, action: 'view' })).toBe(2);
+  });
+
+  it('a bare file: an allowed contract or invoice kind with no record is one row without a record; a kind nobody sees is no row and is named', async () => {
+    const fx = await csSetup();
+    const bare = (
+      await api(fx.t.arwa).post('/cs/customers', { kind: 'individual', nameAr: 'عميل تجريبي بلا بيانات' })
+    ).body as { _id: string; number: string };
+    await setSetting(
+      'cs.sharePolicy',
+      { ...DEFAULT_CS_SHARE_POLICY, sales_log: { view: 'none', send: 'none' } },
+      SYSTEM_ACTOR,
+    );
+    const salesLog = 'سجل تواصل المبيعات (التاريخ والوسيلة والموظف فقط)';
+    for (const who of ['muneera', 'ceo'] as const) {
+      const res = await print(fx.t[who], bare._id);
+      expect(res.status, `${who}: ${res.text}`).toBe(200);
+      for (const text of [
+        bare.number,
+        'لا توجد عقود',
+        'لا توجد فواتير',
+        'لا توجد طلبات',
+        '0 كجم',
+        'غير مشمول حسب سياسة المشاركة',
+        hiddenItem(salesLog),
+        FILES_LINE,
+      ])
+        expect(res.text, `${who}: ${text}`).toContain(text);
+      expect(res.text, who).not.toContain(`<h3>${salesLog}</h3>`);
+      const rows = await CsShareLog.find({ customerId: bare._id, byUserId: fx.u[who]._id }).lean();
+      expect(rows.map((r) => r.dataKind).sort(), who).toEqual(
+        ['basic', 'certificates', 'complaints', 'contract', 'invoice', 'requests', 'weights'].sort(),
+      );
+      expect(
+        rows.every((r) => r.action === 'download' && r.note === CS_FILE_PRINT_NOTE_AR),
+        who,
+      ).toBe(true);
+      for (const kind of ['contract', 'invoice']) {
+        const row = rows.find((r) => r.dataKind === kind);
+        expect(row?.recordId, `${who}: ${kind}`).toBeUndefined();
+        expect(row?.recordNumber, `${who}: ${kind}`).toBeUndefined();
+      }
+    }
+    // The share log shows the marker on every printed row (the export carries the same «ملاحظة» column).
+    const log = await api(fx.t.muneera).get(`/cs/share-log?customerId=${bare._id}`);
+    expect(log.status, JSON.stringify(log.body)).toBe(200);
+    expect(log.body.total).toBe(14);
+    expect(
+      log.body.items.every(
+        (i: { action: string; note: string }) => i.action === 'download' && i.note === CS_FILE_PRINT_NOTE_AR,
+      ),
+    ).toBe(true);
   });
 
   it('the executive prints it; another department is refused as on the page; a bad or unknown id is 404', async () => {

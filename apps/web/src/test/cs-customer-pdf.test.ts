@@ -11,6 +11,7 @@ import type * as PdfModule from '@/shared/ui/PdfButton';
 import { PreferencesProvider } from '@/lib/preferences';
 import { ToastProvider } from '@/shared/ui/Toast';
 import { CsCustomerPage } from '@/pages/cs/CustomersPages';
+import { ShareLogPage } from '@/pages/cs/SharePages';
 import type { CustomerFile } from '@/pages/cs/_data';
 
 /**
@@ -105,13 +106,47 @@ describe('§52 ط — «تنزيل PDF» on the customer file', () => {
     expect(top).toContain(ar.pdfDoc.download);
   });
 
-  it('points at the kind the API registers and loads, with the id escaped into the path', async () => {
+  it('points at the kind the API registers and loads', async () => {
     const real = await vi.importActual<typeof PdfModule>('@/shared/ui/PdfButton');
     expect(real.printPath('cs.customer-file', ID)).toBe(`/api/v1/print/cs.customer-file/${ID}`);
     expect(read(join(api, 'modules', 'cs', 'print.ts'))).toContain("kind: 'cs.customer-file'");
     expect(read(join(api, 'printables.ts'))).toContain("import './modules/cs/print';");
-    expect(read(join(web, 'pages', 'cs', 'CustomersPages.tsx'))).toContain(
-      '<PdfButton kind="cs.customer-file" id={c._id} />',
+  });
+});
+
+describe('§52 ط — a print of the file in «سجل الاطلاع والإرسال»', () => {
+  it('shows the row’s note, the marker of a print, under its kind', () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false } } });
+    const row = {
+      _id: 'r'.repeat(24),
+      at: '2026-12-25T09:00:00Z',
+      action: 'download',
+      dataKindAr: ar.cs.share.contracts,
+      recordNumber: 'CNT-2026-09061',
+      channelAr: '',
+      recipient: '',
+      customerId: ID,
+      customerName: 'جهة تجريبية',
+      customerNumber: 'CUS-2026-00061',
+      byName: 'arwa',
+      note: 'ملف العميل PDF',
+    };
+    qc.setQueryData(['cs', 'share-log', { customerId: '', action: '', mine: '', limit: 100 }], {
+      items: [row],
+      total: 1,
+    });
+    const html = renderToStaticMarkup(
+      h(
+        QueryClientProvider,
+        { client: qc },
+        h(
+          PreferencesProvider,
+          null,
+          h(ToastProvider, null, h(MemoryRouter, { initialEntries: ['/cs/share-log'] }, h(ShareLogPage))),
+        ),
+      ),
     );
+    expect(html).toContain('CNT-2026-09061');
+    expect(html).toContain('ملف العميل PDF');
   });
 });

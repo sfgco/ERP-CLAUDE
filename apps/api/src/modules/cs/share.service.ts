@@ -132,8 +132,8 @@ export async function readCustomerFile(req: AuthedRequest, id: string) {
   const complaints = can('complaints') ? conversations.items.filter((c) => c.type === 'complaint').map((c) => ({ _id: c._id, number: c.number, subject: c.subject, stateAr: c.stateAr, receivedAt: c.receivedAt, repeatedComplaint: c.repeatedComplaint })) : undefined;
   const salesLog = can('sales_log') ? (await csSalesLogMeta(id)).map((l) => ({ ...l, methodAr: COMMUNICATION_METHOD_AR[l.method as keyof typeof COMMUNICATION_METHOD_AR] ?? l.method })) : undefined;
   return {
-    customer: can('basic') ? customer : { _id: customer._id, number: customer.number, kind: customer.kind, nameAr: customer.nameAr, segment: customer.segment, contacts: [] },
-    basic: can('basic'),
+    // `basic` tells which of the two the customer is: in full, or only what names the file.
+    ...(can('basic') ? { basic: true as const, customer } : { basic: false as const, customer: { _id: customer._id, number: customer.number, kind: customer.kind, nameAr: customer.nameAr, segment: customer.segment, contacts: [] } }),
     level,
     conversations,
     data: { contracts, lastInvoice, requests, weights, certificates, complaints, salesLog },
@@ -168,12 +168,14 @@ export async function getCustomerFile(req: AuthedRequest, id: string) {
 /**
  * «تنزيل PDF» of the customer file is a download of the customer's data [CS §6.6 «تسجيل عمليات الاطلاع والتنزيل
  * والإرسال»; DECISIONS §52 ط]: one «download» row in the share log per kind of data the print holds — one per contract
- * and one for the last invoice with its number, as the page's view rows — and no view row. The files themselves
+ * and one for the last invoice with its number, as the page's view rows — and no view row. Each row carries the note
+ * `CS_FILE_PRINT_NOTE_AR`, so the log and its export tell a print from a file's download. The files themselves
  * (`contract_file`, `invoice_file`) are never in the print.
  */
+export const CS_FILE_PRINT_NOTE_AR = 'ملف العميل PDF';
 export async function logCustomerFileDownload(req: AuthedRequest, id: string, f: CsCustomerFileRead) {
   const d = f.data;
-  const row = (dataKind: CsShareKind, record?: { recordType: string; recordId: Id; recordNumber: string }) => log(req, { customerId: id, action: 'download', dataKind, ...record });
+  const row = (dataKind: CsShareKind, record?: { recordType: string; recordId: Id; recordNumber: string }) => log(req, { customerId: id, action: 'download', dataKind, note: CS_FILE_PRINT_NOTE_AR, ...record });
   if (f.basic) await row('basic');
   if (d.contracts) {
     if (!d.contracts.length) await row('contract');
@@ -297,6 +299,8 @@ export async function listShareLog(req: AuthedRequest, q: ListCsShareLogQuery) {
       customerName: customers.get(String(r.customerId))?.nameAr ?? '',
       customerNumber: customers.get(String(r.customerId))?.number ?? '',
       byName: r.byName ?? '',
+      // A send's accompanying message, or the marker of a print of the file (`CS_FILE_PRINT_NOTE_AR`).
+      note: r.note ?? '',
     })),
     total,
     page: q.page,
