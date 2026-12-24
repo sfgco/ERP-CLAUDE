@@ -180,14 +180,15 @@ function noFieldWork(job: { phase?: string | null; sourceType?: string | null; s
   return null;
 }
 /**
- * QA owner FLW-13 [OPS §2.1, §2.4; DECISIONS §50]: the visit's request read fresh from its source before a step on the visit,
- * so a request its source closed since the last read takes the visit with it first (`upsertRows` →
- * `cancelVisitsOfClosedSource`) and the step answers on the cancelled visit — never started, confirmed or worked on.
+ * QA owner FLW-13 [OPS §2.1, §2.4; DECISIONS §50]: the visit's request read fresh from its source before a step on the visit
+ * (once the caller may take it), so a request its source closed since the last read takes the visit with it first
+ * (`upsertRows` → `cancelVisitsOfClosedSource`) and the step answers on the cancelled visit — never started, confirmed or
+ * worked on. True when the visit changed meanwhile (the caller reads it again).
  */
-async function refreshSourceOf(id: string): Promise<void> {
-  if (!OID.test(id)) return;
-  const v = await OpsVisit.findOne({ _id: id, deletedAt: null }).select('sourceType sourceId').lean();
-  if (v && v.sourceType in PORTS) await upsertRows(await PORTS[v.sourceType as OpsSourceType].rows({ ids: [String(v.sourceId)] }));
+async function refreshSourceOf(v: Row): Promise<boolean> {
+  if (!(v.sourceType in PORTS)) return false;
+  await upsertRows(await PORTS[v.sourceType as OpsSourceType].rows({ ids: [String(v.sourceId)] }));
+  return (await OpsVisit.findById(v._id).select('state').lean())?.state !== v.state;
 }
 const lateOf = (v: Row, grace: number | null, now = new Date()) => grace != null && OPEN.includes(v.state) && v.state !== 'postponed' && dayEnd(riyadhDay(new Date(v.scheduledStart))).getTime() + grace * 3600_000 < now.getTime();
 /** The states a visit can be late in: open and not postponed — as `lateOf`. */
@@ -607,8 +608,8 @@ async function splitPhotos(v: Row, input: OpsVisitUpdateInput) {
 }
 
 export async function updateVisit(req: AuthedRequest, id: string, input: OpsVisitUpdateInput) {
-  await refreshSourceOf(id); // FLW-13
-  const { v } = await assertHolder(req, id);
+  let { v } = await assertHolder(req, id);
+  if (await refreshSourceOf(v)) ({ v } = await assertHolder(req, id)); // FLW-13
   if (await seenBefore(input.idempotencyKey, `update:${id}`)) return getVisit(req, id);
   if (!['scheduled', 'confirmed', 'in_progress'].includes(v.state)) throw badRequest('الزيارة ليست قيد العمل');
   const photos = await splitPhotos(v, input);
@@ -746,9 +747,9 @@ async function completeSource(req: AuthedRequest, v: Row): Promise<string> {
 
 export async function visitAction(req: AuthedRequest, id: string, input: OpsVisitActionInput) {
   const desk = ['postpone', 'reschedule', 'cancel'].includes(input.action);
-  await refreshSourceOf(id); // FLW-13
-  const { v, reach } = desk ? await load(req, id) : await assertHolder(req, id);
+  let { v, reach } = desk ? await load(req, id) : await assertHolder(req, id);
   if (desk && !reach.desk) throw forbidden('التأجيل وإعادة الجدولة والإلغاء لموظفي التشغيل ومديره');
+  if (await refreshSourceOf(v)) ({ v, reach } = desk ? await load(req, id) : await assertHolder(req, id)); // FLW-13
   // A resend of an action already recorded answers with the visit (Q7); the key is claimed only once the action's checks
   // pass, so a refused send (a missing photo, a reason) is recorded when it is corrected and resent with the same key (QA-f).
   const scope = `action:${id}:${input.action}`;
