@@ -1497,6 +1497,7 @@
         "hr.payroll.finance_decided": "قرار المالية على مسير الرواتب",
         "hr.payroll.paid": "صرف مسير الرواتب",
         "hr.payroll.sent_to_finance": "إرسال مسير الرواتب إلى المالية",
+        "hr.request.awaiting_hr": "تحويل طلب موظف إلى الموارد البشرية لغياب المدير المباشر",
         "hr.request.handoff.finance": "إحالة طلب موارد بشرية إلى المالية",
         "hr.training.completed": "إتمام دورة تدريبية",
         "hr.training.scheduled": "جدولة دورة تدريبية",
