@@ -5,6 +5,7 @@ import { formatHijri, riyadhDate } from '../dates/businessDays';
 import { BRAND_LOCKUP } from '../templates/brandLogo';
 import { escapeHtml, htmlDocument } from '../templates/render';
 import { getSetting } from '../settings/service';
+import type { LayoutBlock } from '../export/service';
 
 /**
  * «تنزيل PDF» for every document that is printed or sent [DECISIONS §52 ط; §1 item 11]. The server-side Chromium renderer
@@ -73,6 +74,8 @@ export interface PrintSpec {
   ribbon?: string | null;
   pairs?: PrintPair[];
   sections?: PrintSection[];
+  /** Fixed-layout blocks (`core/export` `LayoutBlock`, the sheet of a report laid out like its template), after the sections. */
+  blocks?: LayoutBlock[];
   /** Signature lines at the end («المدير المباشر», «الموظف», …): empty lines to sign by hand. */
   signatures?: string[];
   /** The organisation's name from the settings (`general.organizationNameAr`); empty prints nothing. */
@@ -140,6 +143,28 @@ function sectionHtml(s: PrintSection): string {
   return body ? `<section><h3>${escapeHtml(s.title)}</h3>${body}</section>` : '';
 }
 
+/** A fixed-layout block as its Excel sheet lays it: a title, «label: value» lines, a two-row header when a column groups
+ * others, the rows and the totals in bold. */
+function blockHtml(b: LayoutBlock): string {
+  const grouped = b.columns.some((c) => c.children?.length);
+  const top = b.columns
+    .map((c) =>
+      c.children?.length
+        ? `<th colspan="${c.children.length}">${escapeHtml(c.labelAr)}</th>`
+        : `<th${grouped ? ' rowspan="2"' : ''}>${escapeHtml(c.labelAr)}</th>`,
+    )
+    .join('');
+  const sub = grouped
+    ? `<tr>${b.columns.flatMap((c) => (c.children ?? []).map((x) => `<th>${escapeHtml(x)}</th>`)).join('')}</tr>`
+    : '';
+  const cell = (v: unknown) => (v instanceof Date ? escapeHtml(printDateTime(v)) : value(v as PrintValue));
+  const body = b.rows.map((r) => `<tr>${r.map((v) => `<td>${cell(v)}</td>`).join('')}</tr>`).join('');
+  const foot = (b.totals ?? [])
+    .map((r) => `<tr class="total">${r.map((v) => `<td>${cell(v)}</td>`).join('')}</tr>`)
+    .join('');
+  return `<section>${b.title ? `<h3>${escapeHtml(b.title)}</h3>` : ''}${pairsHtml(b.head ?? [])}<table class="grid"><thead><tr>${top}</tr>${sub}</thead><tbody>${body}${foot}</tbody></table></section>`;
+}
+
 /** Screen only: how the page becomes a PDF (it disappears when printed). */
 export const PRINT_HINT_AR =
   'لتنزيل المستند بصيغة PDF: اختر «طباعة» من المتصفح (Ctrl+P، أو «مشاركة › طباعة» في الجوال) ثم «حفظ بصيغة PDF».';
@@ -175,6 +200,7 @@ export function printPage(spec: PrintSpec, printedBy?: string | null): string {
 ${spec.ribbon ? `<div class="ribbon">${escapeHtml(spec.ribbon)}</div>` : ''}
 ${pairsHtml(spec.pairs)}
 ${(spec.sections ?? []).map(sectionHtml).join('\n')}
+${(spec.blocks ?? []).map(blockHtml).join('\n')}
 ${spec.signatures?.length ? `<div class="sign">${spec.signatures.map((s) => `<div>${escapeHtml(s)}</div>`).join('')}</div>` : ''}
 <p class="printed">طُبع في ${escapeHtml(printDateTime(new Date()))}${printedBy ? ` — ${escapeHtml(printedBy)}` : ''}</p>`;
   return htmlDocument(body, spec.code ? `${spec.code} — ${spec.title}` : spec.title);

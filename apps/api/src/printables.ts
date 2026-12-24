@@ -14,3 +14,4 @@ import './modules/sales/print';
 import './modules/procurement/print';
 import './modules/marketing/print';
 import './modules/sustainability/print';
+import './modules/ops/print';
