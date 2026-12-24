@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { get, type Paged } from '@/lib/api';
 import { usePrefs } from '@/lib/preferences';
-import { auditModuleOptions, auditResourceLabel, type LabelMap } from '@/lib/auditLabels';
+import { auditModuleOptions, auditRecordRef, auditResourceLabel, type LabelMap } from '@/lib/auditLabels';
 import {
   Badge,
   Button,
@@ -15,6 +15,7 @@ import {
   Spinner,
   Table,
   Td,
+  TechCode,
   activeFilterCount,
 } from '@/shared/ui';
 import { FilterBar } from '@/shared/ui/FilterBar';
@@ -27,6 +28,8 @@ interface Row {
   action: string;
   resource: string;
   resourceId?: string;
+  /** The record's reference number, found by the API (QA ADM-1); null when it has none. */
+  documentNumber?: string | null;
   changedFields: string[];
   sensitive: boolean;
 }
@@ -37,7 +40,9 @@ const ALL_ACTIONS = '*';
 
 /**
  * Audit log viewer (golden rule 4). Append-only on the server; read-only here. Views of sensitive data stay logged;
- * the screen names actions, resources and fields in Arabic and hides «اطلاع» entries until asked (QA ERP-017).
+ * the screen names actions, resources and fields in Arabic and hides «اطلاع» entries until asked (QA ERP-017). QA ADM-1
+ * (owner 2026-12-24): each row also names its document by number (else a short internal id), and the stored codes of
+ * the action and the resource stay beside their names in small text.
  */
 export function AuditPage() {
   const { t } = useTranslation();
@@ -114,11 +119,14 @@ export function AuditPage() {
           <Spinner />
         ) : (
           <Table
+            // On a phone card the document's number shows without opening the details (QA ADM-1).
+            primary={[0, 1, 2, 3, 4]}
             head={[
               t('admin.audit.when'),
               t('admin.audit.who'),
               t('admin.audit.action'),
               t('admin.audit.resource'),
+              t('admin.audit.document'),
               t('admin.audit.changed'),
             ]}
           >
@@ -129,14 +137,24 @@ export function AuditPage() {
                   {r.system ? t('admin.audit.system') : <span dir="ltr">{r.actorEmail}</span>}
                 </Td>
                 <Td>
-                  <Badge tone={r.action === 'delete' ? 'red' : r.action === 'create' ? 'green' : 'blue'}>
-                    {labels.actions[r.action] ?? r.action}
-                  </Badge>
-                  {r.sensitive && <Badge tone="amber">{t('audit.sensitive')}</Badge>}
+                  <div className="flex flex-wrap items-center gap-1">
+                    <Badge tone={r.action === 'delete' ? 'red' : r.action === 'create' ? 'green' : 'blue'}>
+                      {labels.actions[r.action] ?? r.action}
+                    </Badge>
+                    {r.sensitive && <Badge tone="amber">{t('audit.sensitive')}</Badge>}
+                  </div>
+                  <div className="mt-0.5">
+                    <TechCode>{r.action}</TechCode>
+                  </div>
                 </Td>
-                {/* The stored code and the record id stay one hover away for whoever traces a record. */}
-                <Td className="text-xs" title={[r.resource, r.resourceId].filter(Boolean).join(' · ')}>
-                  {auditResourceLabel(r.resource, labels.resources, labels.modules)}
+                <Td className="text-xs">
+                  <div>{auditResourceLabel(r.resource, labels.resources, labels.modules)}</div>
+                  <div className="mt-0.5">
+                    <TechCode>{r.resource}</TechCode>
+                  </div>
+                </Td>
+                <Td className="text-xs">
+                  <AuditRecordRef row={r} />
                 </Td>
                 <Td className="text-xs text-slate-600">
                   {r.changedFields.map((f, i) => (
@@ -167,5 +185,23 @@ export function AuditPage() {
         </div>
       </Card>
     </>
+  );
+}
+
+/** The document an entry is about: its number, else the short internal id in small text (QA ADM-1). */
+function AuditRecordRef({ row }: { row: Row }) {
+  const { t } = useTranslation();
+  const ref = auditRecordRef(row);
+  if (!ref) return <span className="text-slate-400">{t('admin.audit.noDocument')}</span>;
+  if (ref.kind === 'number')
+    return (
+      <span dir="ltr" className="tabular break-all font-medium text-slate-800">
+        {ref.text}
+      </span>
+    );
+  return (
+    <span className="text-slate-500">
+      {t('admin.audit.internalId')} <TechCode title={row.resourceId}>{ref.text}</TechCode>
+    </span>
   );
 }

@@ -67,7 +67,21 @@ export const KINDS = {
 };
 
 // ---------- the translation keys ----------
-/** Every dotted key of the Arabic locale (`tasks.sources.x`), and its first segments. */
+/**
+ * The maps of the Arabic locale that name the app's own codes (QA ADM-1, ADM-2): permission and audit resources, their
+ * departments, outbox event types and families. Their keys are codes (`hr.employees`, `cs.transfer.created`), not keys.
+ */
+const CODE_NAME_MAPS = [
+  ['admin', 'audit', 'modules'],
+  ['admin', 'audit', 'resourceNames'],
+  ['admin', 'outbox', 'events'],
+  ['admin', 'outbox', 'families'],
+];
+
+/**
+ * Every dotted key of the Arabic locale (`tasks.sources.x`), its first segments, and the first segments of the codes the
+ * locale names (`codeRoots`: `hr`, `cs`, `ticket`…) — a code shown on purpose starts with one of them.
+ */
 export function flattenKeys(locale) {
   const keys = new Set();
   const walk = (o, prefix) => {
@@ -76,7 +90,12 @@ export function flattenKeys(locale) {
     else if (prefix) keys.add(prefix);
   };
   walk(locale, '');
-  return { keys, top: new Set(Object.keys(locale ?? {})) };
+  const codeRoots = new Set();
+  for (const path of CODE_NAME_MAPS) {
+    const map = path.reduce((o, k) => (o && typeof o === 'object' ? o[k] : undefined), locale);
+    for (const code of Object.keys(map ?? {})) codeRoots.add(code.split('.')[0]);
+  }
+  return { keys, top: new Set(Object.keys(locale ?? {})), codeRoots };
 }
 
 const FILE_EXT =
@@ -86,9 +105,10 @@ const DOMAIN_END = /\.(local|com|sa|net|org|io|gov|edu|med|app|dev|ai|info|me)$/
 /**
  * Dotted identifiers in a text that look like an i18n key: a key of the locale, or a dotted lower-camel path whose
  * first segment is one of the locale's top-level sections (a key that was never added). Emails, URLs, file names,
- * domains and numbers are not keys.
+ * domains and numbers are not keys. In a technical code shown on purpose (`tech`, a `TechCode`), a token that starts
+ * like one of the app's codes (`codeRoots`) is that code, not a key; one that starts like `admin.` or `common.` is a key.
  */
-export function findRawKeys(text, { keys, top }) {
+export function findRawKeys(text, { keys, top, codeRoots = new Set() }, { tech = false } = {}) {
   const out = [];
   const re = /(?<![\w@./:-])([a-z][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)+)(?![\w@/-]|\.[A-Za-z0-9_])/g;
   for (const m of String(text).matchAll(re)) {
@@ -97,6 +117,7 @@ export function findRawKeys(text, { keys, top }) {
     if (/^\d|\.\d+$/.test(token) && !keys.has(token)) continue;
     const near = text.slice(Math.max(0, m.index - 1), m.index + token.length + 1);
     if (near.includes('@')) continue;
+    if (tech && codeRoots.has(token.split('.')[0])) continue;
     if (keys.has(token) || top.has(token.split('.')[0])) out.push(token);
   }
   return [...new Set(out)];
@@ -215,6 +236,28 @@ export function findBadValues(text) {
   for (const m of s.matchAll(/(?<!\d)1[5-9]\d{11}(?!\d)|(?<!\d)20[0-9]\d{10}(?!\d)/g)) out.add(m[0]);
   if (DATE_LABEL.test(s)) for (const m of s.matchAll(/(?<!\d)(?:1[5-9]|20)\d{8}(?!\d)/g)) out.add(m[0]);
   return [...out];
+}
+
+/**
+ * The findings in one piece of what a page shows (a text or an attribute, from scanPage), and its other Latin words for
+ * the hand triage. JSON shown on purpose is read for nothing. A technical code shown beside its Arabic name (`tech`: a
+ * `TechCode`, marked `data-tech-code` — QA ADM-1, ADM-2, owner 2026-12-24) is still read for broken values
+ * («undefined», «[object Object]»…) and for a translation key, but its Latin words and database ids are the code itself.
+ */
+export function pieceFindings(piece, localeKeys) {
+  const findings = [];
+  if (looksLikeJson(piece.t, { code: !!piece.code })) return { findings, other: [] };
+  const tech = !!piece.tech;
+  const rawKeys = findRawKeys(piece.t, localeKeys, { tech });
+  for (const k of rawKeys) findings.push({ kind: 'raw-key', token: k });
+  for (const v of findBadValues(tech ? piece.t.replace(/[0-9a-f]{24}/gi, ' ') : piece.t))
+    findings.push({ kind: 'bad-value', token: v });
+  if (tech) return { findings, other: [] };
+  for (const id of findRawIds(piece.t)) findings.push({ kind: 'raw-id', token: id });
+  const latin = findLatin(piece.t.replace(/[0-9a-f]{24}/gi, ' '), { ltr: piece.ltr, rawKeys });
+  for (const w of latin.english) findings.push({ kind: 'english-ui', token: w });
+  for (const w of latin.enums) findings.push({ kind: 'enum-value', token: w });
+  return { findings, other: piece.attr ? [] : latin.other };
 }
 
 /**

@@ -14,9 +14,19 @@ export async function ensureMaterials(): Promise<void> {
   for (const [i, m] of DEFAULT_SUS_MATERIALS.entries())
     await Material.updateOne({ code: m.code }, { $setOnInsert: { code: m.code, nameAr: m.nameAr, active: true, order: i } }, { upsert: true });
 }
-/** The list is never empty (nobody can save an empty one), so an empty collection means a fresh database. */
-async function materialsReady(): Promise<void> {
-  if (!(await Material.exists({}))) await ensureMaterials();
+/**
+ * The list is never empty (nobody can save an empty one), so an empty collection means a fresh database. Calls that
+ * overlap share one check: two readers in one request (the customer file reads Operations' and Sustainability's weights
+ * together) could otherwise see the first material inserted and not the second, and show its code instead of its name.
+ */
+let materialsPending: Promise<void> | null = null;
+function materialsReady(): Promise<void> {
+  materialsPending ??= (async () => {
+    if (!(await Material.exists({}))) await ensureMaterials();
+  })().finally(() => {
+    materialsPending = null;
+  });
+  return materialsPending;
 }
 export async function listMaterials(activeOnly = false) {
   await materialsReady();
