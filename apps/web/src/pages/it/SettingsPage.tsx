@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { ItAssetType, ItChecklistItem, ItCodeItem, ItPriority, ItTargetHours } from '@eayni/shared';
 import { get, put } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
-import { Alert, Badge, Button, Card, Input, PageHeader, QueryError, Spinner } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Input, PageHeader, QueryError, Spinner, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 
 interface SettingItem {
@@ -46,6 +46,7 @@ export function ItSettingsPage() {
         <PreventiveDays item={item('it.assets.preventiveIntervalDays')} types={(item('it.assetTypes').value ?? []) as ItAssetType[]} canEdit={s.canEdit} />
         {/* The owner's walk 2026-12-07, point 4 [DECISIONS §32 Q13] */}
         <RequestTypesSetting item={item('it.assets.deviceRequestTypes')} types={s.requestTypes} canEdit={s.canEdit} />
+        <TextSetting item={item('it.assets.custodyAcknowledgmentAr')} canEdit={s.canEdit} />
         <KindsEditor item={item('it.subscriptions.kinds')} canEdit={s.canEdit} />
         <DaysSetting item={item('it.subscriptions.renewalAlertDays')} canEdit={s.canEdit} />
         {/* it3 [IT §7.4, §7.5, §7.6; DECISIONS §32 Q17, Q20, Q22–Q24] */}
@@ -209,6 +210,22 @@ function DaysSetting({ item, canEdit }: { item: SettingItem; canEdit: boolean })
       <div className="mt-3 flex max-w-xs items-end gap-2">
         <Input type="number" dir="ltr" inputMode="numeric" min="1" disabled={!canEdit} placeholder={t('it.settings.empty')} value={value} onChange={(e) => setValue(e.target.value)} aria-label={item.labelAr} />
         {canEdit && <Save m={m} onSave={() => m.mutate(value.trim() ? Number(value) : null)} />}
+      </div>
+    </Card>
+  );
+}
+
+/** A text printed on a document (the custody form's acknowledgment — DECISIONS §52 ط); empty prints nothing. */
+function TextSetting({ item, canEdit }: { item: SettingItem; canEdit: boolean }) {
+  const [value, setValue] = useState(typeof item.value === 'string' ? item.value : '');
+  const m = useSave(item.key);
+  return (
+    <Card title={item.labelAr}>
+      <Head item={item} />
+      {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
+      <div className="mt-3 space-y-2">
+        <Textarea rows={3} maxLength={1000} disabled={!canEdit} value={value} onChange={(e) => setValue(e.target.value)} aria-label={item.labelAr} />
+        {canEdit && <Save m={m} onSave={() => m.mutate(value.trim())} />}
       </div>
     </Card>
   );

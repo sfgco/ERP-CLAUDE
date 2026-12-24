@@ -7,6 +7,7 @@ import { get, post } from '@/lib/api';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Card, DateInput, Dialog, Field, FormActions, Input, Select, Table, Td, Textarea } from '@/shared/ui';
+import { PdfButton } from '@/shared/ui/PdfButton';
 import { useToast } from '@/shared/ui/Toast';
 import { MoneyInput } from '../finance/_ui';
 import { sar, type PrcQuotesTab, type PrcSupplierRefValue } from './_data';
@@ -52,6 +53,7 @@ export function QuotesPanel({ type, id }: { type: string; id: string }) {
         <Badge tone={tab.rule.set ? (tab.rule.short ? 'amber' : 'green') : 'slate'}>{tab.rule.labelAr}</Badge>
         {!tab.rule.set && <Badge tone="amber">{t('prc.settings.provisional')}</Badge>}
         <span className="text-slate-600">{t('prc.quotes.count', { n: tab.rule.count })}</span>
+        {tab.quotes.length > 0 && <PdfButton kind="procurement.quotes" id={`${type}:${id}`} className="ms-auto" />}
       </div>
       {tab.recommendation ? (
         <div className="mb-3 rounded-lg border border-green-200 bg-green-50 p-3 text-sm">

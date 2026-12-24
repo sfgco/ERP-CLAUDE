@@ -9,6 +9,7 @@ import { usePrefs } from '@/lib/preferences';
 import { riyadhToday } from '@/lib/dates';
 import { actorLabel, labelOf } from '@/lib/labels';
 import { Alert, Badge, Button, Card, Dialog, Field, Input, PageHeader, QueryError, Select, Spinner, Textarea, cx, FormActions, DateInput } from '@/shared/ui';
+import { PdfButton } from '@/shared/ui/PdfButton';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { useHrLookups, type EmployeeRow } from './_data';
@@ -273,6 +274,7 @@ function OfferDetailView({ id }: { id: string }) {
         actions={
           <>
             <Badge tone={offerTone[o.state]}>{t(`recruitment.offerStates.${o.state}`)}</Badge>
+            <PdfButton kind="hr.offer" id={o._id} />
             <Link to={`/hr/recruitment/requisitions/${o.requisitionId}`} className={cx('text-sm text-brand-700 hover:underline', TAP)}>
               {t('actions.back')}
             </Link>
