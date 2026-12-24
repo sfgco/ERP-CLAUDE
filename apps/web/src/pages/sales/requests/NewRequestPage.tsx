@@ -28,6 +28,7 @@ import { useToast } from '@/shared/ui/Toast';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { useCustomer, useCustomers, useSalesTags } from '../_data';
 import { SERVICE_FIELDS, useRequestsMeta, type FieldDef } from './_data';
+import { FinanceOption, hasFinanceOption } from './FinanceOption';
 import { TAP, TAP_H } from '../_mobile';
 
 /** One screen per service [SAL §5 «لكل خدمة واجهة مستقلة»]: the service's own fields, the customer, attachments, photos, tags. */
@@ -54,11 +55,14 @@ export function NewRequestPage() {
   const [saving, setSaving] = useState(false);
   // «مسار الطلب» [DECISIONS §42 Q16, Q51]: the two answers the form asks; a fixed one is shown, not asked.
   const [answers, setAnswers] = useState<{ needsProcurement?: boolean; needsOperations?: boolean }>({});
+  // FLW-1b [SAL §5.2, §5.3; DECISIONS §50]: a sorting or cleaning contract's option «تحويل للمالية», off unless chosen.
+  const [toFinance, setToFinance] = useState(false);
   if (!(SALES_SERVICE_TYPES as readonly string[]).includes(type))
     return <Alert kind="error">{t('errors.not_found')}</Alert>;
   const svc = type as SalesServiceType;
   const fields = SERVICE_FIELDS[svc];
   const questions = REQUEST_ROUTE_QUESTIONS[svc];
+  const financeOption = hasFinanceOption(svc);
   const unanswered =
     (questions.procurement === 'ask' && answers.needsProcurement === undefined) ||
     (questions.operations === 'ask' && answers.needsOperations === undefined);
@@ -102,6 +106,7 @@ export function NewRequestPage() {
         ...(questions.procurement === 'ask' ? { needsProcurement: answers.needsProcurement } : {}),
         ...(questions.procurement === 'always' ? { needsProcurement: true } : {}),
         ...(questions.operations === 'ask' ? { needsOperations: answers.needsOperations } : {}),
+        ...(financeOption ? { needsFinanceApproval: toFinance } : {}),
       });
       toast(t('sales.requests.created'));
       nav(`/sales/requests/${r._id}`);
@@ -361,6 +366,11 @@ export function NewRequestPage() {
                     )}
                   </div>
                 ),
+              )}
+              {financeOption && (
+                <div className="sm:col-span-2">
+                  <FinanceOption checked={toFinance} mode="edit" onChange={setToFinance} />
+                </div>
               )}
             </div>
             <p className="mt-2 text-xs text-slate-500">{t('sales.requests.route.hint')}</p>
