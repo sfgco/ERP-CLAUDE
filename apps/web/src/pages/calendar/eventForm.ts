@@ -28,6 +28,30 @@ export function audienceBody(
 }
 
 /**
+ * Who acts on an event in its dialog [EP §13.11; DECISIONS §17, §52 ج]: the organizer and the named participants, as
+ * before — but a meeting of every employee is changed by its organizer alone (status and cancellation included), as
+ * the server enforces.
+ */
+export function mayActOnEvent(
+  ev: {
+    readOnly: boolean;
+    status: string;
+    ownerId?: string;
+    participantIds?: string[];
+    allStaffMeeting?: boolean;
+  },
+  meId: string | undefined,
+): boolean {
+  if (ev.readOnly || ev.status === 'cancelled' || !meId) return false;
+  if (ev.ownerId === meId) return true;
+  return !ev.allStaffMeeting && !!ev.participantIds?.includes(meId);
+}
+
+/** A meeting of every employee links to no record (DECISIONS §52 ج): its label would reach every employee. */
+export const linkAllowed = (type: string, audience: MeetingAudience | undefined): boolean =>
+  !audienceBody(type, audience).allStaffMeeting;
+
+/**
  * «نوع الزيارة» [OPS §2.4; DECISIONS §52 هـ]: Operations' list with its own Arabic labels (never copied). Optional; sent
  * only for an event of type «زيارة».
  */

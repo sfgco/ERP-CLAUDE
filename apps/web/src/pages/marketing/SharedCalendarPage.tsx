@@ -138,9 +138,11 @@ export function SharedCalendarPage() {
           <Alert kind="info">
             {m.reader
               ? t('calendar.sharedReaderNote')
-              : t('mkt.shared.notMember', {
-                  names: m.departments.map((d) => d.nameAr).join(t('common.listSeparator')),
-                })}
+              : m.departments.length
+                ? t('mkt.shared.notMember', {
+                    names: m.departments.map((d) => d.nameAr).join(t('common.listSeparator')),
+                  })
+                : t('mkt.shared.notMemberNone')}
           </Alert>
         </div>
       )}

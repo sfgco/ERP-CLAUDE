@@ -50,7 +50,8 @@ const eventSchema = new Schema(
     /**
      * «اجتماع للجميع» [EP §13, §15; DECISIONS §52 ج]: a meeting of every employee — every active account reads it and is
      * told at creation, on a reschedule and on a cancellation, and reminded, without being named. Created by the roles of
-     * `calendar.allStaffMeetingRoles`; no department, no shared-calendar rule.
+     * `calendar.allStaffMeetingRoles`; no department, no linked record, no shared-calendar rule; changed by its organizer
+     * alone.
      */
     allStaffMeeting: { type: Boolean, default: false, index: true },
     /** «نوع الزيارة» of an event of type «زيارة» [OPS §2.4; DECISIONS §52 هـ]: Operations' list (`OPS_VISIT_TYPES`). */

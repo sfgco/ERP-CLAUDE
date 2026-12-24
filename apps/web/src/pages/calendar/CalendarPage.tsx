@@ -46,6 +46,7 @@ import {
   VISIT_TYPE_OPTIONS,
   audienceBody,
   audienceOptions,
+  linkAllowed,
   visitTypeBody,
   type MeetingAudience,
 } from './eventForm';
@@ -418,6 +419,8 @@ function NewEventDialog({
   }, [open, preset, form]);
   const required = t('common.requiredField');
   const err = (k: 'title' | 'startAt' | 'endAt') => form.formState.errors[k]?.message;
+  const chosenAudience = (v: NewEventForm): MeetingAudience =>
+    v.audience && audiences.includes(v.audience) ? v.audience : 'invited';
   const create = form.handleSubmit(async (v) => {
     setError(undefined);
     try {
@@ -432,11 +435,14 @@ function NewEventDialog({
         meetingUrl: v.meetingUrl || undefined,
         description: v.description || undefined,
         participantIds: participants.map((p) => p.userId),
-        link: v.linkType && v.linkId ? { type: v.linkType, id: v.linkId.trim() } : undefined,
+        link:
+          v.linkType && v.linkId && linkAllowed(v.type, chosenAudience(v))
+            ? { type: v.linkType, id: v.linkId.trim() }
+            : undefined,
         meetingType: v.meetingType || undefined,
         organizer: v.organizer || undefined,
         needsMarketing: !!v.needsMarketing,
-        ...audienceBody(v.type, audiences.includes(v.audience ?? 'invited') ? v.audience : 'invited'),
+        ...audienceBody(v.type, chosenAudience(v)),
         ...visitTypeBody(v.type, v.visitType),
       });
       // The server decides who else sees it; the organizer is told which departments the rules added (Q23).
@@ -613,24 +619,27 @@ function NewEventDialog({
             <Input {...form.register('organizer')} />
           </Field>
         )}
-        <div className="grid grid-cols-2 gap-3">
-          <Field label={t('calendar.linkedRecord')}>
-            <Select {...form.register('linkType')}>
-              <option value="">—</option>
-              {LINK_TYPES.map((x) => (
-                <option key={x} value={x}>
-                  {t(`calendar.linkTypes.${x}`)}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field
-            label={t('tasks.sourceId')}
-            hint={audience !== 'invited' ? t('tasks.sourceHint') : t('calendar.linkSharedHint')}
-          >
-            <Input dir="ltr" {...form.register('linkId')} />
-          </Field>
-        </div>
+        {/* A meeting of every employee links to no record (DECISIONS §52, item 3). */}
+        {linkAllowed(type, audience) && (
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={t('calendar.linkedRecord')}>
+              <Select {...form.register('linkType')}>
+                <option value="">—</option>
+                {LINK_TYPES.map((x) => (
+                  <option key={x} value={x}>
+                    {t(`calendar.linkTypes.${x}`)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field
+              label={t('tasks.sourceId')}
+              hint={audience !== 'invited' ? t('tasks.sourceHint') : t('calendar.linkSharedHint')}
+            >
+              <Input dir="ltr" {...form.register('linkId')} />
+            </Field>
+          </div>
+        )}
         <Field label={t('tasks.description')}>
           <Textarea rows={2} {...form.register('description')} />
         </Field>

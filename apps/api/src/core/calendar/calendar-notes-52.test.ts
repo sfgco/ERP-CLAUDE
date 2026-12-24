@@ -52,6 +52,8 @@ async function setup() {
     ...fx.u,
     hrm: await makeUser('hrm@eayni.local', [...staff, { role: 'hr_manager' }], { departmentId: hr._id }),
     noura: await makeUser('noura@eayni.local', staff, { departmentId: hr._id }),
+    // «مسؤول الموارد البشرية»: calendar scope «الكل», not a holder of the meeting of every employee.
+    hro: await makeUser('hro@eayni.local', [...staff, { role: 'hr_officer' }], { departmentId: hr._id }),
     // The manager of «الحوكمة والرقابة» is `gov_manager` by the implied role; a member is `gov_staff`.
     govm: await makeUser(
       'govm@eayni.local',
@@ -72,6 +74,7 @@ async function setup() {
     ...fx.t,
     hrm: await loginAs(u.hrm.email),
     noura: await loginAs(u.noura.email),
+    hro: await loginAs(u.hro.email),
     govm: await loginAs(u.govm.email),
     govs: await loginAs(u.govs.email),
     solo: await loginAs(u.solo.email),
@@ -114,7 +117,7 @@ describe('§52 ج — «اجتماع للجميع»: who holds one', () => {
     }
   });
 
-  it('every other role is refused with 403, before any 400: a staff member, a department manager, Governance staff, HR staff, Finance and the system admin', async () => {
+  it('every other role is refused with 403 — right after the body’s schema, before the linked record and the meeting’s shape: a staff member, a department manager, Governance staff, HR staff, the HR officer, Finance and the system admin', async () => {
     const fx = await setup();
     for (const [who, token] of [
       ['reem (Sales staff)', fx.t.reem],
@@ -122,19 +125,22 @@ describe('§52 ج — «اجتماع للجميع»: who holds one', () => {
       ['khalid (Operations manager)', fx.t.khalid],
       ['govs (Governance staff)', fx.t.govs],
       ['noura (HR staff)', fx.t.noura],
+      ['hro (HR officer)', fx.t.hro],
       ['aziz (Finance manager)', fx.t.aziz],
       ['admin (system admin)', fx.t.admin],
     ] as const) {
       expect((await api(token).get('/calendar/meta')).body, who).toEqual({ allStaffMeeting: false });
       const r = await api(token).post('/calendar/events', allStaff());
       expect(r.status, `${who} ${JSON.stringify(r.body)}`).toBe(403);
-      // 403 before 400: a wrong shape is refused for the right reason.
+      // The role before the meeting's shape and before the linked record (which is never looked up for him).
       expect((await api(token).post('/calendar/events', allStaff({ type: 'visit' }))).status, who).toBe(403);
+      const linked = allStaff({ link: { type: 'sales_request', id: 'CSR-2026-99999' } });
+      expect((await api(token).post('/calendar/events', linked)).status, who).toBe(403);
     }
     expect(await CalendarEvent.countDocuments({ allStaffMeeting: true })).toBe(0);
   });
 
-  it('it is a meeting of no department — never a visit, an MKT §9 occasion, a department meeting or a department calendar entry', async () => {
+  it('it is a meeting of no department and no linked record — never a visit, an MKT §9 occasion, a department meeting or a department calendar entry', async () => {
     const fx = await setup();
     for (const extra of [
       { type: 'visit' },
@@ -145,6 +151,13 @@ describe('§52 ج — «اجتماع للجميع»: who holds one', () => {
       const r = await api(fx.t.ceo).post('/calendar/events', allStaff(extra));
       expect(r.status, `${JSON.stringify(extra)} ${JSON.stringify(r.body)}`).toBe(400);
     }
+    // A linked record's label would reach every employee: the link is refused, before the record is looked up.
+    const linked = await api(fx.t.hrm).post(
+      '/calendar/events',
+      allStaff({ link: { type: 'sales_request', id: 'CSR-2026-99999' } }),
+    );
+    expect(linked.status).toBe(400);
+    expect(linked.body.error.details).toEqual([{ path: 'link', message: 'بلا سجل مرتبط' }]);
     expect(await CalendarEvent.countDocuments({})).toBe(0);
   });
 
@@ -237,7 +250,49 @@ describe('§52 ج — «اجتماع للجميع»: every employee', () => {
     expect(await Notification.exists({ userId: fx.gone._id, type: 'meeting.reminder' })).toBeFalsy();
     const cancelled = await api(fx.t.hrm).patch(`/calendar/events/${id}`, { status: 'cancelled' });
     expect(cancelled.status).toBe(200);
-    expect(await Notification.exists({ userId: fx.u.salem._id, titleAr: 'أُلغي موعد' })).toBeTruthy();
+    const cancelNotices = () => Notification.countDocuments({ titleAr: 'أُلغي موعد' });
+    const told = await cancelNotices();
+    expect(await Notification.countDocuments({ userId: fx.u.salem._id, titleAr: 'أُلغي موعد' })).toBe(1);
+    // Cancelling it again tells nobody again.
+    expect((await api(fx.t.hrm).patch(`/calendar/events/${id}`, { status: 'cancelled' })).status).toBe(200);
+    expect(await cancelNotices()).toBe(told);
+  });
+
+  it('its organizer alone changes it: a named participant cannot cancel it or set its status; the system admin and the HR officer (scope «الكل») cannot reschedule or cancel it; it takes no link', async () => {
+    const fx = await setup();
+    const made = await api(fx.t.hrm).post(
+      '/calendar/events',
+      allStaff({ participantIds: [String(fx.u.talal._id)] }),
+    );
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    const id = made.body._id as string;
+    const start = made.body.startAt as string;
+    for (const body of [{ status: 'cancelled' }, { status: 'done' }, { outcome: 'تم' }]) {
+      const r = await api(fx.t.talal).patch(`/calendar/events/${id}`, body);
+      expect(r.status, `talal ${JSON.stringify(body)}`).toBe(403);
+      expect(r.body.error.message).toBe('الاجتماع لجميع الموظفين يعدّله منظّمه وحده، ومنه الحالة والإلغاء');
+    }
+    for (const [who, token] of [
+      ['admin (system admin)', fx.t.admin],
+      ['hro (HR officer)', fx.t.hro],
+    ] as const) {
+      expect((await api(token).get(`/calendar/events/${id}`)).status, who).toBe(200);
+      for (const body of [at(6), { status: 'cancelled' }, { title: 'عنوان آخر' }])
+        expect(
+          (await api(token).patch(`/calendar/events/${id}`, body)).status,
+          `${who} ${JSON.stringify(body)}`,
+        ).toBe(403);
+    }
+    const after = await CalendarEvent.findById(id).lean();
+    expect(after).toMatchObject({ status: 'scheduled', title: 'اجتماع عام للموظفين' });
+    expect(after!.startAt.toISOString()).toBe(start);
+    expect(await Notification.exists({ titleAr: { $in: ['أُلغي موعد', 'أُعيدت جدولة موعد'] } })).toBeFalsy();
+    // The organizer cannot link it to a record either.
+    const linked = await api(fx.t.hrm).patch(`/calendar/events/${id}`, {
+      link: { type: 'sales_request', id: 'CSR-2026-99999' },
+    });
+    expect(linked.status).toBe(400);
+    expect(linked.body.error.details).toEqual([{ path: 'link', message: 'بلا سجل مرتبط' }]);
   });
 });
 

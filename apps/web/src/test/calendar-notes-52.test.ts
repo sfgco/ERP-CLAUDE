@@ -7,6 +7,8 @@ import {
   VISIT_TYPE_OPTIONS,
   audienceBody,
   audienceOptions,
+  linkAllowed,
+  mayActOnEvent,
   visitTypeBody,
   visitTypeLabel,
 } from '@/pages/calendar/eventForm';
@@ -61,9 +63,42 @@ describe('§52 ج — «المدعوون» of a new meeting', () => {
       'allStaffBadge',
     ])
       expect(typeof locale.calendar[key], key).toBe('string');
+    expect(locale.calendar).not.toHaveProperty('allStaffMeeting'); // the dialog says it through «المدعوون»
     const page = read('../pages/calendar/CalendarPage.tsx');
     expect(page).toContain("get<{ allStaffMeeting: boolean }>('/calendar/meta')");
     expect(page).toContain('...audienceBody(');
+  });
+});
+
+describe('§52 ج — a meeting of every employee is its organizer’s alone, and links to no record', () => {
+  const ev = (extra: Record<string, unknown> = {}) => ({
+    readOnly: false,
+    status: 'scheduled',
+    ownerId: 'owner',
+    participantIds: ['guest'],
+    ...extra,
+  });
+
+  it('«تحديث الحالة» and the organizer’s buttons: a meeting of every employee offers them to its organizer only', () => {
+    expect(mayActOnEvent(ev(), 'owner')).toBe(true);
+    expect(mayActOnEvent(ev(), 'guest')).toBe(true);
+    expect(mayActOnEvent(ev(), 'someone')).toBe(false);
+    expect(mayActOnEvent(ev({ allStaffMeeting: true }), 'owner')).toBe(true);
+    expect(mayActOnEvent(ev({ allStaffMeeting: true }), 'guest')).toBe(false);
+    expect(mayActOnEvent(ev({ readOnly: true }), 'owner')).toBe(false);
+    expect(mayActOnEvent(ev({ status: 'cancelled' }), 'owner')).toBe(false);
+    expect(mayActOnEvent(ev(), undefined)).toBe(false);
+    expect(read('../pages/calendar/EventDialog.tsx')).toContain('{mayAct && (');
+  });
+
+  it('the linked record is offered and sent for every event but a meeting of every employee', () => {
+    expect(linkAllowed('meeting', 'all_staff')).toBe(false);
+    expect(linkAllowed('meeting', 'department')).toBe(true);
+    expect(linkAllowed('meeting', 'invited')).toBe(true);
+    expect(linkAllowed('visit', 'all_staff')).toBe(true);
+    const page = read('../pages/calendar/CalendarPage.tsx');
+    expect(page).toContain('linkAllowed(type, audience) && (');
+    expect(page).toContain('linkAllowed(v.type, chosenAudience(v))');
   });
 });
 
@@ -92,6 +127,11 @@ describe('§52 هـ — «نوع الزيارة» and Operations on «التقو
     expect([...SHARED_EVENT_TYPES]).toEqual(['event', 'visit']);
     for (const x of SHARED_EVENT_TYPES) expect(typeof locale.calendar.types[x]).toBe('string');
     expect(locale.mkt.shared.notMember).toContain('{{names}}');
+    // No sharing department at all: its own sentence, never «لأقسام» with nothing after it.
+    expect(locale.mkt.shared.notMemberNone).toBe(
+      'لا توجد أقسام معرّفة للتقويم المشترك بعد؛ تظهر لك المناسبات للاطلاع.',
+    );
+    expect(read('../pages/marketing/SharedCalendarPage.tsx')).toContain("t('mkt.shared.notMemberNone')");
     expect(locale.mkt.shared.notMember).not.toContain('التسويق والمبيعات والتنمية');
     const page = read('../pages/marketing/SharedCalendarPage.tsx');
     expect(page).toContain('...visitTypeBody(f.type, f.visitType)');

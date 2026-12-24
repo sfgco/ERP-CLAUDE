@@ -226,7 +226,11 @@ export async function assertSharedEvent(
   const ids = new Set(departments.map((d) => d._id));
   const mine = req.auth.user.departmentId ? String(req.auth.user.departmentId) : '';
   if (!opts.existing && req.authz?.scope !== 'all' && !ids.has(mine))
-    throw forbidden(`التقويم المشترك لأقسام ${departments.map((d) => d.nameAr).join('، ')}`);
+    throw forbidden(
+      departments.length
+        ? `التقويم المشترك لأقسام ${departments.map((d) => d.nameAr).join('، ')}`
+        : 'لا توجد أقسام معرّفة للتقويم المشترك بعد',
+    );
   const responsible = input.responsibleDepartmentId ?? (ids.has(mine) ? mine : undefined);
   if (!responsible || !ids.has(responsible))
     throw badRequest('حدّد القسم المسؤول من أقسام التقويم المشترك', [

@@ -13,7 +13,7 @@ import { Alert, Badge, Button, DateInput, Dialog, Field, Input, Select, Textarea
 import { useToast } from '@/shared/ui/Toast';
 import { eventStatusLabel, statusTone, type CalendarStatus } from './eventStatus';
 import { EventMinutesPanel } from './MinutesPages';
-import { visitTypeLabel } from './eventForm';
+import { mayActOnEvent, visitTypeLabel } from './eventForm';
 
 /** One calendar item as `GET /calendar/events` returns it [EP §13]. */
 export interface Ev {
@@ -118,7 +118,8 @@ export function EventDialog({
     onError: (e) => toast(errorMessage(e), 'error'),
   });
   if (!ev) return null;
-  const mine = ev.ownerId === meId || ev.participantIds?.includes(meId ?? '');
+  // The organizer and the participants act on it; a meeting of every employee, its organizer alone (§52 ج).
+  const mayAct = mayActOnEvent(ev, meId);
   const href = linkTo(ev.link);
   return (
     <Dialog open onClose={onClose} title={ev.title}>
@@ -279,7 +280,7 @@ export function EventDialog({
         )}
         {/* The meeting's minutes [EP §13; DECISIONS §47 NUM2 M10]: the API says who reads them and who writes them. */}
         {ev.type === 'meeting' && ev.source === 'event' && <EventMinutesPanel eventId={ev._id} />}
-        {!ev.readOnly && mine && ev.status !== 'cancelled' && (
+        {mayAct && (
           <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
             <Button variant="secondary" onClick={() => setMode('status')}>
               {t('calendar.setStatus')}

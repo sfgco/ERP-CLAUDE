@@ -90,16 +90,32 @@ function departmentMeetingFields(
 }
 
 /**
- * «اجتماع للجميع» [EP §13, §15; DECISIONS §52 ج]: a meeting whose audience is «جميع الموظفين». Only the roles of
- * `calendar.allStaffMeetingRoles` hold one (403 before any 400); it is a meeting, of no department, never an MKT §9
- * occasion nor a department's internal meeting.
+ * «اجتماع للجميع» [EP §13, §15; DECISIONS §52 ج]: only the roles of `calendar.allStaffMeetingRoles` hold one. Checked
+ * right after the body's schema, before the linked record and the meeting's shape.
  */
-async function allStaffMeetingFields(
-  req: AuthedRequest,
-  body: { type?: string; shared?: boolean; departmentMeeting?: boolean; departmentIds?: string[] },
-): Promise<{ allStaffMeeting: true; departmentIds: [] }> {
+async function assertMayHoldAllStaffMeeting(req: AuthedRequest): Promise<void> {
   if (!(await mayHoldAllStaffMeeting(req)))
     throw forbidden('الاجتماع لجميع الموظفين من صلاحية الإدارة التنفيذية ومدير الحوكمة والرقابة ومدير الموارد البشرية');
+}
+/**
+ * The link of a «اجتماع للجميع» [DECISIONS §52 ج; «مؤقت حتى اعتماد المالك»]: refused, so no record's label reaches every
+ * employee without its module's record access.
+ */
+const ALL_STAFF_NO_LINK = () =>
+  badRequest('الاجتماع لجميع الموظفين لا يُربط بسجل؛ يظهر لكل موظف', [
+    { path: 'link', message: 'بلا سجل مرتبط' },
+  ]);
+
+/**
+ * The shape of a «اجتماع للجميع» [EP §13, §15; DECISIONS §52 ج]: a meeting, of no department, with no linked record,
+ * never an MKT §9 occasion nor a department's internal meeting.
+ */
+function allStaffMeetingFields(body: {
+  type?: string;
+  shared?: boolean;
+  departmentMeeting?: boolean;
+  departmentIds?: string[];
+}): { allStaffMeeting: true; departmentIds: [] } {
   if (body.shared) throw badRequest('الاجتماع لجميع الموظفين ليس مناسبة في التقويم المشترك');
   if (body.departmentMeeting)
     throw badRequest('اختر جمهور الاجتماع: جميع الموظفين أو موظفي القسم', [
@@ -373,6 +389,11 @@ calendarRouter.post(
   validate(createEventSchema),
   asyncHandler(async (req: AuthedRequest, res) => {
     const body = req.body as z.infer<typeof createEventSchema>;
+    // «اجتماع للجميع» [DECISIONS §52 ج]: the role first — before the linked record and the meeting's shape — and no link.
+    if (body.allStaffMeeting) {
+      await assertMayHoldAllStaffMeeting(req);
+      if (body.link) throw ALL_STAFF_NO_LINK();
+    }
     let link = body.link;
     if (link) {
       const found = await resolveRecord(link.type, link.id, req); // same 400 when not found or not allowed [EP §13.12]
@@ -380,8 +401,7 @@ calendarRouter.post(
       link = { type: link.type, ...found };
     }
     const { participatingDepartmentIds, attachmentIds, departmentMeeting, allStaffMeeting, ...fields } = body;
-    // «اجتماع للجميع» [DECISIONS §52 ج]: the roles of `calendar.allStaffMeetingRoles` only — checked first (403 before 400).
-    const allStaffFields = allStaffMeeting ? await allStaffMeetingFields(req, body) : undefined;
+    const allStaffFields = allStaffMeeting ? allStaffMeetingFields(body) : undefined;
     // Shared calendar [MKT §9]: the server decides the departments; a plain event keeps the E6 rule.
     const sharedFields = body.shared ? await assertSharedEvent(req, { ...body, participatingDepartmentIds }) : undefined;
     // «اجتماع داخلي للقسم» [EP §13; DECISIONS §40 Q22 (b)]: one department, the organizer's own or one in his scope.
@@ -493,6 +513,10 @@ calendarRouter.patch(
     // Go-live review E6: the owner (or a manager whose scope covers the owner's department) edits the event;
     // participants may only set status and outcome (DECISIONS §17).
     const isOwner = String(ev.ownerId) === String(req.auth.user._id);
+    // «اجتماع للجميع» [DECISIONS §52 ج]: every change reaches every employee, so its organizer alone changes it — not a
+    // named participant (not even its status), not an all-scope user who could not have held it.
+    if (ev.allStaffMeeting && !isOwner)
+      throw forbidden('الاجتماع لجميع الموظفين يعدّله منظّمه وحده، ومنه الحالة والإلغاء');
     const managerOverOwner =
       req.authz!.scope === 'all' ||
       (req.authz!.scope === 'department' && (await ownerInDepartments(ev.ownerId, req.authz!.departmentIds)));
@@ -537,6 +561,7 @@ calendarRouter.patch(
       throw badRequest('الاجتماع لجميع الموظفين لا يُحدَّد له قسم');
     if (ev.allStaffMeeting && body.type && body.type !== 'meeting')
       throw badRequest('الاجتماع لجميع الموظفين يكون من نوع اجتماع', [{ path: 'type', message: 'اختر «اجتماع»' }]);
+    if (ev.allStaffMeeting && newLink) throw ALL_STAFF_NO_LINK();
     // «نوع الزيارة» [DECISIONS §52 هـ]: only on an event that is a «زيارة» once the change applies.
     if (visitType && (body.type ?? ev.type) !== 'visit')
       throw badRequest('نوع الزيارة لحدث من نوع «زيارة» فقط', [
@@ -620,15 +645,20 @@ calendarRouter.patch(
       before,
       after: ev,
     });
-    const others = await meetingAudience(ev, String(req.auth.user._id));
-    if (others.length && (timeChanged || body.status === 'cancelled'))
-      await notify({
-        userIds: others,
-        type: 'meeting.created',
-        titleAr: body.status === 'cancelled' ? 'أُلغي موعد' : 'أُعيدت جدولة موعد',
-        bodyAr: ev.title,
-        link: eventLink(ev._id),
-      });
+    // Told once per change: a new time, or a cancellation of an event that was not cancelled already. The audience (every
+    // active employee for a «اجتماع للجميع») is read only when someone is told.
+    const newlyCancelled = body.status === 'cancelled' && before.status !== 'cancelled';
+    if (timeChanged || newlyCancelled) {
+      const others = await meetingAudience(ev, String(req.auth.user._id));
+      if (others.length)
+        await notify({
+          userIds: others,
+          type: 'meeting.created',
+          titleAr: newlyCancelled ? 'أُلغي موعد' : 'أُعيدت جدولة موعد',
+          bodyAr: ev.title,
+          link: eventLink(ev._id),
+        });
+    }
     const marketingNotice =
       ev.needsMarketing && !before.marketingNotifiedAt ? await noticeMarketing(req, ev) : undefined;
     res.json({ ...ev.toObject(), marketingNotice });
