@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { DEPARTMENT_NAMES_AR } from '../constants';
-import { calendarDaySchema } from './common';
+import { calendarDaySchema, zodMessages } from './common';
 
 /**
  * Legal Affairs «الشؤون القانونية» [LEG; docs/LEGAL_PLAN.md; DECISIONS §33]. One request `LEG-YYYY-#####` carries every
@@ -10,7 +10,7 @@ import { calendarDaySchema } from './common';
 
 // ---- Required values say what is missing, in Arabic (the rule of every module since the IT walk) -----------------
 /** zod's «Required» and «Expected string, received null» in the field's own Arabic words. */
-export const legalNeed = (message: string, typeMessage = message) => ({ required_error: message, invalid_type_error: typeMessage });
+export const legalNeed = (message: string, typeMessage = message) => zodMessages(message, typeMessage);
 export const legalId = (message: string) => z.string(legalNeed(message)).regex(/^[a-f\d]{24}$/i, 'معرّف غير صالح');
 /**
  * A required text: empty answers `message` («… مطلوب»); shorter than `min` answers its own short-text message (the owner's
@@ -138,11 +138,11 @@ export const LEGAL_TOKEN_PATTERN = /\bR-[A-Z0-9]{8}\b/i;
 // ---- Forms ---------------------------------------------------------------------------------------------------
 /** «خانات إرسال الطلب القانوني» [LEG §2]: the number, department, name and date are the system's, never the body's. */
 const requestFields = {
-  type: z.enum(LEGAL_REQUEST_TYPES, { errorMap: () => ({ message: 'اختر نوع الطلب' }) }),
+  type: z.enum(LEGAL_REQUEST_TYPES, { error: 'اختر نوع الطلب' }),
   typeOther: legalOptText(120, 'وصف النوع').optional(),
   title: legalText('عنوان الطلب مطلوب', 3, 200, 'عنوان الطلب لا يتجاوز 200 حرف', 'عنوان الطلب قصير: 3 أحرف على الأقل'),
   details: legalText('تفاصيل الطلب مطلوبة', 3, 20_000, 'تفاصيل الطلب لا تتجاوز 20000 حرف', 'تفاصيل الطلب قصيرة: 3 أحرف على الأقل'),
-  priority: z.enum(LEGAL_PRIORITIES, { errorMap: () => ({ message: 'اختر الأولوية: عادي أو عاجل' }) }),
+  priority: z.enum(LEGAL_PRIORITIES, { error: 'اختر الأولوية: عادي أو عاجل' }),
   attachmentIds: legalFiles(),
 };
 const otherNeedsWords = (v: { type?: string; typeOther?: string }, ctx: z.RefinementCtx) => {
@@ -164,7 +164,7 @@ export const legalReplyInputSchema = z.object(
   {
     body: legalText('نص الرد مطلوب', 3, 20_000, 'نص الرد لا يتجاوز 20000 حرف', 'نص الرد قصير: 3 أحرف على الأقل'),
     attachmentIds: legalFiles(),
-    outcome: z.enum(LEGAL_REPLY_OUTCOMES, { errorMap: () => ({ message: 'اختر نتيجة الرد' }) }).default('none'),
+    outcome: z.enum(LEGAL_REPLY_OUTCOMES, { error: 'اختر نتيجة الرد' }).default('none'),
   },
   legalNeed('بيانات الرد مطلوبة'),
 );
@@ -196,22 +196,22 @@ export const legalDiscardInboundSchema = z.object({ reason: legalText('اذكر 
 /** An empty filter is no filter: '' becomes undefined before the check (no zod union, whose error is English). */
 const blank = <T extends z.ZodTypeAny>(schema: T) => z.preprocess((v) => (v === '' ? undefined : v), schema.optional());
 const flag = z
-  .enum(['true', 'false', ''], { errorMap: () => ({ message: 'القيمة نعم أو لا' }) })
+  .enum(['true', 'false', ''], { error: 'القيمة نعم أو لا' })
   .optional()
   .transform((v) => v === 'true');
 export const legalListQuerySchema = z.object({
   q: legalOptText(200, 'نص البحث').optional(),
   number: legalOptText(30, 'رقم الطلب').optional(),
   departmentId: blank(legalId('القسم غير صالح')),
-  type: blank(z.enum(LEGAL_REQUEST_TYPES, { errorMap: () => ({ message: 'نوع الطلب غير معروف' }) })),
-  state: blank(z.enum(LEGAL_STATES, { errorMap: () => ({ message: 'حالة الطلب غير معروفة' }) })),
-  priority: blank(z.enum(LEGAL_PRIORITIES, { errorMap: () => ({ message: 'الأولوية غير معروفة' }) })),
+  type: blank(z.enum(LEGAL_REQUEST_TYPES, { error: 'نوع الطلب غير معروف' })),
+  state: blank(z.enum(LEGAL_STATES, { error: 'حالة الطلب غير معروفة' })),
+  priority: blank(z.enum(LEGAL_PRIORITIES, { error: 'الأولوية غير معروفة' })),
   from: blank(legalDay('من تاريخ')),
   to: blank(legalDay('إلى تاريخ')),
   open: flag,
   mine: flag,
-  page: z.coerce.number({ invalid_type_error: 'رقم الصفحة رقم' }).int('رقم الصفحة عدد صحيح').min(1, 'رقم الصفحة من 1').default(1),
-  limit: z.coerce.number({ invalid_type_error: 'عدد الصفوف رقم' }).int('عدد الصفوف عدد صحيح').min(1, 'عدد الصفوف من 1').max(100, 'عدد الصفوف حتى 100').default(25),
+  page: z.coerce.number(zodMessages(undefined, 'رقم الصفحة رقم')).int('رقم الصفحة عدد صحيح').min(1, 'رقم الصفحة من 1').default(1),
+  limit: z.coerce.number(zodMessages(undefined, 'عدد الصفوف رقم')).int('عدد الصفوف عدد صحيح').min(1, 'عدد الصفوف من 1').max(100, 'عدد الصفوف حتى 100').default(25),
 });
 export type LegalListQuery = z.infer<typeof legalListQuerySchema>;
 
@@ -224,8 +224,8 @@ export const legalReportFiltersSchema = z.object({
   from: blank(legalDay('من تاريخ')),
   to: blank(legalDay('إلى تاريخ')),
   departmentId: blank(legalId('القسم غير صالح')),
-  type: blank(z.enum(LEGAL_REQUEST_TYPES, { errorMap: () => ({ message: 'نوع الطلب غير معروف' }) })),
-  state: blank(z.enum(LEGAL_STATES, { errorMap: () => ({ message: 'حالة الطلب غير معروفة' }) })),
+  type: blank(z.enum(LEGAL_REQUEST_TYPES, { error: 'نوع الطلب غير معروف' })),
+  state: blank(z.enum(LEGAL_STATES, { error: 'حالة الطلب غير معروفة' })),
 });
 export type LegalReportFilters = z.infer<typeof legalReportFiltersSchema>;
 

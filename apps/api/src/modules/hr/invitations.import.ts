@@ -6,6 +6,7 @@ import {
   createEmployeeSchema,
   normalizeArabic,
   type CreateEmployeeInput,
+  zodIssues,
 } from '@eayni/shared';
 import { withTransaction } from '../../db';
 import { badRequest } from '../../core/http/errors';
@@ -269,7 +270,7 @@ async function checkRows(rows: Row[]): Promise<void> {
       createAccount: false,
     });
     if (!parsed.success) {
-      for (const issue of parsed.error.issues) {
+      for (const issue of zodIssues(parsed.error.issues)) {
         const col = FIELD_COLUMN[String(issue.path[0])];
         const key: Key =
           String(issue.path[0]) === 'identity' && issue.path[1] === 'type' ? 'identityType' : (col ?? 'name');

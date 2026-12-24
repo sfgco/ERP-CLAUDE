@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { zodMessages } from './common';
 import { normalizeArabic } from '../arabic';
 import type { SalesServiceType } from './sales';
 
@@ -54,7 +55,7 @@ export function defaultContractClassification(
 
 /** A contract classification as the form sends it: `CTR-XXX` (the registry decides whether it is known and active). */
 export const contractClassificationSchema = z
-  .string({ invalid_type_error: 'تصنيف العقد غير صالح' })
+  .string(zodMessages(undefined, 'تصنيف العقد غير صالح'))
   .trim()
   .toUpperCase()
   .regex(/^CTR-[A-Z]{3}$/, 'تصنيف العقد من تصنيفات العقود CTR في «سجل الترميز»');

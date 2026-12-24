@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { zodMessages } from './common';
 import type { SettingDefinition } from '../settings';
 import { govBlank, govId, govLimit, govNeed, govOptText, govPage, govText } from './governance';
 
@@ -145,7 +146,7 @@ export type GovLetterEditInput = z.infer<typeof govLetterEditSchema>;
 
 export const govLetterListQuerySchema = z.object({
   q: govOptText(200, 'نص البحث').optional(),
-  state: govBlank(z.enum(GOV_LETTER_STATES, { errorMap: () => ({ message: 'حالة الخطاب غير معروفة' }) })),
+  state: govBlank(z.enum(GOV_LETTER_STATES, { error: 'حالة الخطاب غير معروفة' })),
   departmentId: govBlank(govId('الإدارة غير صالحة')),
   page: govPage,
   limit: govLimit,
@@ -156,7 +157,7 @@ export type GovLetterListQuery = z.infer<typeof govLetterListQuerySchema>;
 export const govLetterTypesSchema = z
   .array(
     z
-      .string({ invalid_type_error: 'النوع نص' })
+      .string(zodMessages(undefined, 'النوع نص'))
       .trim()
       .min(1, 'اسم النوع مطلوب')
       .max(60, 'اسم النوع لا يتجاوز 60 حرفاً'),
@@ -171,7 +172,7 @@ export const govLetterAddressSchema = z
 export const govLetterContactsSchema = z
   .array(
     z
-      .string({ invalid_type_error: 'رقم التواصل نص' })
+      .string(zodMessages(undefined, 'رقم التواصل نص'))
       .trim()
       .min(1, 'رقم التواصل مطلوب')
       .max(60, 'رقم التواصل لا يتجاوز 60 حرفاً'),

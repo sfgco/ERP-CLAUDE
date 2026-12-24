@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { normalizeArabic } from '../arabic';
-import { objectIdSchema } from './common';
+import { objectIdSchema, partialAr, dateTimeAr } from './common';
 import { itLocationSchema } from './itAssets';
 import { itCode, itDay, itHalalas, itId, itNeed, itOptText, itText } from './it';
 
@@ -12,7 +12,7 @@ import { itCode, itDay, itHalalas, itId, itNeed, itOptText, itText } from './it'
 
 const day = itDay();
 /** A required time with its words («وقت انتهاء العطل مطلوب»). */
-const atOf = (message = 'الوقت مطلوب') => z.string(itNeed(message)).datetime({ offset: true, message: 'الوقت غير صالح' });
+const atOf = (message = 'الوقت مطلوب') => z.string(itNeed(message)).apply(dateTimeAr, 'الوقت غير صالح');
 const at = atOf();
 const text = itOptText;
 const ids = (max: number, label: string) => z.array(objectIdSchema, itNeed(`${label} قائمة`)).max(max, `${label}: ${max} على الأكثر`).default([]);
@@ -118,7 +118,7 @@ export const itContractInputSchema = z
 export type ItContractInput = z.infer<typeof itContractInputSchema>;
 export const itContractUpdateSchema = z
   .object(contractBase)
-  .partial()
+  .apply(partialAr)
   .strict()
   .refine((c) => !c.startDate || !c.endDate || c.startDate <= c.endDate, { message: 'تاريخ الانتهاء بعد تاريخ البداية', path: ['endDate'] });
 export type ItContractUpdateInput = z.infer<typeof itContractUpdateSchema>;
@@ -184,7 +184,7 @@ export const itSystemInputSchema = z
   })
   .strict();
 export type ItSystemInput = z.infer<typeof itSystemInputSchema>;
-export const itSystemUpdateSchema = itSystemInputSchema.partial().strict();
+export const itSystemUpdateSchema = itSystemInputSchema.apply(partialAr).strict();
 /** «التحديثات»: append-only; the system's version is the last update's. */
 export const itSystemReleaseSchema = z
   .object({
