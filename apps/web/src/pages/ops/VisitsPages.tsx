@@ -12,6 +12,7 @@ import { Alert, Badge, Button, Card, DateInput, Dialog, EmptyState, Field, FormA
 import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
 import { PhotoThumbs } from '@/shared/ui/PhotoThumbs';
+import { PdfButton } from '@/shared/ui/PdfButton';
 import { jobPath, kg, mapsLink, query, useOpsMeta, visitEventNote, type Tone, type VisitEvent } from './_data';
 import { FILTER_CARD, FilesInput, LogList, Row, SheetLabel, Stat, TAP, WeightLines, toLines, type Picked } from './_ui';
 import { VisitResources } from './VisitResources';
@@ -435,11 +436,15 @@ export function VisitPage() {
         title={`${v.number} — ${v.typeAr}`}
         subtitle={`${v.beneficiaryName} — ${v.departmentAr}`}
         actions={
-          v.can.openJob ? (
-            <Link to={jobPath(v)} className={cx('text-sm text-brand-700 hover:underline', TAP)}>
-              {t('ops.visits.openRequest', { number: v.sourceNumber })}
-            </Link>
-          ) : undefined
+          <>
+            {v.can.openJob && (
+              <Link to={jobPath(v)} className={cx('text-sm text-brand-700 hover:underline', TAP)}>
+                {t('ops.visits.openRequest', { number: v.sourceNumber })}
+              </Link>
+            )}
+            {/* DECISIONS §52 ط: «تقرير الزيارة» (and a scrap visit's «محضر الاستلام») as the page shows it to the reader. */}
+            <PdfButton kind="ops.visit" id={v._id} />
+          </>
         }
       />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
