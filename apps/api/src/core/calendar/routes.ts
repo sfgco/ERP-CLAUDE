@@ -578,11 +578,17 @@ calendarRouter.patch(
     Object.assign(ev, patchFields, sharedPatch ?? {});
     // A visit keeps its «نوع الزيارة» until it is changed or removed; an event that is no longer a visit carries none.
     if (visitType) ev.set('visitType', visitType);
-    else if (visitType === null || ev.type !== 'visit') ev.set('visitType', undefined);
+    else if ((visitType === null || ev.type !== 'visit') && ev.visitType) ev.set('visitType', undefined);
     // «التقويم المشترك» [DECISIONS §40 Q23]: the rules apply again when the link changes, or the event's own «يحتاج
-    // مشاركة قسم التسويق» that a rule reads; MKT §9's events and a department's internal meeting stay as they are.
+    // مشاركة قسم التسويق» that a rule reads; MKT §9's events, a department's internal meeting and a meeting of every
+    // employee (§52 ج) stay as they are.
     if (linkPatch !== undefined) ev.set('link', linkPatch ?? undefined);
-    if ((linkPatch !== undefined || body.needsMarketing !== undefined) && !ev.shared && !ev.departmentMeeting) {
+    if (
+      (linkPatch !== undefined || body.needsMarketing !== undefined) &&
+      !ev.shared &&
+      !ev.departmentMeeting &&
+      !ev.allStaffMeeting
+    ) {
       const owner = await ownerDepartment(ev.ownerId);
       const applied = await applySharedRules({
         link: ev.link?.type && ev.link.id ? { type: ev.link.type, id: ev.link.id } : null,
