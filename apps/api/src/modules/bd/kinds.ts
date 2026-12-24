@@ -25,7 +25,7 @@ import { BdImprovement, BdPlan, BdProject, BdRecommendation, BdRisk } from './mo
 import { activeUserIn, userNames } from './records';
 import { refuse } from './errors';
 import { savingRecorded } from './savings';
-import type { RegisterKind } from './registers';
+import type { BdRow, RegisterKind } from './registers';
 
 /**
  * The b4 kinds on the register engine [BD §1.4, §1.7; plan §5.2–§5.6, §9; DECISIONS §35 Q20–Q25]: operating plans,
@@ -33,7 +33,7 @@ import type { RegisterKind } from './registers';
  * reads; a responsible employee or owner acts on what is his; the concerned department's manager reads his department's.
  */
 const str = (v: unknown) => (v == null ? '' : String(v));
-const M = <T>(m: T) => m as unknown as Model<Record<string, unknown>>;
+const M = <T>(m: T) => m as unknown as Model<BdRow>;
 async function deptExists(id: unknown, path = 'departmentId') {
   if (!(await Department.exists({ _id: id, deletedAt: null }))) throw refuse([{ path, message: 'الإدارة غير موجودة' }]);
 }

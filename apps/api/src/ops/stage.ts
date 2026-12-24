@@ -286,7 +286,7 @@ export async function seedStagingDemo(opts: { remainingMs?: () => number; maxSte
     const locked = await DemoSeedState.findOneAndUpdate(
       { _id: DEMO_STATE_ID, finishedAt: null, $or: [{ lockedUntil: null }, { lockedUntil: { $lte: now } }] },
       { $set: { lockedUntil: new Date(now.getTime() + DEMO_LOCK_MS) } },
-      { new: true },
+      { returnDocument: 'after' },
     ).lean();
     if (!locked)
       throw new Error(

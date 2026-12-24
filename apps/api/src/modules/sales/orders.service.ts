@@ -45,7 +45,9 @@ export async function attachInvoiceToOrder(
         },
       },
     ],
-    { session },
+    // mongoose 9 refuses an update pipeline unless the query asks for one (it does not cast a pipeline; every value
+    // here is a number or an ObjectId already) — DECISIONS §48.
+    { session, updatePipeline: true },
   );
   return r.matchedCount > 0;
 }

@@ -80,7 +80,7 @@ const stored = (
   number: `WGT-T-${String(n).padStart(5, '0')}`,
   receivedOn: today(),
   period: today().slice(0, 7),
-  sourceType: 'entity',
+  sourceType: 'entity' as const,
   region: 'الرياض',
   lines,
   totalKg: lines.reduce((s, l) => s + l.weightKg, 0),

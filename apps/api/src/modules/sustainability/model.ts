@@ -528,27 +528,28 @@ const refuseIssuedDelete = () => {
 };
 issuedReportSchema.pre(['deleteOne', 'deleteMany', 'findOneAndDelete'], { document: false, query: true }, refuseIssuedDelete);
 issuedReportSchema.pre('deleteOne', { document: true, query: false }, refuseIssuedDelete);
-issuedReportSchema.pre('save', function (next) {
-  if (this.isNew) return next();
+// mongoose 9 hooks have no `next()`: a hook refuses by throwing (DECISIONS §48).
+issuedReportSchema.pre('save', function () {
+  if (this.isNew) return;
   const bad = this.modifiedPaths().filter((p) => !ISSUED_REPORT_WRITABLE.has(p.split('.')[0]!));
-  next(bad.length ? new Error(`${ISSUED_REPORT}: لا يُعدَّل ${bad.join('، ')} بعد الإصدار`) : undefined);
+  if (bad.length) throw new Error(`${ISSUED_REPORT}: لا يُعدَّل ${bad.join('، ')} بعد الإصدار`);
 });
 issuedReportSchema.pre(
   ['updateOne', 'updateMany', 'findOneAndUpdate', 'replaceOne', 'findOneAndReplace'],
   { document: false, query: true },
-  function (next) {
+  function () {
     const update = this.getUpdate() as Record<string, unknown> | unknown[] | null;
     const options = this.getOptions() as { overwriteImmutable?: boolean };
     if (!update || Array.isArray(update) || options.overwriteImmutable || !Object.keys(update).every((k) => k.startsWith('$')))
-      return next(new Error(`${ISSUED_REPORT}: لا يُستبدل السجل ولا تُتجاوز حمايته`));
+      throw new Error(`${ISSUED_REPORT}: لا يُستبدل السجل ولا تُتجاوز حمايته`);
     // `$rename: { a: 'b' }` writes `b` too.
     const paths = Object.entries(update).flatMap(([op, body]) => (op === '$setOnInsert' || !body || typeof body !== 'object' ? [] : [...Object.keys(body as Record<string, unknown>), ...(op === '$rename' ? Object.values(body as Record<string, unknown>).map(String) : [])]));
     const bad = paths.filter((p) => !ISSUED_REPORT_WRITABLE.has(p.split('.')[0]!));
-    next(bad.length ? new Error(`${ISSUED_REPORT}: لا يُعدَّل ${bad.join('، ')} بعد الإصدار`) : undefined);
+    if (bad.length) throw new Error(`${ISSUED_REPORT}: لا يُعدَّل ${bad.join('، ')} بعد الإصدار`);
   },
 );
-issuedReportSchema.pre('bulkWrite', function (next) {
-  next(new Error(`${ISSUED_REPORT}: لا تُكتب السجلات دفعة واحدة`));
+issuedReportSchema.pre('bulkWrite', function () {
+  throw new Error(`${ISSUED_REPORT}: لا تُكتب السجلات دفعة واحدة`);
 });
 export type SusIssuedReportDoc = InferSchemaType<typeof issuedReportSchema>;
 export const SusIssuedReport = model('SusIssuedReport', issuedReportSchema);

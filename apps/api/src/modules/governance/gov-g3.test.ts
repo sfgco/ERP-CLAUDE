@@ -4,13 +4,15 @@ import { Notification } from '../../core/notifications/model';
 import { GovEvent, GovNote } from './model';
 import { runActionReminders } from './jobs';
 import { dayFromToday, english, govApi as api, govFile, govSetup, messagesOf, type GovFx } from '../../test/govFixtures';
+import type { Id } from '../../db';
+import type { NotificationType } from '@eayni/shared';
 
 /**
  * Governance g3 [GOV §1.10, §2 «تسجيل الملاحظات» «طلب إجراء تصحيحي»; DECISIONS §34 Q14, Q15]: a note on a department,
  * corrective actions with their responsible and deadline, the reply with proof, closing and returning, closing the
  * note, reminders on working days, who reads what. Every name and text here is invented.
  */
-const notes = async (userId: unknown, type: string) => Notification.countDocuments({ userId, type });
+const notes = async (userId: Id, type: NotificationType) => Notification.countDocuments({ userId, type });
 async function registerNote(fx: GovFx, extra: Record<string, unknown> = {}) {
   const res = await api(fx.t.ziad).post('/governance/notes', {
     departmentId: String(fx.dept.sales._id),

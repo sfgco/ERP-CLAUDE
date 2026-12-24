@@ -30,7 +30,7 @@ import { Branch, Department, Site } from '../../core/org/model';
 import { Party } from '../../core/parties/model';
 import { notify } from '../../core/notifications/service';
 import { riyadhDate } from '../../core/dates/businessDays';
-import { withTransaction } from '../../db';
+import { withTransaction, type FieldsOf, type Id } from '../../db';
 import { closeDeviceCustody, employeeByUser, employeeCards, openDeviceCustody, returnedCustodies, searchEmployees } from '../hr/itCustody';
 import { receivedDeviceLines } from '../procurement/itShare';
 import { spentFacts } from '../finance/share';
@@ -64,7 +64,7 @@ async function preventiveDays(): Promise<Record<string, number | null>> {
 
 async function nextAssetNumber(session?: ClientSession): Promise<string> {
   for (;;) {
-    const doc = await Counter.findOneAndUpdate({ key: 'ITA' }, { $inc: { seq: 1 } }, { upsert: true, new: true, session: session ?? null }).lean();
+    const doc = await Counter.findOneAndUpdate({ key: 'ITA' }, { $inc: { seq: 1 } }, { upsert: true, returnDocument: 'after', session: session ?? null }).lean();
     const number = `ITA-${String(doc!.seq).padStart(5, '0')}`;
     // An imported device may already carry this tag (Q11): skip it.
     if (!(await ItAsset.exists({ number }).session(session ?? null))) return number;
@@ -305,7 +305,7 @@ export async function createAsset(req: AuthedRequest, input: ItAssetInput) {
   return getAsset(req, id);
 }
 
-async function move(req: AuthedRequest | null, assetId: unknown, kind: string, from: unknown, to: unknown, note: string, session?: ClientSession, custodyId?: string | null) {
+async function move(req: AuthedRequest | null, assetId: Id, kind: FieldsOf<typeof ItAssetMovement>['kind'], from: unknown, to: unknown, note: string, session?: ClientSession, custodyId?: string | null) {
   await ItAssetMovement.create([{ assetId, kind, from, to, note, custodyId: custodyId ?? null, byUserId: req?.auth.user._id, byName: req?.auth.user.displayNameAr ?? 'النظام', at: new Date() }], session ? { session } : {});
 }
 
@@ -601,7 +601,7 @@ async function checkSubscription(input: ItSubscriptionInput) {
 }
 /** it3: «رقم الاشتراك» `ITS-#####` (own counter, no year) — the number a Finance request links to (FIN §11; Q21). */
 async function nextSubscriptionNumber(session?: ClientSession): Promise<string> {
-  const doc = await Counter.findOneAndUpdate({ key: 'ITS' }, { $inc: { seq: 1 } }, { upsert: true, new: true, session: session ?? null }).lean();
+  const doc = await Counter.findOneAndUpdate({ key: 'ITS' }, { $inc: { seq: 1 } }, { upsert: true, returnDocument: 'after', session: session ?? null }).lean();
   return `ITS-${String(doc!.seq).padStart(5, '0')}`;
 }
 /** Subscriptions recorded before it3 get their number once, oldest first. */

@@ -169,6 +169,8 @@ async function ticketRows(docs: Ticket[]): Promise<FinSourceRow[]> {
       creatorUserIds: [t.requesterUserId, t.submittedByUserId, ...t.quotes.map((q) => q.addedByUserId)].filter(Boolean).map(String),
       figuresFrom: 'source',
       decision: t.finance?.decision ? { decision: t.finance.decision, byUserId: t.finance.decidedByUserId ? String(t.finance.decidedByUserId) : null, at: t.finance.decidedAt ?? null, approvedHalalas: t.finance.decision === 'approved' ? (t.finance.approvedAmountHalalas ?? null) : null } : null,
+      // FLW-3 [MKT §10.2; DECISIONS §50]: «تم التسليم» is the ticket's last state — the event `ticketAction` publishes with it.
+      sourceClosed: t.state === 'delivered' ? { event: 'marketing.procurement.delivered', transition: 'deliver', at: t.stateEnteredAt ?? t.updatedAt } : null,
       updatedAt: t.updatedAt,
     };
   });

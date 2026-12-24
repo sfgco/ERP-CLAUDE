@@ -11,7 +11,7 @@ import { Attachment } from '../../core/files/model';
 import { storage } from '../../core/files/storage';
 import { escapeHtml, htmlDocument } from '../../core/templates/render';
 import { riyadhDate } from '../../core/dates/businessDays';
-import { withTransaction } from '../../db';
+import { withTransaction, type Id } from '../../db';
 import { OID, financeUserIds, perm, stageRelations, sustainabilityDepartmentId, sustainabilityManagerUserIds, wide } from './access';
 import { issueCertificateCode, readyCodingRegistry } from './coding';
 import { SusCertificate, SusInitiative, SusRevenue } from './model';
@@ -34,7 +34,7 @@ import { riyadhPeriod } from '../../core/kpi/service';
 // ------------------------------------------------------------------------------------------------
 // Certificates
 // ------------------------------------------------------------------------------------------------
-async function liveLines(initiativeId: unknown) {
+async function liveLines(initiativeId: Id) {
   const rows = await findReceipts({ sourceType: 'initiative', sourceId: initiativeId, supersededById: null }, { select: 'lines' });
   const names = await materialNames();
   const by = new Map<string, number>();
@@ -67,7 +67,7 @@ const certCard = (c: InstanceType<typeof SusCertificate> | (Record<string, unkno
 /** Does the weight meet the approved condition? `null` = no condition is configured. */
 const meets = (kg: number, criterion: number | null): boolean | null => (criterion === null ? null : kg >= criterion);
 
-export async function certificateOf(initiativeId: unknown) {
+export async function certificateOf(initiativeId: Id) {
   const c = await SusCertificate.findOne({ initiativeId }).lean();
   return c ? certCard(c) : null;
 }
@@ -190,7 +190,7 @@ function currentOf<T extends { state: string; enteredAt: Date }>(rows: T[]): T |
   return rows.find((r) => r.state === 'approved') ?? [...rows].sort((a, b) => b.enteredAt.getTime() - a.enteredAt.getTime())[0] ?? null;
 }
 
-export async function revenueOf(req: AuthedRequest, initiativeId: unknown) {
+export async function revenueOf(req: AuthedRequest, initiativeId: Id) {
   const finance = await isFinance(req);
   if (!finance && !(await perm(req, 'sustainability.revenue', 'view'))) return undefined;
   const rows = await SusRevenue.find({ initiativeId }).sort({ enteredAt: -1 }).lean();

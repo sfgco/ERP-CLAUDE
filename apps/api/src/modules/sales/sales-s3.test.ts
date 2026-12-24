@@ -161,7 +161,7 @@ describe('Sales S3 — price list, discount matrix, quotes, orders, contracts, i
     ).toBe(404);
   });
 
-  it('discount matrix: with the limits unset every discount needs the executive and the quote says so; the author never approves; the customer document has no discount or list price', async () => {
+  it('discount matrix: every discount needs the executive (DECISIONS §52 أ) and carries its reason; the author never approves; the customer document has no discount or list price', async () => {
     const { t, u, customerId, opportunityId, cardboardId, visitId } = await setup();
     const q = await request(app())
       .post('/api/v1/sales/quotes')
@@ -173,6 +173,7 @@ describe('Sales S3 — price list, discount matrix, quotes, orders, contracts, i
           { itemId: cardboardId, quantity: 10, discountPercentBp: 500 },
           { itemId: visitId, quantity: 4 },
         ],
+        discountReason: 'كمية كبيرة',
       });
     expect(q.status, JSON.stringify(q.body)).toBe(201);
     expect(q.body.number).toMatch(/^QUO-/);
@@ -193,7 +194,7 @@ describe('Sales S3 — price list, discount matrix, quotes, orders, contracts, i
     expect(
       await Notification.exists({ userId: u.ceo._id, type: 'sales.quote.approval_requested' }),
     ).toBeTruthy();
-    // The manager cannot approve while the limits are unset (executive level); the author never can.
+    // The manager never approves a discount (DECISIONS §52 أ); the author never can.
     expect((await request(app()).post(`/api/v1/sales/quotes/${id}/approve`).set(auth(t.mgr))).status).toBe(
       403,
     );
@@ -253,7 +254,7 @@ describe('Sales S3 — price list, discount matrix, quotes, orders, contracts, i
     expect(v2.body.state).toBe('draft');
   });
 
-  it('with limits set: within the rep limit auto-approves, above it the manager, above the manager the executive; every approval is logged with the approver', async () => {
+  it('with limits set (DECISIONS §52 أ): every discount, within the rep limit or the manager one, needs the executive; every approval is logged with the approver', async () => {
     const { t, customerId, cardboardId } = await setup();
     await setSetting('sales.discountLimitBp', { rep: 500, manager: 1500 }, SYSTEM_ACTOR);
     const mk = async (bp: number) =>
@@ -261,27 +262,36 @@ describe('Sales S3 — price list, discount matrix, quotes, orders, contracts, i
         await request(app())
           .post('/api/v1/sales/quotes')
           .set(auth(t.reem))
-          .send({ customerId, lines: [{ itemId: cardboardId, quantity: 1, discountPercentBp: bp }] })
+          .send({
+            customerId,
+            lines: [{ itemId: cardboardId, quantity: 1, discountPercentBp: bp }],
+            discountReason: 'سبب تجريبي',
+          })
       ).body;
     const low = await mk(300);
-    expect(
-      (await request(app()).post(`/api/v1/sales/quotes/${low._id}/submit`).set(auth(t.reem))).body.state,
-    ).toBe('approved');
+    const lowSub = await request(app()).post(`/api/v1/sales/quotes/${low._id}/submit`).set(auth(t.reem));
+    expect(lowSub.body).toMatchObject({
+      state: 'pending_approval',
+      approval: { requiredLevel: 'executive' },
+    });
     const mid = await mk(1000);
     expect(
       (await request(app()).post(`/api/v1/sales/quotes/${mid._id}/submit`).set(auth(t.reem))).body.approval
         .requiredLevel,
-    ).toBe('manager');
+    ).toBe('executive');
     expect(
       (await request(app()).post(`/api/v1/sales/quotes/${mid._id}/approve`).set(auth(t.reem))).status,
     ).toBe(403); // the author never approves; another rep holds no level
     expect(
       (await request(app()).post(`/api/v1/sales/quotes/${mid._id}/approve`).set(auth(t.majed))).status,
     ).toBe(403);
-    const midOk = await request(app()).post(`/api/v1/sales/quotes/${mid._id}/approve`).set(auth(t.mgr));
+    expect(
+      (await request(app()).post(`/api/v1/sales/quotes/${mid._id}/approve`).set(auth(t.mgr))).status,
+    ).toBe(403); // within the old manager limit, still the executive's
+    const midOk = await request(app()).post(`/api/v1/sales/quotes/${mid._id}/approve`).set(auth(t.ceo));
     expect(midOk.body.state).toBe('approved');
-    expect(midOk.body.approval.approvedByName).toBe('sultan');
-    expect(midOk.body.approval.approvedLevel).toBe('manager');
+    expect(midOk.body.approval.approvedByName).toBe('abdullah');
+    expect(midOk.body.approval.approvedLevel).toBe('executive');
     const high = await mk(2000);
     expect(
       (await request(app()).post(`/api/v1/sales/quotes/${high._id}/submit`).set(auth(t.reem))).body.approval
@@ -533,13 +543,14 @@ describe('Sales S3 — price list, discount matrix, quotes, orders, contracts, i
 
   it('S3 fix 3: a quote whose author is the only holder of the required level escalates to the executive at submit; the executive may decide any level and the acting level is recorded', async () => {
     const { t, u, customerId, cardboardId } = await setup();
-    await setSetting('sales.discountLimitBp', { rep: 500, manager: 1500 }, SYSTEM_ACTOR);
-    // The Sales manager's own quote at 10% needs the manager level — but the manager is the author.
+    // Since DECISIONS §52 أ a discount is always the executive's; the manager's level is left to «always» mode, no discount.
+    await setSetting('sales.quoteApprovalMode', 'always', SYSTEM_ACTOR);
+    // The Sales manager's own quote needs the manager level — but the manager is the author.
     const own = (
       await request(app())
         .post('/api/v1/sales/quotes')
         .set(auth(t.mgr))
-        .send({ customerId, lines: [{ itemId: cardboardId, quantity: 1, discountPercentBp: 1000 }] })
+        .send({ customerId, lines: [{ itemId: cardboardId, quantity: 1 }] })
     ).body;
     expect(own.approval.requiredLevel).toBe('manager');
     await Notification.deleteMany({});
@@ -575,7 +586,7 @@ describe('Sales S3 — price list, discount matrix, quotes, orders, contracts, i
       await request(app())
         .post('/api/v1/sales/quotes')
         .set(auth(t.reem))
-        .send({ customerId, lines: [{ itemId: cardboardId, quantity: 1, discountPercentBp: 1000 }] })
+        .send({ customerId, lines: [{ itemId: cardboardId, quantity: 1 }] })
     ).body;
     const sub2 = await request(app()).post(`/api/v1/sales/quotes/${reps._id}/submit`).set(auth(t.reem));
     expect(sub2.body.approval.requiredLevel).toBe('manager');

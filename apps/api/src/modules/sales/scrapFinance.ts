@@ -1,9 +1,10 @@
 import { Types, type ClientSession } from 'mongoose';
-import { SALES_REQUEST_STATE_AR, type ScrapDirection } from '@eayni/shared';
+import { SALES_REQUEST_STATE_AR, type SalesServiceType, type ScrapDirection } from '@eayni/shared';
 import { notify } from '../../core/notifications/service';
 import { publish } from '../../core/outbox/service';
 import { SalesRequest, SalesRequestAction } from './requests.model';
 import { customerPlacesOf } from '../crm/service';
+import type { Id } from '../../db';
 
 /**
  * Scrap money through Finance [SAL §5.6 «حالة تحويل المبلغ»; OPS §2.2 step 8; DECISIONS §30 Q8]. The owner: scrap goes
@@ -16,7 +17,7 @@ import { customerPlacesOf } from '../crm/service';
  * The Sales types sold by weight on this path: scrap, and «بيع مواد» (SAL-c, DECISIONS §44 Q40 (a)), which follows the
  * scrap sale's «بيع» steps — invoiced from «جاهز للفوترة», then a receipt.
  */
-const SOLD_BY_WEIGHT = ['scrap', 'materialSale'];
+const SOLD_BY_WEIGHT: readonly SalesServiceType[] = ['scrap', 'materialSale'];
 export interface ScrapForInvoicing {
   _id: string;
   /** The Sales type, and the words Finance's row and invoice line start from. */
@@ -79,7 +80,7 @@ export async function scrapDirection(id: string): Promise<ScrapDirection | null>
  */
 export async function markScrapTransferred(
   id: string,
-  money: { amountHalalas: number; proofAttachmentId?: unknown; at: Date; byUserId?: unknown; via: 'payment' | 'receipt'; number: string },
+  money: { amountHalalas: number; proofAttachmentId?: Id; at: Date; byUserId?: Id; via: 'payment' | 'receipt'; number: string },
   session?: ClientSession,
 ): Promise<boolean> {
   const r = await SalesRequest.findOne({ _id: id, type: { $in: SOLD_BY_WEIGHT } }).session(session ?? null).lean();
@@ -110,7 +111,7 @@ export async function markScrapTransferred(
 }
 
 /** A reversal took the money back: the request returns to where it waited, and its read copy is cleared. */
-export async function unmarkScrapTransferred(id: string, why: { number: string; byUserId?: unknown; reason: string }, session?: ClientSession): Promise<boolean> {
+export async function unmarkScrapTransferred(id: string, why: { number: string; byUserId?: Id; reason: string }, session?: ClientSession): Promise<boolean> {
   const r = await SalesRequest.findOne({ _id: id, type: { $in: SOLD_BY_WEIGHT }, state: 'transferred' }).session(session ?? null).lean();
   if (!r?.scrap?.direction) return false;
   const to = r.scrap.direction === 'buy' ? 'transfer_approved' : 'collected';

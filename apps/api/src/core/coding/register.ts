@@ -1,4 +1,4 @@
-import type { FilterQuery } from 'mongoose';
+import type { QueryFilter } from 'mongoose';
 import {
   arabicSearchRegex,
   codingRegisterQuerySchema,
@@ -37,7 +37,7 @@ export function parseRegisterFilters(raw: unknown): RegisterFilters {
 async function scopeOf(
   authz: Pick<Authz, 'scope' | 'departmentIds'>,
   userId: string,
-): Promise<FilterQuery<DocumentCodeDoc>> {
+): Promise<QueryFilter<DocumentCodeDoc>> {
   if (authz.scope === 'all') return {};
   if (authz.scope === 'department') return { departmentId: { $in: authz.departmentIds } };
   const ids = authz.scope === 'team' ? [userId, ...(await resolveTeamUserIds(userId))] : [userId];
@@ -48,8 +48,8 @@ export async function registerFilter(
   q: Partial<RegisterFilters>,
   authz: Pick<Authz, 'scope' | 'departmentIds'>,
   userId: string,
-): Promise<FilterQuery<DocumentCodeDoc>> {
-  const and: FilterQuery<DocumentCodeDoc>[] = [await scopeOf(authz, userId)];
+): Promise<QueryFilter<DocumentCodeDoc>> {
+  const and: QueryFilter<DocumentCodeDoc>[] = [await scopeOf(authz, userId)];
   const text = q.q?.trim();
   if (text) {
     const word = arabicSearchRegex(text);

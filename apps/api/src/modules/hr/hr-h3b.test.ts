@@ -48,6 +48,7 @@ import {
   retirementAgeFor,
 } from './legal.service';
 import { DEFAULT_EOS_POLICY } from '@eayni/shared';
+import type { NotificationType } from '@eayni/shared';
 
 const app = () => testApp();
 const DAY = 86_400_000;
@@ -116,9 +117,9 @@ async function setup() {
   };
   return { hr, hro, fm, fs, admin, exec, dm, dm2, it, ops, sales, itDept, branch, site, mgr, a, f, c, mk, contractFor };
 }
-const notifs = (type: string) => Notification.find({ type }).lean();
+const notifs = (type: NotificationType) => Notification.find({ type }).lean();
 /** One notification row per recipient — count the distinct events (bodies) instead. */
-const notifCount = async (type: string) => (await Notification.distinct('bodyAr', { type })).length;
+const notifCount = async (type: NotificationType) => (await Notification.distinct('bodyAr', { type })).length;
 
 // ==================================================================================================
 describe('H3b legal rules — pure functions (docs/HR_H3B_LEGAL.md)', () => {
@@ -509,7 +510,7 @@ describe('H3b §3.9 — contracts: T6 art. 37, T7 art. 53, T8 art. 54, T9 art. 5
     await Holiday.create([{ date: addDays(start, 5), nameAr: 'اليوم الوطني', kind: 'national_day' }, { date: addDays(start, 6), nameAr: 'عطلة الجمعية' }]);
     // An approved sick leave of 2 days inside the window.
     const emp = await Employee.findById(a.employeeId);
-    await HrRequest.create({ number: 'HRQ-T7-00001', type: 'leave', employeeId: a.employeeId, requesterUserId: emp!.userId, state: 'approved', stateEnteredAt: new Date(), details: { leaveType: 'sick', startDate: new Date(`${addDays(start, 20)}T00:00:00+03:00`), endDate: new Date(`${addDays(start, 21)}T00:00:00+03:00`), reason: 'مرض' }, decision: { outcome: 'approved', at: new Date() } });
+    await HrRequest.create({ number: 'HRQ-T7-00001', type: 'leave', employeeId: a.employeeId, requesterUserId: emp!.userId ?? undefined, state: 'approved', stateEnteredAt: new Date(), details: { leaveType: 'sick', startDate: new Date(`${addDays(start, 20)}T00:00:00+03:00`), endDate: new Date(`${addDays(start, 21)}T00:00:00+03:00`), reason: 'مرض' }, decision: { outcome: 'approved', at: new Date() } });
     const c = await contractFor(a.employeeId, { type: 'open_ended', startDate: start, probationDays: 90 });
     // 90 counted days + 1 typed holiday (the untyped «عطلة الجمعية» does not count) + 2 sick days.
     expect(riyadhDate(new Date(c.probationEndDate!))).toBe(addDays(start, 89 + 1 + 2));
@@ -575,7 +576,7 @@ describe('H3b §3.10 — end of service: reasons, gates, notice, resignation, se
     expect((await create(hro, { employeeId: a.employeeId, reason: 'because', lastWorkingDay: addDays(today(), 10) })).status).toBe(400); // not in the list
     await contractFor(a.employeeId, { type: 'open_ended', startDate: '2019-01-01' });
     const emp = await Employee.findById(a.employeeId);
-    await HrRequest.create({ number: 'HRQ-E4-00001', type: 'leave', employeeId: a.employeeId, requesterUserId: emp!.userId, state: 'approved', stateEnteredAt: new Date(), details: { leaveType: 'annual', startDate: new Date(`${addDays(today(), -3)}T00:00:00+03:00`), endDate: new Date(`${addDays(today(), 2)}T00:00:00+03:00`), reason: 'إجازة' }, decision: { outcome: 'approved', at: new Date() } });
+    await HrRequest.create({ number: 'HRQ-E4-00001', type: 'leave', employeeId: a.employeeId, requesterUserId: emp!.userId ?? undefined, state: 'approved', stateEnteredAt: new Date(), details: { leaveType: 'annual', startDate: new Date(`${addDays(today(), -3)}T00:00:00+03:00`), endDate: new Date(`${addDays(today(), 2)}T00:00:00+03:00`), reason: 'إجازة' }, decision: { outcome: 'approved', at: new Date() } });
     // Employer notice of 30 days on a monthly wage → 60 required, 30 short; the notice date inside the leave → warning (O1), no block.
     const r = await create(hro, { employeeId: a.employeeId, reason: 'employer_notice', noticeDate: today(), lastWorkingDay: addDays(today(), 30), details: 'إعادة هيكلة' });
     expect(r.status, JSON.stringify(r.body)).toBe(201);
@@ -668,7 +669,7 @@ describe('H3b §3.10 — end of service: reasons, gates, notice, resignation, se
     await AttendanceDay.insertMany([row('2026-06-21', 'absent'), row('2026-06-23', 'absent')]); // Mon 22 is a working day with no record → not a proven absence, breaks
     expect(await runCheck()).toMatchObject({ intermittentDays: 8, longestConsecutiveDays: 3 });
     // A written warning delivered after the 20th absence (H3a ladder) → the case stands; the award is zero (art. 80).
-    await DisciplinaryAction.create({ number: 'DIS-T-00001', employeeId: emp._id, departmentId: emp.departmentId, kind: 'warning_1', kindLabelAr: 'إنذار أول', payrollEffect: 'none', violationDate: days[19], discoveryDate: days[19], investigationEndDate: days[20], investigationMode: 'written', description: 'غياب متكرر', issuedBy: emp.userId, issuedByRelation: 'hr', state: 'delivered', stateEnteredAt: new Date(), deliveredAt: new Date(`${days[21]}T10:00:00+03:00`) });
+    await DisciplinaryAction.create({ number: 'DIS-T-00001', employeeId: emp._id, departmentId: emp.departmentId, kind: 'warning_1', kindLabelAr: 'إنذار أول', payrollEffect: 'none', violationDate: days[19], discoveryDate: days[19], investigationEndDate: days[20], investigationMode: 'written', description: 'غياب متكرر', issuedBy: emp.userId ?? undefined, issuedByRelation: 'hr', state: 'delivered', stateEnteredAt: new Date(), deliveredAt: new Date(`${days[21]}T10:00:00+03:00`) });
     const ok = await create(hro, { ...base, art80Case: 'absence', hearing, lastWorkingDay: today() });
     expect(ok.status, JSON.stringify(ok.body)).toBe(201);
     expect(ok.body.art80AbsenceCheck?.ok ?? true).toBe(true);
@@ -696,7 +697,7 @@ describe('H3b §3.10 — end of service: reasons, gates, notice, resignation, se
     await Contract.updateOne({ _id: k._id }, { $set: { probationEndDate: new Date(`${addDays(today(), 10)}T23:59:59+03:00`) } });
     // E14: a female employee ending within six months of a marriage leave → full award; 200 days after → refused (becomes a resignation).
     const femp = (await Employee.findById(f.employeeId))!;
-    await HrRequest.create({ number: 'HRQ-E14-00001', type: 'leave', employeeId: f.employeeId, requesterUserId: femp.userId, state: 'approved', stateEnteredAt: new Date(), details: { leaveType: 'marriage', startDate: new Date(`${addDays(today(), -100)}T00:00:00+03:00`), endDate: new Date(`${addDays(today(), -96)}T00:00:00+03:00`), reason: 'زواج' }, decision: { outcome: 'approved', at: new Date() } });
+    await HrRequest.create({ number: 'HRQ-E14-00001', type: 'leave', employeeId: f.employeeId, requesterUserId: femp.userId ?? undefined, state: 'approved', stateEnteredAt: new Date(), details: { leaveType: 'marriage', startDate: new Date(`${addDays(today(), -100)}T00:00:00+03:00`), endDate: new Date(`${addDays(today(), -96)}T00:00:00+03:00`), reason: 'زواج' }, decision: { outcome: 'approved', at: new Date() } });
     const m = await create(hro, { employeeId: f.employeeId, reason: 'marriage_or_birth_art87', lastWorkingDay: today() });
     expect(m.status, JSON.stringify(m.body)).toBe(201);
     expect(m.body.art87).toMatchObject({ event: 'marriage', withinLimit: true });
@@ -715,7 +716,7 @@ describe('H3b §3.10 — end of service: reasons, gates, notice, resignation, se
     const sickYear = Number(addDays(today(), 5).slice(0, 4));
     for (const e of [a, f, c]) {
       const emp = (await Employee.findById(e.employeeId))!;
-      await HrRequest.create({ number: `HRQ-E8-${e.employeeId.slice(-5)}`, type: 'leave', employeeId: e.employeeId, requesterUserId: emp.userId, state: 'approved', stateEnteredAt: new Date(), details: { leaveType: 'sick', startDate: new Date(`${addDays(today(), -2)}T00:00:00+03:00`), endDate: new Date(`${addDays(today(), 20)}T00:00:00+03:00`), reason: 'مرض' }, decision: { outcome: 'approved', at: new Date() } });
+      await HrRequest.create({ number: `HRQ-E8-${e.employeeId.slice(-5)}`, type: 'leave', employeeId: e.employeeId, requesterUserId: emp.userId ?? undefined, state: 'approved', stateEnteredAt: new Date(), details: { leaveType: 'sick', startDate: new Date(`${addDays(today(), -2)}T00:00:00+03:00`), endDate: new Date(`${addDays(today(), 20)}T00:00:00+03:00`), reason: 'مرض' }, decision: { outcome: 'approved', at: new Date() } });
       await LeaveLedger.create({ employeeId: e.employeeId, leaveType: 'sick', entryType: 'opening', days: 100, year: sickYear, effectiveAt: new Date(), refType: 'test', refId: e.employeeId });
     }
     await contractFor(a.employeeId, { type: 'open_ended', startDate: '2019-01-01' });
@@ -738,7 +739,7 @@ describe('H3b §3.10 — end of service: reasons, gates, notice, resignation, se
   it('E8 (art. 82): an exhausted sick balance does not protect', async () => {
     const { a: a2, hro: hro2, contractFor: cf2 } = await setup();
     const emp2 = (await Employee.findById(a2.employeeId))!;
-    await HrRequest.create({ number: 'HRQ-E8-X', type: 'leave', employeeId: a2.employeeId, requesterUserId: emp2.userId, state: 'approved', stateEnteredAt: new Date(), details: { leaveType: 'sick', startDate: new Date(`${addDays(today(), -2)}T00:00:00+03:00`), endDate: new Date(`${addDays(today(), 20)}T00:00:00+03:00`), reason: 'مرض' }, decision: { outcome: 'approved', at: new Date() } });
+    await HrRequest.create({ number: 'HRQ-E8-X', type: 'leave', employeeId: a2.employeeId, requesterUserId: emp2.userId ?? undefined, state: 'approved', stateEnteredAt: new Date(), details: { leaveType: 'sick', startDate: new Date(`${addDays(today(), -2)}T00:00:00+03:00`), endDate: new Date(`${addDays(today(), 20)}T00:00:00+03:00`), reason: 'مرض' }, decision: { outcome: 'approved', at: new Date() } });
     await cf2(a2.employeeId, { type: 'open_ended', startDate: '2019-01-01' });
     expect((await create(hro2, { employeeId: a2.employeeId, reason: 'employer_notice', noticeDate: addDays(today(), -60), lastWorkingDay: addDays(today(), 5) })).status).toBe(201);
   });
@@ -778,7 +779,7 @@ describe('H3b §3.10 — end of service: reasons, gates, notice, resignation, se
     await Employee.updateOne({ _id: f.employeeId }, { $set: { status: 'active' }, $unset: { endDate: 1 } });
     // Maternity leave approved for a later day → protected as well.
     const femp = (await Employee.findById(f.employeeId))!;
-    await HrRequest.create({ number: 'HRQ-E26-00001', type: 'leave', employeeId: f.employeeId, requesterUserId: femp.userId, state: 'approved', stateEnteredAt: new Date(), details: { leaveType: 'maternity', startDate: new Date(`${addDays(today(), 30)}T00:00:00+03:00`), endDate: new Date(`${addDays(today(), 114)}T00:00:00+03:00`), reason: 'وضع', eventDate: new Date(`${addDays(today(), 30)}T00:00:00+03:00`) }, decision: { outcome: 'approved', at: new Date() } });
+    await HrRequest.create({ number: 'HRQ-E26-00001', type: 'leave', employeeId: f.employeeId, requesterUserId: femp.userId ?? undefined, state: 'approved', stateEnteredAt: new Date(), details: { leaveType: 'maternity', startDate: new Date(`${addDays(today(), 30)}T00:00:00+03:00`), endDate: new Date(`${addDays(today(), 114)}T00:00:00+03:00`), reason: 'وضع', eventDate: new Date(`${addDays(today(), 30)}T00:00:00+03:00`) }, decision: { outcome: 'approved', at: new Date() } });
     expect((await create(hro, { employeeId: f.employeeId, reason: 'employer_notice', noticeDate: addDays(today(), -60), lastWorkingDay: addDays(today(), 3) })).status).toBe(403);
   });
 

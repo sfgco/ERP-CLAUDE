@@ -19,7 +19,7 @@ import { isWeekend, loadHolidaySet, riyadhDate, riyadhDayEndOf } from '../../cor
 import { kpiDefinition } from '../../core/kpi/registry';
 import { Task, TaskEvent } from '../../core/tasks/model';
 import { User, type UserDoc } from '../../core/auth/model';
-import { withTransaction } from '../../db';
+import { withTransaction, type FieldsOf, type Id } from '../../db';
 import { Employee, type EmployeeDoc } from './model';
 import { addDays } from './attendance.service';
 import { hrUserIds, registerManagerChangeHandler } from './service';
@@ -45,7 +45,7 @@ const isHr = (user: UserDoc) => user.roles.some((r) => HR_ROLES.includes(r.role)
 const dayStart = (day: string) => new Date(`${day}T00:00:00+03:00`);
 const dayEnd = (day: string) => new Date(`${day}T23:59:59.999+03:00`);
 
-async function event(recordType: string, recordId: unknown, type: string, actor: Actor, extra: Record<string, unknown> = {}, session?: ClientSession) {
+async function event(recordType: string, recordId: Id, type: string, actor: Actor, extra: Record<string, unknown> = {}, session?: ClientSession) {
   await PerformanceEvent.create([{ recordType, recordId, type, actorUserId: actor.userId, actorEmail: actor.email, ...extra }], { session });
 }
 async function managerUserIdOf(employee: EmployeeDoc): Promise<string | undefined> {
@@ -144,7 +144,7 @@ export async function createCycle(input: CreateAppraisalCycleInput, actor: Actor
 }
 
 /** Tasks assigned to the employee inside the cycle window — «تسجيل المهام المسندة … متابعة نسبة الإنجاز» [HR §3.7]. */
-async function tasksCompletionOf(userId: unknown, from: string, to: string) {
+async function tasksCompletionOf(userId: Id, from: string, to: string) {
   const tasks = await Task.find({ assigneeId: userId, deletedAt: null, status: { $ne: 'cancelled' }, createdAt: { $lte: dayEnd(to) }, $or: [{ dueAt: { $gte: dayStart(from), $lte: dayEnd(to) } }, { dueAt: null, createdAt: { $gte: dayStart(from) } }] })
     .select('status dueAt completedAt')
     .lean();
@@ -476,7 +476,7 @@ export async function createDisciplinary(input: CreateDisciplinaryInput, user: U
     evidenceAttachmentIds: input.evidenceAttachmentIds,
     issuedBy: user._id,
     issuedByRelation: managerUserId === String(user._id) ? 'direct_manager' : 'hr',
-    state: def.initialState,
+    state: def.initialState as FieldsOf<typeof DisciplinaryAction>['state'],
     stateEnteredAt: new Date(),
   });
   await event('disciplinary', doc._id, 'created', actor, { toState: 'draft', changes: { provisionalLadder: provisional } });
@@ -555,7 +555,7 @@ export async function transitionDisciplinary(d: DisciplinaryActionDoc, code: str
             description: `تظلّم ${employeeForTask?.fullNameAr ?? ''} على الإجراء ${d.number}: ${opts.note ?? ''}\nيجب البت فيه كتابياً خلال ${policy.appealDecisionDays} يوماً (المادة 72).`,
             assignerId: employeeForTask?.userId ?? opts.user._id,
             assigneeId: d.approvedBy ?? null,
-            departmentId: d.departmentId,
+            departmentId: d.departmentId ?? undefined,
             priority: 'high',
             status: 'new',
             startAt: now,
@@ -655,7 +655,7 @@ export async function runPerformanceFollowUps(now = new Date()): Promise<{ planR
     const courtObjectionDeadline = d.courtObjectionDeadline ?? employeeDeadlineFrom(riyadhDate(d.appealDecisionDueAt!), policy.courtObjectionDays, holidays, policy.employeeDeadlinesExcludeWeekend);
     await DisciplinaryAction.updateOne({ _id: d._id }, { $set: { appealEscalatedAt: now, courtObjectionDeadline } });
     if (d.appealTaskId && assignee) {
-      const task = await Task.findOneAndUpdate({ _id: d.appealTaskId, status: { $nin: ['done', 'cancelled'] } }, { $set: { assigneeId: assignee, priority: 'high', reviewNote: `تجاوز البت في التظلم مهلة ${policy.appealDecisionDays} يوماً (المادة 72) — أُحيلت المهمة إلى مدير الموارد البشرية` } }, { new: false }).lean();
+      const task = await Task.findOneAndUpdate({ _id: d.appealTaskId, status: { $nin: ['done', 'cancelled'] } }, { $set: { assigneeId: assignee, priority: 'high', reviewNote: `تجاوز البت في التظلم مهلة ${policy.appealDecisionDays} يوماً (المادة 72) — أُحيلت المهمة إلى مدير الموارد البشرية` } }, { returnDocument: 'before' }).lean();
       if (task) await TaskEvent.create({ taskId: task._id, type: 'reassigned', fromAssigneeId: task.assigneeId, toAssigneeId: assignee, note: 'إحالة تلقائية: تجاوز مهلة البت في التظلم (المادة 72)', actorEmail: 'system', at: now });
     }
     const e = await Employee.findById(d.employeeId).select('fullNameAr').lean();

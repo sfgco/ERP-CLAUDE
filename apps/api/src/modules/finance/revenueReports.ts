@@ -1,4 +1,4 @@
-import { Types, type FilterQuery } from 'mongoose';
+import { Types, type QueryFilter } from 'mongoose';
 import {
   COLLECTION_STATE_AR,
   FIN_REVENUE_REPORTS,
@@ -50,7 +50,7 @@ const serviceAr = (i: { serviceType?: string | null; source?: string | null }) =
  * executive's only (`all`).
  */
 interface Reach {
-  scope: FilterQuery<unknown>;
+  scope: QueryFilter<unknown>;
   all: boolean;
   req: AuthedRequest;
 }
@@ -77,8 +77,8 @@ function filtersOf(raw: Record<string, unknown>): FinReportFilters {
   return p.data;
 }
 /** Issued invoices and notes in the caller's reach, issued in the period, narrowed by customer and project. */
-function issuedFilter(r: Reach, f: FinReportFilters, extra: FilterQuery<unknown> = {}): FilterQuery<unknown> {
-  const and: FilterQuery<unknown>[] = [{ deletedAt: null, ...ISSUED }, r.scope, extra];
+function issuedFilter(r: Reach, f: FinReportFilters, extra: QueryFilter<unknown> = {}): QueryFilter<unknown> {
+  const and: QueryFilter<unknown>[] = [{ deletedAt: null, ...ISSUED }, r.scope, extra];
   if (f.from || f.to) and.push({ issueDateTime: { ...(f.from ? { $gte: start(f.from) } : {}), ...(f.to ? { $lte: end(f.to) } : {}) } });
   if (f.customer?.trim()) {
     const rx = arabicSearchRegex(f.customer.trim());
@@ -135,7 +135,7 @@ export function registerRevenueReports(): void {
       plain('owner', 'مسؤول المبيعات'),
     ],
     query: async ({ filters, authz, userId, limit }) => {
-      const f: FilterQuery<unknown> = { deletedAt: null, docType: { $nin: ['credit_note', 'debit_note'] } };
+      const f: QueryFilter<unknown> = { deletedAt: null, docType: { $nin: ['credit_note', 'debit_note'] } };
       const status = typeof filters.status === 'string' && ['draft', 'issued', 'discarded'].includes(filters.status) ? filters.status : null;
       Object.assign(f, status ? { status } : ISSUED);
       // Days the calendar has (DECISIONS §38); anything else is no bound, as a malformed day never was one.

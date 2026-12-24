@@ -26,7 +26,7 @@ import { getSetting } from '../../core/settings/service';
 import { Counter } from '../../core/numbering/model';
 import { Branch, Site } from '../../core/org/model';
 import { env } from '../../config';
-import { withTransaction } from '../../db';
+import { withTransaction, type Id } from '../../db';
 import { OID, opsReach } from './access';
 import { OpsContainer, OpsContainerMovement, OpsJob, OpsTeam, OpsVisit } from './model';
 import { opsDeskUserIds } from './people';
@@ -42,7 +42,7 @@ type Row = any;
 
 /** `CON-#####` without a year — a container lives for years (Q3). */
 async function nextContainerNumber(session?: ClientSession): Promise<string> {
-  const doc = await Counter.findOneAndUpdate({ key: 'CON' }, { $inc: { seq: 1 } }, { upsert: true, new: true, session: session ?? null }).lean();
+  const doc = await Counter.findOneAndUpdate({ key: 'CON' }, { $inc: { seq: 1 } }, { upsert: true, returnDocument: 'after', session: session ?? null }).lean();
   return `CON-${String(doc!.seq).padStart(5, '0')}`;
 }
 const token = () => randomBytes(12).toString('base64url');
@@ -203,7 +203,7 @@ export async function labels(req: AuthedRequest, ids: string[]) {
 // ------------------------------------------------------------------------------------------------
 // Adding containers: one by one, the starting stock, from a supplier (the manager / the desk)
 // ------------------------------------------------------------------------------------------------
-async function insertContainer(req: AuthedRequest, input: CreateOpsContainerInput, kind: 'opening' | 'received_supplier', session: ClientSession | undefined, supplier?: { partyId?: string; name?: string; documentAttachmentId?: string; purchaseOrder?: { orderId: unknown; number: string } }, reason?: string) {
+async function insertContainer(req: AuthedRequest, input: CreateOpsContainerInput, kind: 'opening' | 'received_supplier', session: ClientSession | undefined, supplier?: { partyId?: string; name?: string; documentAttachmentId?: string; purchaseOrder?: { orderId: Id; number: string } }, reason?: string) {
   const number = (input.number ?? (await nextContainerNumber(session))).toUpperCase();
   if (await OpsContainer.exists({ number }).session(session ?? null)) throw conflict(`رقم الحاوية ${number} مسجل من قبل`);
   const location = await resolvePlace(input);
@@ -245,7 +245,7 @@ export async function updateContainer(req: AuthedRequest, id: string, input: Upd
 export async function receiveFromSupplier(req: AuthedRequest, input: OpsSupplierReceiptInput) {
   if (!(await opsReach(req)).desk) throw forbidden('استلام الحاويات من الموردين لموظفي التشغيل');
   await assertType(input.typeLabel);
-  let supplier: { partyId?: string; name?: string; documentAttachmentId?: string; purchaseOrder?: { orderId: unknown; number: string } } = { partyId: input.supplierPartyId, name: input.supplierName, documentAttachmentId: input.documentAttachmentId };
+  let supplier: { partyId?: string; name?: string; documentAttachmentId?: string; purchaseOrder?: { orderId: Id; number: string } } = { partyId: input.supplierPartyId, name: input.supplierName, documentAttachmentId: input.documentAttachmentId };
   if (input.order) {
     const { order, line } = await registryLine(input.order);
     if (line.registryType !== input.typeLabel) throw badRequest('نوع الحاوية غير نوع بند أمر الشراء', [{ path: 'typeLabel', message: `نوع البند: ${line.registryType}` }]);
@@ -438,7 +438,7 @@ export async function moveContainers(req: AuthedRequest, input: OpsContainerMove
 }
 
 /** On finishing a «تسليم» visit, the containers reserved for it are delivered to the beneficiary (OPS §2.3 خامساً 6–7). */
-export async function deliverReservedOnVisit(req: AuthedRequest, visitId: unknown, session?: ClientSession): Promise<number> {
+export async function deliverReservedOnVisit(req: AuthedRequest, visitId: Id, session?: ClientSession): Promise<number> {
   const ids = (await OpsContainer.find({ 'reservedFor.visitId': visitId, status: 'reserved', deletedAt: null }).select('_id').lean()).map((c) => String(c._id));
   if (!ids.length) return 0;
   return (await moveContainers(req, { kind: 'delivered', containerIds: ids, visitId: String(visitId), photoIds: [] }, { session, fromVisit: true })).moved;

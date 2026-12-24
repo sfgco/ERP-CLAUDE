@@ -18,7 +18,7 @@ import { lateBdProjects } from '../bd/reads';
  * `reads.ts`, or a service function such as `kpiActuals()`) — never its models (CLAUDE.md «Architecture»). Nothing here
  * writes another department's record; personal data is never selected. The platform's own tasks (core) are read directly.
  */
-const DONE_TASK = ['done', 'cancelled'];
+const DONE_TASK = ['done', 'cancelled'] as const;
 const idOf = (x: unknown) => (x == null ? '' : String(x));
 type ByDept = Map<string, number>;
 const toMap = (rows: { _id: unknown; n: number }[]): ByDept => new Map(rows.map((r) => [idOf(r._id), r.n]));

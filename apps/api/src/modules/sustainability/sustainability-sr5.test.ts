@@ -11,6 +11,7 @@ import { CalendarEvent } from '../../core/calendar/model';
 import { riyadhPeriod } from '../../core/kpi/service';
 import { WeightReceipt } from '../ops/weights/model';
 import { SusAgreement, SusEntity, SusInitiative, SusPartnership, SusReportNote } from './model';
+import type { FieldsOf } from '../../db';
 
 /**
  * SR5 — «التقرير الشهري» and the annual report's Excel [SUS §4, §11, §14; DECISIONS §43 Q10–Q17]: six rows in the
@@ -72,7 +73,11 @@ async function world() {
   await initiative('INI-2026-95002', new Date());
   const old = await initiative('INI-2026-95003', new Date(`${lastMonth}-10T10:00:00+03:00`));
   let n = 0;
-  const receipt = (sourceType: string, lines: [string, number][], extra: Record<string, unknown> = {}) =>
+  const receipt = (
+    sourceType: FieldsOf<typeof WeightReceipt>['sourceType'],
+    lines: [string, number][],
+    extra: Record<string, unknown> = {},
+  ) =>
     WeightReceipt.create({
       number: `WGT-2026-95${String(++n).padStart(3, '0')}`,
       receivedOn: today(),

@@ -1,6 +1,7 @@
 import type { PrcActionDescriptor, PrcCaseActionInput, PrcPhase, PrcPriority, PrcSourceType, PrcSupplyState } from '@eayni/shared';
 import type { ClientSession, Types } from 'mongoose';
 import type { AuthedRequest } from '../../core/http/context';
+import type { Id } from '../../db';
 
 /**
  * The port every source of Procurement's inbox implements [docs/PRC_PLAN.md §3.11; DECISIONS §31 Q1] — shaped like
@@ -71,7 +72,7 @@ export interface PrcLegacyQuote {
   deliveryDays?: number | null;
   attachmentId: string;
   notes?: string;
-  addedByUserId?: unknown;
+  addedByUserId?: Id | null;
   addedByName?: string;
   at?: Date | null;
 }

@@ -28,7 +28,7 @@ import { Task } from '../../core/tasks/model';
 import { Department } from '../../core/org/model';
 import { claimAttachments } from '../../core/files/service';
 import { addBusinessDays, loadHolidaySet, riyadhDate, riyadhDayEndOf, riyadhDayStartOf } from '../../core/dates/businessDays';
-import { withTransaction } from '../../db';
+import { withTransaction, type Id, type FieldsOf } from '../../db';
 import { visibilityFilter } from './h3b.visibility';
 export { visibilityFilter };
 import { Contract, Custody, Employee, type EmployeeDoc } from './model';
@@ -88,7 +88,7 @@ export async function eosPolicy(): Promise<{ policy: EosPolicy; provisional: boo
   return { policy: m.value, provisional: m.provisional };
 }
 /** One row of the end-of-service log; its `type` is one the screen names (OFFBOARDING_EVENT_TYPES — QA-b HR-2). */
-async function event(o: { _id: unknown }, type: OffboardingEventType, actor: Actor, data: Record<string, unknown> = {}, session?: ClientSession) {
+async function event(o: { _id: Id }, type: OffboardingEventType, actor: Actor, data: Record<string, unknown> = {}, session?: ClientSession) {
   await OffboardingEvent.create([{ offboardingId: o._id, type, actorUserId: actor.userId, actorEmail: actor.email, ...data }], { session });
 }
 async function managerUserIdOf(employee: EmployeeDoc): Promise<string | undefined> {
@@ -129,7 +129,7 @@ export async function legalChecks(employee: EmployeeDoc, reason: EosReason, last
 // ==================================================================================================
 // Create: HR-initiated endings (E1–E10, E14) and the employee's resignation (E25)
 // ==================================================================================================
-async function assertNoOpenEnding(employeeId: unknown) {
+async function assertNoOpenEnding(employeeId: Id) {
   const open = await Offboarding.findOne({ employeeId, deletedAt: null, state: { $in: ['resignation_submitted', 'resignation_postponed', 'requested', 'under_review', 'approved'] } }).select('number state').lean();
   if (open) throw conflict(`يوجد إجراء إنهاء خدمة قائم لهذا الموظف (${open.number})`, { offboardingId: String(open._id), state: open.state });
 }
@@ -194,7 +194,7 @@ export async function createOffboarding(input: CreateOffboardingInput, user: Use
   warnings.push(...legal);
   if (input.lastWorkingDay < today && party !== 'law') warnings.push('آخر يوم عمل في الماضي');
   const def = await getWorkflow('hr_offboarding');
-  const wf = await initWorkflow(def);
+  const wf = await initWorkflow<FieldsOf<typeof Offboarding>['state']>(def);
   const o = await Offboarding.create({
     number: await nextNumber('offboarding'),
     employeeId: employee._id,

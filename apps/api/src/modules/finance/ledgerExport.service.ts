@@ -23,7 +23,7 @@ import { riyadhDate } from '../../core/dates/businessDays';
 import { nextNumber } from '../../core/numbering/service';
 import { Party } from '../../core/parties/model';
 import { getSetting } from '../../core/settings/service';
-import { withTransaction } from '../../db';
+import { withTransaction, type Id } from '../../db';
 import { OID, departmentNames, finReach } from './access';
 import { FinCase, type FinCaseDoc } from './cases.model';
 import { syncCases } from './cases.service';
@@ -239,7 +239,7 @@ export const REVENUE_COLUMNS = [
 /** F8: one row per allocation of a receipt or reversal of the period; amounts signed (a reversal negative). */
 export const RECEIPT_COLUMNS = ['رقم ملف التصدير', 'رقم السند', 'نوع القيد', 'عكس للسند رقم', 'تاريخ القبض', 'الدافع', 'نوع المقبوض', 'رقم المستند', 'رقم البرنامج المحاسبي', 'المبلغ', 'المبلغ بالإشارة', 'طريقة القبض', 'رقم المرجع', 'حساب القبض', 'سُجِّل قبل دفتر القبض'] as const;
 
-async function sheets(exportId: unknown, number: string) {
+async function sheets(exportId: Id, number: string) {
   const lines = await FinLedgerExportLine.find({ exportId }).select('kind refId').lean();
   const ids = (kind: string) => lines.filter((l) => l.kind === kind).map((l) => l.refId);
   const [files, payments, depts, types, taxes, centres] = await Promise.all([

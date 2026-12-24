@@ -55,7 +55,7 @@ Repository **secrets** (Settings → Secrets and variables → Actions → Secre
 | Secret | Value |
 |---|---|
 | `SERVERLESS_ACCESS_KEY` | Serverless Framework Dashboard access key for the owner's org `saudjq12` (app `eayni-backend`): app.serverless.com → Settings → Access Keys |
-| `STAGING_MONGODB_URI` | Atlas connection string of the staging database in the **standard** form, not `mongodb+srv://` (DECISIONS §48 «فحص المكتبات», GHSA-qmhq-mh7j-xr7c): `mongodb://<user>:<password>@<host1>:27017,<host2>:27017,<host3>:27017/eayni_staging?replicaSet=<set>&tls=true&authSource=admin` (Atlas → Connect → Drivers gives the hosts and the replica set). The job writes it to SSM `/eayni/staging/mongodb-uri`. It can be removed after the first deploy; SSM keeps the value |
+| `STAGING_MONGODB_URI` | Atlas connection string of the staging database in the **standard** form, not `mongodb+srv://` (DECISIONS §48 «فحص المكتبات», GHSA-qmhq-mh7j-xr7c — fixed since mongoose 9 / driver 7.9.1; the standard form stays until the owner decides): `mongodb://<user>:<password>@<host1>:27017,<host2>:27017,<host3>:27017/eayni_staging?replicaSet=<set>&tls=true&authSource=admin` (Atlas → Connect → Drivers gives the hosts and the replica set). The job writes it to SSM `/eayni/staging/mongodb-uri`. It can be removed after the first deploy; SSM keeps the value |
 
 ## AWS setup (once per account)
 

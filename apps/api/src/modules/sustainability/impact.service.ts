@@ -10,6 +10,7 @@ import { SusDestruction, SusImpactFactor, SusIndicator, SusInitiative, type SusF
 import { currentModuleValue, isPlainCell, kpiCell, kpiCodesOf, kpiFactor, moduleHistories, moduleTarget, moduleTargets, moduleValue, setModuleTarget } from '../../core/targets/modules';
 import { assertMaterials, listMaterials, logEvent } from './service';
 import { canReadWeights, monthlyMaterialKg } from './weights.service';
+import type { Types } from 'mongoose';
 
 /**
  * Impact [SUS §2.1, §11] and KPIs [SUS §3]. Impact value = tons of a material in a month × the factor in force.
@@ -41,7 +42,7 @@ export async function saveIndicator(req: AuthedRequest, input: SusIndicatorInput
   return { items: await listIndicators() };
 }
 
-const factorCard = (f: SusFactorDoc & { _id: unknown }) => ({
+const factorCard = (f: SusFactorDoc & { _id: Types.ObjectId }) => ({
   _id: String(f._id),
   materialCode: f.materialCode,
   indicatorCode: f.indicatorCode,

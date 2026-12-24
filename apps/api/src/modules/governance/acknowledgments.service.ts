@@ -1,7 +1,7 @@
 import { conflict, forbidden, notFound } from '../../core/http/errors';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { recordAudit } from '../../core/audit/service';
-import { withTransaction } from '../../db';
+import { withTransaction, type Id } from '../../db';
 import { OID, govReach, logEvent, type GovReach } from './access';
 import { GovAcknowledgment, GovNote, GovTask } from './model';
 
@@ -22,7 +22,7 @@ export interface AckRow {
 /** Is the caller a manager of the department the record is addressed to? */
 export const managesDepartment = (r: GovReach, departmentId: unknown) => r.managedDepartmentIds.includes(String(departmentId));
 
-export async function acknowledgmentsOf(recordType: AckRecord, recordId: unknown): Promise<AckRow[]> {
+export async function acknowledgmentsOf(recordType: AckRecord, recordId: Id): Promise<AckRow[]> {
   const rows = await GovAcknowledgment.find({ recordType, recordId }).sort({ at: 1 }).lean();
   return rows.map((a) => ({ actionSeq: a.actionSeq ?? null, userId: String(a.userId), nameAr: a.nameAr ?? '', at: a.at }));
 }

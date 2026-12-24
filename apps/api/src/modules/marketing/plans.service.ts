@@ -22,7 +22,7 @@ import { publish } from '../../core/outbox/service';
 import { applyTransition, availableTransitions, getWorkflow, initWorkflow, stageHistory } from '../../core/workflow/engine';
 import { riyadhDate } from '../../core/dates/businessDays';
 import { periodBounds } from '../../core/kpi/service';
-import { withTransaction } from '../../db';
+import { withTransaction, type FieldsOf } from '../../db';
 import {
   assertWide,
   canOnProject,
@@ -167,7 +167,7 @@ export async function createPlan(req: AuthedRequest, input: CreateMktPlanInput) 
   const twin = await MktPlan.exists({ deletedAt: null, kind: input.kind, year: input.year, month: input.kind === 'content_month' ? input.month : null, projectId: input.projectId ?? null });
   if (twin) throw conflict('توجد خطة من هذا النوع لهذه الفترة؛ افتحها وأنشئ إصدارًا جديدًا منها');
   const def = await getWorkflow(MARKETING_PLAN_WORKFLOW);
-  const wf = await initWorkflow(def);
+  const wf = await initWorkflow<FieldsOf<typeof MktPlan>['state']>(def);
   const plan = await withTransaction(async (session) => {
     const _id = new Types.ObjectId();
     const [doc] = await MktPlan.create(
@@ -376,7 +376,7 @@ export async function newPlanVersion(req: AuthedRequest, id: string) {
   const plan = await loadPlan(req, id);
   if (plan.state !== 'approved' || plan.supersededById) throw badRequest('الإصدار الجديد يُنشأ من الخطة المعتمدة السارية');
   const def = await getWorkflow(MARKETING_PLAN_WORKFLOW);
-  const wf = await initWorkflow(def);
+  const wf = await initWorkflow<FieldsOf<typeof MktPlan>['state']>(def);
   try {
     const doc = await withTransaction(async (session) => {
       const src = plan.toObject();
@@ -434,7 +434,7 @@ export async function setPlanItemStatus(req: AuthedRequest, id: string, itemId: 
 }
 
 /** Plans in force (approved, not superseded) of a kind — what the adherence KPIs read. */
-export async function plansInForce(filter: { kind: string; year: number; month?: number }) {
+export async function plansInForce(filter: { kind: FieldsOf<typeof MktPlan>['kind']; year: number; month?: number }) {
   return MktPlan.find({ deletedAt: null, state: 'approved', supersededById: null, ...filter }).lean();
 }
 

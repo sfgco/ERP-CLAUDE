@@ -22,7 +22,7 @@ import { publish } from '../../core/outbox/service';
 import { getSetting } from '../../core/settings/service';
 import { claimAttachments } from '../../core/files/service';
 import { composeAndSend, markSentExternally } from '../../core/email/service';
-import { withTransaction } from '../../db';
+import { withTransaction, type FilterOf, type Id } from '../../db';
 import { customerIdOfParty, customerLabels, permissionOn, salesManagerUserIds } from '../crm/service';
 import { attachInvoiceToOrder, orderForInvoicing, serviceTypeOfSource } from '../sales/orders.service';
 import { claimScheduleEntries } from '../sales/contracts.service';
@@ -86,11 +86,11 @@ export async function createDraft(req: AuthedRequest, input: InvoiceDraftInput) 
     scheduleEntryIds: string[];
     customerId?: string | null;
     partyId?: string | null;
-    ownerUserId?: unknown;
-    departmentId?: unknown;
+    ownerUserId?: Id | null;
+    departmentId?: Id | null;
     lines: InvoiceLine[];
     sourceRemainingHalalas?: number | null;
-    sourceRef?: { type: string; id: unknown; number: string };
+    sourceRef?: { type: string; id: Id; number: string };
     opsJobIds: string[];
     unmatched: JobWeights['materials'];
   };
@@ -364,7 +364,7 @@ export async function issueDraft(req: AuthedRequest, id: string, input: InvoiceI
       const after = await Invoice.findOneAndUpdate(
         { _id: original!._id, remainingHalalas: { $gte: applied } },
         { $inc: { remainingHalalas: -applied }, $push: { adjustments: { type: 'credit_note', noteId: d._id, noteNumber: num, amountHalalas: applied, at: new Date(), byUserId: req.auth.user._id }, history: historyRow(req, 'credited', `${num} (${input.externalNumber})`) } },
-        { session, new: true },
+        { session, returnDocument: 'after' },
       );
       if (!after) throw conflict('تغيّر المتبقي على الفاتورة الأصلية في الوقت نفسه، حدّث الصفحة', { code: 'allocation_conflict' });
       await Invoice.updateOne({ _id: after._id }, { $set: { collectionState: collectionState({ totalHalalas: after.totalHalalas, collectedHalalas: after.totalHalalas - after.remainingHalalas, dueDate: after.dueDate }) } }, { session });
@@ -418,7 +418,7 @@ export async function invoicesAwaitingMyApproval(req: AuthedRequest) {
   }));
 }
 /** What waits for a Finance manager's approval among the drafts: «أخرى» and every credit or debit note. */
-const awaitingApprovalFilter = () => ({ $or: [{ source: 'other' }, { docType: { $in: ['credit_note', 'debit_note'] } }] });
+const awaitingApprovalFilter = (): FilterOf<typeof Invoice> => ({ $or: [{ source: 'other' }, { docType: { $in: ['credit_note', 'debit_note'] } }] });
 
 /**
  * The program's PDF is the customer's invoice and its electronic copy (FIN §7 ب; DECISIONS §30 Q1): required at issue
@@ -599,7 +599,7 @@ export async function applyCredit(req: AuthedRequest, noteId: string, input: Cre
     const after = await Invoice.findOneAndUpdate(
       { _id: target._id, remainingHalalas: { $gte: input.amountHalalas } },
       { $inc: { remainingHalalas: -input.amountHalalas }, $push: { adjustments: { type: 'credit_applied', noteId: n._id, noteNumber: n.number, amountHalalas: input.amountHalalas, at: now, byUserId: req.auth.user._id } } },
-      { session, new: true },
+      { session, returnDocument: 'after' },
     );
     if (!after) throw conflict('تغيّر المتبقي على الفاتورة في الوقت نفسه، حدّث الصفحة', { code: 'allocation_conflict' });
     await Invoice.updateOne({ _id: after._id }, { $set: { collectionState: collectionState({ totalHalalas: after.totalHalalas, collectedHalalas: after.totalHalalas - after.remainingHalalas, dueDate: after.dueDate }) } }, { session });

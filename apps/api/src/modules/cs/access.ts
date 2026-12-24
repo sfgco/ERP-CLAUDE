@@ -7,6 +7,7 @@ import { departmentManagerUserIds } from '../../core/tasks/jobs';
 import { User } from '../../core/auth/model';
 import { Department } from '../../core/org/model';
 import { CsEvent } from './model';
+import type { Id } from '../../db';
 
 /**
  * Who may do what in Customer Service [CS §6.12]. Every rule is enforced here, in the API (golden rule 1); a record
@@ -80,10 +81,10 @@ export const dayEnd = (day: string): Date => new Date(dayStart(day).getTime() + 
 
 export async function logEvent(
   req: AuthedRequest | null,
-  e: { recordType: 'conversation' | 'transfer' | 'reactivation'; recordId: unknown; type: string; from?: string; to?: string; note?: string; fields?: string[] },
+  e: { recordType: 'conversation' | 'transfer' | 'reactivation'; recordId: Id; type: string; from?: string; to?: string; note?: string; fields?: string[] },
   session?: ClientSession,
 ): Promise<void> {
   await CsEvent.create([{ ...e, byUserId: req?.auth.user._id, byName: req?.auth.user.displayNameAr ?? 'النظام', at: new Date() }], { session });
 }
-export const eventsOf = async (recordType: string, id: unknown) =>
+export const eventsOf = async (recordType: string, id: Id) =>
   (await CsEvent.find({ recordType, recordId: id }).sort({ at: 1 }).lean()).map((e) => ({ _id: String(e._id), type: e.type, from: e.from ?? null, to: e.to ?? null, note: e.note ?? '', fields: e.fields ?? [], byName: e.byName ?? '', at: e.at }));

@@ -4,6 +4,7 @@ import { auth, loginAs, makeDepartment, makeUser, testApp } from './helpers';
 import { setSetting } from '../core/settings/service';
 import { SYSTEM_ACTOR } from '../core/http/context';
 import { Attachment } from '../core/files/model';
+import type { Id } from '../db';
 
 /**
  * Shared fixtures of the Legal tests [LEG; DECISIONS §33]. Every name, address and subject here is invented (public repo
@@ -55,7 +56,7 @@ export async function legalSetup() {
 export type LegalFx = Awaited<ReturnType<typeof legalSetup>>;
 
 /** A file uploaded by `user` and not yet claimed by any record (what the browser leaves before the form is sent). */
-export async function legalFile(user: { _id: unknown }, name = 'مستند-تجريبي.pdf', size = 1200): Promise<string> {
+export async function legalFile(user: { _id: Id }, name = 'مستند-تجريبي.pdf', size = 1200): Promise<string> {
   const a = await Attachment.create({ key: `test/legal/${Date.now()}-${Math.random()}`, originalName: name, mimeType: 'application/pdf', size, status: 'uploaded', uploadedBy: user._id, uploadedAt: new Date() });
   return String(a._id);
 }

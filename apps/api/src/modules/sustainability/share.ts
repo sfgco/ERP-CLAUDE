@@ -1,16 +1,17 @@
 import { SusCertificate, SusEntity } from './model';
 import { aggregateReceipts, findReceipts } from '../ops/weights/receipts';
 import { materialNames } from './service';
+import type { Id } from '../../db';
 
 /**
  * What Sustainability lets Customer Service see of an organization [CS §6.6 «الأوزان والكميات المسجلة»، «الشهادات
  * والتقارير السابقة القابلة للمشاركة»]: the receipts of the entity that shares the customer's party (FIN §8), totals by
  * material and date, and the certificates issued to it. Called by `modules/cs` only, after its policy check.
  */
-async function entityOfParty(partyId: unknown) {
+async function entityOfParty(partyId: Id | null | undefined) {
   return partyId ? SusEntity.findOne({ partyId, deletedAt: null }).select('_id').lean() : null;
 }
-export async function weightsForShare(partyId: unknown) {
+export async function weightsForShare(partyId: Id | null | undefined) {
   const entity = await entityOfParty(partyId);
   if (!entity) return [];
   const [rows, names] = await Promise.all([findReceipts({ entityId: entity._id, supersededById: null }, { sort: { receivedOn: -1 }, limit: 50 }), materialNames()]);
@@ -24,13 +25,13 @@ export async function weightsForShare(partyId: unknown) {
   }));
 }
 /** QA-f: the kilograms of every live receipt of the entity, not only of the 50 `weightsForShare` lists. */
-export async function weightsTotalForShare(partyId: unknown): Promise<number> {
+export async function weightsTotalForShare(partyId: Id | null | undefined): Promise<number> {
   const entity = await entityOfParty(partyId);
   if (!entity) return 0;
   const [row] = await aggregateReceipts<{ kg: number }>([{ $match: { entityId: entity._id, supersededById: null } }, { $group: { _id: null, kg: { $sum: '$totalKg' } } }]);
   return row?.kg ?? 0;
 }
-export async function certificatesForShare(partyId: unknown) {
+export async function certificatesForShare(partyId: Id | null | undefined) {
   const entity = await entityOfParty(partyId);
   if (!entity) return [];
   const rows = await SusCertificate.find({ entityId: entity._id }).sort({ issuedAt: -1 }).limit(20).lean();
@@ -40,7 +41,7 @@ export async function certificatesForShare(partyId: unknown) {
 }
 
 /** The latest receipt of each party's entity — «أوزان مسجلة للعميل» [CS §6.2; DECISIONS §27 Q8]. */
-export async function weightsActivity(partyIds: readonly unknown[]): Promise<{ partyId: string; at: Date }[]> {
+export async function weightsActivity(partyIds: readonly Id[]): Promise<{ partyId: string; at: Date }[]> {
   if (!partyIds.length) return [];
   const entities = await SusEntity.find({ partyId: { $in: partyIds }, deletedAt: null }).select('_id partyId').lean();
   if (!entities.length) return [];

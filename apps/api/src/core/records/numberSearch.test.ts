@@ -79,7 +79,7 @@ describe('I1 — a number carried by a Sales request and its Operations file [IN
       expect(res.body).toEqual({ number: null, results: [] });
     }
     await search(fx.t.sami, r.number);
-    const logs = await AuditLog.find({ action: 'search', resource: 'records.number', actorUserId: fx.u.sami._id }).lean();
+    const logs = await AuditLog.find({ action: 'search', resource: 'records.number', actorUserId: String(fx.u.sami._id) }).lean();
     expect(logs).toHaveLength(4);
     const hit = logs.find((l) => (l.meta as { number?: string })?.number === r.number);
     expect(hit?.meta).toEqual({ number: r.number, results: 1 });

@@ -100,7 +100,7 @@ describe('Customer Service C1 — messages, replies and calls [CS §6.4, §6.9]'
     expect(refused.status).toBe(400);
     expect(await CsMessage.countDocuments({ conversationId: c._id })).toBe(1);
     const { Employee } = await import('../hr/model');
-    await Employee.create({ employeeNumber: 'EMP-T-1', userId: fx.u.arwa._id, firstNameAr: 'أروى', lastNameAr: 'اختبار', fullNameAr: 'أروى اختبار', gender: 'female', nationality: 'سعودي', identity: { type: 'national_id', numberEnc: 'x', last4: '0001' }, workEmail: 'arwa@eayni.local', departmentId: fx.u.arwa.departmentId, hireDate: new Date('2024-01-01'), status: 'active' });
+    await Employee.create({ employeeNumber: 'EMP-T-1', userId: fx.u.arwa._id, firstNameAr: 'أروى', lastNameAr: 'اختبار', fullNameAr: 'أروى اختبار', gender: 'female', nationality: 'سعودي', identity: { type: 'national_id', numberEnc: 'x', last4: '0001' }, workEmail: 'arwa@eayni.local', departmentId: fx.u.arwa.departmentId ?? undefined, hireDate: new Date('2024-01-01'), status: 'active' });
     const logged = await say(fx.t.arwa, c._id, { kind: 'call', body: 'اتصلنا بالعميل وأُبلغ بالموعد الجديد', call: { direction: 'outgoing', outcome: 'وافق على الموعد', followUp } });
     expect(logged.status, JSON.stringify(logged.body)).toBe(201);
     const call = logged.body.messages.at(-1);
@@ -282,7 +282,7 @@ describe('Customer Service C1 — target times [CS §6.10, §6.11; DECISIONS §2
     expect((await api(fx.t.muneera).get('/cs/home')).body.counts).toMatchObject({ overdue: 1, new: 3, myOpen: 0 });
     expect(await runOverdueJob()).toEqual({ response: 1, resolution: 1 });
     expect(await runOverdueJob()).toEqual({ response: 0, resolution: 0 });
-    for (const type of ['cs.conversation.response_overdue', 'cs.conversation.resolution_overdue']) {
+    for (const type of ['cs.conversation.response_overdue', 'cs.conversation.resolution_overdue'] as const) {
       expect(await Notification.countDocuments({ userId: fx.u.arwa._id, type })).toBe(1);
       expect(await Notification.countDocuments({ userId: fx.u.muneera._id, type })).toBe(1);
     }

@@ -9,6 +9,7 @@ import { Branch, Site } from '../core/org/model';
 import { Counter } from '../core/numbering/model';
 import { ensureCodingRegistry } from '../core/coding';
 import { CodingClassification, DocumentCode, DocumentCodeEvent } from '../core/coding/model';
+import type { Id } from '../db';
 
 /**
  * Shared fixtures of the Business Development tests [BD; DECISIONS §35]. Every name and text is invented (public repo rule).
@@ -64,7 +65,7 @@ export async function bdSetup() {
 export type BdFx = Awaited<ReturnType<typeof bdSetup>>;
 
 /** A file uploaded by `user` and not yet claimed by any record. */
-export async function bdFile(user: { _id: unknown }, name = 'دراسة-تجريبية.pdf'): Promise<string> {
+export async function bdFile(user: { _id: Id }, name = 'دراسة-تجريبية.pdf'): Promise<string> {
   const a = await Attachment.create({ key: `test/bd/${Date.now()}-${Math.random()}`, originalName: name, mimeType: 'application/pdf', size: 1200, status: 'uploaded', uploadedBy: user._id, uploadedAt: new Date() });
   return String(a._id);
 }

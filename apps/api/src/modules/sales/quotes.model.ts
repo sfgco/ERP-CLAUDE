@@ -103,6 +103,11 @@ const quoteSchema = new Schema(
     },
     notesForCustomer: { type: String },
     internalNotes: { type: String },
+    /**
+     * «سبب الخصم» [SAL §7.2; DECISIONS §52 أ]: required with any discount, which only the executive approves; internal
+     * like the discount — never on the customer's document (SAL §7.3).
+     */
+    discountReason: { type: String },
     attachmentIds: { type: [Schema.Types.ObjectId], default: [] },
     deletedAt: { type: Date },
   },

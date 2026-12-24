@@ -11,7 +11,7 @@ import { partyNames, resolveSuppliers } from './resolve';
  * (Sales' Finance row, Finance's facts), and who entered quotes (segregation of duties, plan §5.3 rule 3). Only model
  * reads — no service of another module is loaded from here.
  */
-type Quote = PrcQuoteDoc & { _id: unknown };
+type Quote = PrcQuoteDoc & { _id: Types.ObjectId };
 
 /** Quotes not replaced by a later correction (append-only: a correction is a new row naming the old one). */
 export function activeQuotes<T extends { _id: unknown; supersedesId?: unknown }>(quotes: T[]): T[] {

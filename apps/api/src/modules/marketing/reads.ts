@@ -5,7 +5,7 @@ import { MktProject } from './model';
  * Governance's «الأداء التشغيلي» and its late-work alert (GOV §1.2, §1.6). A target cell's actual and names are read through
  * `marketingCellActual()`, `campaignNames()` and `metricNames()` (analysis.service).
  */
-const OPEN = { $nin: ['completed', 'cancelled'] };
+const OPEN = { $nin: ['completed', 'cancelled'] as const };
 const PAST = (today: string) => ({ $nin: [null, ''], $lt: today });
 
 /** Marketing projects open, and open past their end date (`today` is Riyadh's YYYY-MM-DD). */
