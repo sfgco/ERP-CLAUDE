@@ -27,6 +27,8 @@ const move = (token: string, id: string, transition: string, payload: Record<str
   api(token).post(`/sales/requests/${id}/transition`, { transition, payload });
 const opsAct = (token: string, id: string, body: Record<string, unknown>) =>
   api(token).post(`/ops/requests/sales_request/${id}/actions`, body);
+/** The files core's refusal of a file that another record holds or another user uploaded (`claimAttachments`). */
+const NOT_YOURS_AR = 'أحد المرفقات غير صالح أو لا يخصك';
 const refusedFor = (
   r: { status: number; body: { error?: { message?: string; details?: { path: string }[] } } },
   message: string,
@@ -36,8 +38,8 @@ const refusedFor = (
   expect(r.body.error?.details?.[0]?.path).toBe('photoIds');
 };
 
-async function destructionAtOps(fx: OpsFx) {
-  const cid = await salesCustomer(fx, 'شركة تجريبية للأرشفة', '0500000072');
+async function destructionAtOps(fx: OpsFx, customerId?: string) {
+  const cid = customerId ?? (await salesCustomer(fx, 'شركة تجريبية للأرشفة', '0500000072'));
   const r = await api(fx.t.sami).post('/sales/requests', {
     type: 'destruction',
     customerId: cid,
@@ -76,17 +78,34 @@ describe("Sales — the photos of an assessment's or an inspection's result [DEC
     const ok = await api(fx.t.turki).post(path, { ...body, photoIds: [photo] });
     expect(ok.status, JSON.stringify(ok.body)).toBe(201);
     expect(ok.body.photoIds).toEqual([photo]);
-    expect(
-      await AuditLog.exists({
-        resource: 'sales.requests.assessments',
-        resourceId: String(ok.body._id),
-        action: 'create',
-      }),
-    ).toBeTruthy();
-    // The Sales manager records one too, with his own photo.
+    // The audit names the photos, not only their count.
+    const audit = await AuditLog.findOne({
+      resource: 'sales.requests.assessments',
+      resourceId: String(ok.body._id),
+      action: 'create',
+    }).lean();
+    expect(audit?.after).toMatchObject({
+      requestId: scrap.id,
+      photoIds: [photo],
+      visitPhotoIds: [],
+      opsVisitNumber: null,
+    });
+    // An image another request holds is not this result's photo: refused, nothing recorded there.
+    const other = await scrapAtOps(fx, scrap.customerId);
+    const taken = await api(fx.t.turki).post(`/sales/requests/${other.id}/assessments`, {
+      ...body,
+      photoIds: [photo],
+    });
+    expect(taken.status, JSON.stringify(taken.body)).toBe(400);
+    expect(taken.body.error?.message).toBe(NOT_YOURS_AR);
+    expect(await ScrapAssessment.countDocuments({ requestId: other.id })).toBe(0);
+    // The Sales manager and the Operations manager record one too, each with his own photo.
     expect((await api(fx.t.saleh).post(path, { ...body, photoIds: [await image(fx, 'saleh')] })).status).toBe(
       201,
     );
+    const byManager = await api(fx.t.khalid).post(path, { ...body, photoIds: [await image(fx, 'khalid')] });
+    expect(byManager.status, JSON.stringify(byManager.body)).toBe(201);
+    expect(await ScrapAssessment.countDocuments({ requestId: scrap.id })).toBe(3);
   });
 
   it("scrap «تسجيل نتيجة التقييم» from Operations' request page and from Sales' page: a photo is required, the field says so", async () => {
@@ -132,6 +151,23 @@ describe("Sales — the photos of an assessment's or an inspection's result [DEC
       }),
       RESULT_PHOTO_IMAGES_ONLY_AR,
     );
+    // An image another request already holds (its own assessment's photo) is refused on this step.
+    const other = await scrapAtOps(fx, scrap.customerId);
+    const held = await image(fx, 'turki', 'other.jpg');
+    expect(
+      (
+        await api(fx.t.turki).post(`/sales/requests/${other.id}/assessments`, {
+          result: 'حديد مختلط',
+          photoIds: [held],
+        })
+      ).status,
+    ).toBe(201);
+    const taken = await move(fx.t.turki, scrap.id, 'record_assessment', {
+      estimatedWeightKg: 2500,
+      photoIds: [held],
+    });
+    expect(taken.status, JSON.stringify(taken.body)).toBe(400);
+    expect(taken.body.error?.message).toBe(NOT_YOURS_AR);
     expect((await SalesRequest.findById(scrap.id).lean())!.state).toBe('ops_scheduled');
     const photo = await image(fx, 'turki');
     const ok = await opsAct(fx.t.turki, scrap.id, {
@@ -143,14 +179,19 @@ describe("Sales — the photos of an assessment's or an inspection's result [DEC
     expect(after.state).toBe('assessed');
     // The result's photos join the request's photos, claimed by the request; the step's log row names them.
     expect(after.photoIds.map(String)).toEqual([photo]);
-    expect(
-      await AuditLog.exists({
-        resource: 'sales.requests',
-        resourceId: scrap.id,
-        action: 'transition',
-        'meta.transition': 'record_assessment',
-      }),
-    ).toBeTruthy();
+    // The step's audit names its photos.
+    const audit = await AuditLog.findOne({
+      resource: 'sales.requests',
+      resourceId: scrap.id,
+      action: 'transition',
+      'meta.transition': 'record_assessment',
+    }).lean();
+    expect(audit?.after).toMatchObject({
+      state: 'assessed',
+      photoIds: [photo],
+      visitPhotoIds: [],
+      opsVisitNumber: null,
+    });
     const detail = await api(fx.t.sami).get(`/sales/requests/${scrap.id}`);
     expect(
       detail.body.history.find((h: { action: string }) => h.action === 'record_assessment').data.photoIds,
@@ -184,14 +225,18 @@ describe("Sales — the photos of an assessment's or an inspection's result [DEC
     expect(ok.status, JSON.stringify(ok.body)).toBe(200);
     expect(ok.body.state).toBe('quoting');
     expect(ok.body.photoIds).toEqual([photo]);
-    expect(
-      await AuditLog.exists({
-        resource: 'sales.requests',
-        resourceId: d.id,
-        action: 'transition',
-        'meta.transition': 'estimate_done',
-      }),
-    ).toBeTruthy();
+    const audit = await AuditLog.findOne({
+      resource: 'sales.requests',
+      resourceId: d.id,
+      action: 'transition',
+      'meta.transition': 'estimate_done',
+    }).lean();
+    expect(audit?.after).toMatchObject({
+      state: 'quoting',
+      photoIds: [photo],
+      visitPhotoIds: [],
+      opsVisitNumber: null,
+    });
   });
 
   it('an Operations «معاينة» visit records the result with its own photos — referenced, never copied; a visit with none does not count', async () => {
@@ -223,6 +268,14 @@ describe("Sales — the photos of an assessment's or an inspection's result [DEC
       photosAfter: [photo],
       findings: { estimatedWeightKg: 380, result: 'صناديق أرشيف مغلقة' },
     });
+    // In progress, with its photo, the visit has no result yet: naming it does not count.
+    refusedFor(
+      await opsAct(fx.t.turki, d.id, {
+        action: 'estimate_done',
+        values: { estimatedWeightKg: 380, opsVisitNumber: look.number },
+      }),
+      RESULT_PHOTO_REQUIRED_AR,
+    );
     const fin = await api(fx.t.fahad).post(`/ops/visits/${look._id}/actions`, {
       action: 'finish',
       location: { denied: true },
@@ -231,8 +284,29 @@ describe("Sales — the photos of an assessment's or an inspection's result [DEC
     const dAfter = (await SalesRequest.findById(d.id).lean())!;
     expect(dAfter.state).toBe('quoting');
     expect(dAfter.photoIds.map(String)).toEqual([]); // the photo stays the visit's
+    // The step's audit names the visit and its photos.
+    const estimate = await AuditLog.findOne({
+      resource: 'sales.requests',
+      resourceId: d.id,
+      action: 'transition',
+      'meta.transition': 'estimate_done',
+    }).lean();
+    expect(estimate?.after).toMatchObject({
+      state: 'quoting',
+      photoIds: [],
+      visitPhotoIds: [photo],
+      opsVisitNumber: look.number,
+    });
     // Scrap: the assessment row the visit writes references the visit's photos.
     const scrap = await scrapAtOps(fx, d.customerId);
+    // The visit's photo is the visit's: the desk cannot attach it to another request's assessment.
+    const taken = await api(fx.t.turki).post(`/sales/requests/${scrap.id}/assessments`, {
+      result: 'حديد نظيف',
+      photoIds: [photo],
+    });
+    expect(taken.status, JSON.stringify(taken.body)).toBe(400);
+    expect(taken.body.error?.message).toBe(NOT_YOURS_AR);
+    expect(await ScrapAssessment.countDocuments({ requestId: scrap.id })).toBe(0);
     await rebuildJobs();
     const inspect = (
       await api(fx.t.turki).post(`/ops/requests/sales_request/${scrap.id}/visits`, {
@@ -263,6 +337,95 @@ describe("Sales — the photos of an assessment's or an inspection's result [DEC
     expect(row.visitPhotoIds.map(String)).toEqual([p2]);
     expect(row.result).toContain(inspect.number);
     expect((await SalesRequest.findById(scrap.id).lean())!.state).toBe('assessed');
+    // Both audits — the assessment row's and the step's — name the visit and its photos.
+    const rowAudit = await AuditLog.findOne({
+      resource: 'sales.requests.assessments',
+      resourceId: String(row._id),
+      action: 'create',
+    }).lean();
+    expect(rowAudit?.after).toMatchObject({
+      requestId: scrap.id,
+      photoIds: [],
+      visitPhotoIds: [p2],
+      opsVisitNumber: inspect.number,
+    });
+    const stepAudit = await AuditLog.findOne({
+      resource: 'sales.requests',
+      resourceId: scrap.id,
+      action: 'transition',
+      'meta.transition': 'record_assessment',
+    }).lean();
+    expect(stepAudit?.after).toMatchObject({
+      state: 'assessed',
+      photoIds: [],
+      visitPhotoIds: [p2],
+      opsVisitNumber: inspect.number,
+    });
+  });
+
+  it('only a finished «معاينة» with an image counts: a PDF alone does not finish it, «لم تتم» carries nothing', async () => {
+    const fx = await opsSetup();
+    const d = await destructionAtOps(fx);
+    await rebuildJobs();
+    const visit = async (hours: number) =>
+      (
+        await api(fx.t.turki).post(`/ops/requests/sales_request/${d.id}/visits`, {
+          type: 'inspect',
+          scheduledStart: inHours(hours),
+          assigneeUserIds: [String(fx.u.fahad._id)],
+        })
+      ).body as { _id: string; number: string };
+    const visitAct = (id: string, body: Record<string, unknown>) =>
+      api(fx.t.fahad).post(`/ops/visits/${id}/actions`, { location: { denied: true }, ...body });
+    const viaVisit = (number: string) =>
+      opsAct(fx.t.turki, d.id, {
+        action: 'estimate_done',
+        values: { estimatedWeightKg: 380, opsVisitNumber: number },
+      });
+    // «لم تتم»: the visit's image photos are not a result.
+    const missed = await visit(1);
+    expect((await visitAct(missed._id, { action: 'start' })).status).toBe(200);
+    const seen = await image(fx, 'fahad', 'gate.jpg');
+    expect(
+      (
+        await api(fx.t.fahad).patch(`/ops/visits/${missed._id}`, {
+          photosAfter: [seen],
+          findings: { estimatedWeightKg: 380, result: 'الموقع مغلق جزئياً' },
+        })
+      ).status,
+    ).toBe(200);
+    expect((await visitAct(missed._id, { action: 'not_done', reason: 'الجهة مغلقة في الموعد' })).status).toBe(
+      200,
+    );
+    refusedFor(await viaVisit(missed.number), RESULT_PHOTO_REQUIRED_AR);
+    const state = (await SalesRequest.findById(d.id).lean())!.state;
+    expect(state).not.toBe('quoting');
+    // A PDF alone does not finish a «معاينة» of a Sales request: the field employee is told on site.
+    const look = await visit(2);
+    expect((await visitAct(look._id, { action: 'start' })).status).toBe(200);
+    await api(fx.t.fahad).patch(`/ops/visits/${look._id}`, {
+      photosAfter: [await pdf(fx, 'fahad', 'scan.pdf')],
+      findings: { estimatedWeightKg: 380, result: 'صناديق أرشيف مغلقة' },
+    });
+    const refused = await visitAct(look._id, { action: 'finish' });
+    expect(refused.status, JSON.stringify(refused.body)).toBe(400);
+    expect(refused.body.error?.message).toContain(RESULT_PHOTO_IMAGES_ONLY_AR);
+    expect(refused.body.error?.details?.[0]?.path).toBe('photos');
+    expect((await api(fx.t.fahad).get(`/ops/visits/${look._id}`)).body.state).toBe('in_progress');
+    expect((await SalesRequest.findById(d.id).lean())!.state).toBe(state);
+    // With an image it finishes, and only the image counts as the result's photo.
+    const photo = await image(fx, 'fahad', 'boxes.jpg');
+    await api(fx.t.fahad).patch(`/ops/visits/${look._id}`, { photosAfter: [photo] });
+    const fin = await visitAct(look._id, { action: 'finish' });
+    expect(fin.body, JSON.stringify(fin.body)).toMatchObject({ stateAr: 'تمت', sourceNotice: '' });
+    expect((await SalesRequest.findById(d.id).lean())!.state).toBe('quoting');
+    const audit = await AuditLog.findOne({
+      resource: 'sales.requests',
+      resourceId: d.id,
+      action: 'transition',
+      'meta.transition': 'estimate_done',
+    }).lean();
+    expect(audit?.after).toMatchObject({ visitPhotoIds: [photo], opsVisitNumber: look.number });
   });
 
   it('rental inspection forms: an image at least; Arabic refusals; a department outside the request is refused first', async () => {
@@ -278,15 +441,30 @@ describe("Sales — the photos of an assessment's or an inspection's result [DEC
       await api(fx.t.turki).post(path, { ...form, photoIds: [await pdf(fx, 'turki')] }),
       RESULT_PHOTO_IMAGES_ONLY_AR,
     );
-    const ok = await api(fx.t.turki).post(path, { ...form, photoIds: [await image(fx, 'turki')] });
+    const photo = await image(fx, 'turki');
+    const ok = await api(fx.t.turki).post(path, { ...form, photoIds: [photo] });
     expect(ok.status, JSON.stringify(ok.body)).toBe(201);
-    expect(
-      await AuditLog.exists({
-        resource: 'sales.requests.inspections',
-        resourceId: String(ok.body._id),
-        action: 'create',
-      }),
-    ).toBeTruthy();
+    const audit = await AuditLog.findOne({
+      resource: 'sales.requests.inspections',
+      resourceId: String(ok.body._id),
+      action: 'create',
+    }).lean();
+    expect(audit?.after).toMatchObject({ requestId: rental.id, phase: 'before_delivery', photoIds: [photo] });
+    // A photo another rental already holds is refused on this one.
+    const other = await rentalAtOps(fx, rental.customerId);
+    const taken = await api(fx.t.turki).post(`/sales/requests/${other.id}/inspections`, {
+      ...form,
+      photoIds: [photo],
+    });
+    expect(taken.status, JSON.stringify(taken.body)).toBe(400);
+    expect(taken.body.error?.message).toBe(NOT_YOURS_AR);
+    // The Operations manager records the next form with his own photo.
+    const byManager = await api(fx.t.khalid).post(path, {
+      phase: 'after_delivery',
+      containerCondition: 'سليمة',
+      photoIds: [await image(fx, 'khalid')],
+    });
+    expect(byManager.status, JSON.stringify(byManager.body)).toBe(201);
   });
 
   it('asset return «نتيجة المعاينة» («مؤقت»): Sales records it with a photo, no price or weight; Operations does not reach it', async () => {

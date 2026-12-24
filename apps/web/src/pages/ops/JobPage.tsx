@@ -14,7 +14,7 @@ import { PHASE_TONE, mapsLink, useOpsMeta, type JobFull } from './_data';
 import { JobContact } from './JobContact';
 import { JobSalesFacts } from './JobSalesFacts';
 import { JobMaterialSale } from './JobMaterialSale';
-import { Attachments, FilesInput, LogList, Row, TAP, WeightLines, toLines, type Picked } from './_ui';
+import { Attachments, FilesInput, LogList, PhotosGroup, Row, TAP, WeightLines, toLines, type Picked } from './_ui';
 import { JobVisits } from './JobVisits';
 import { JobScrapTasks } from './JobScrapTasks';
 import { DiscussionPanel } from '../discussions/DiscussionsPage';
@@ -213,46 +213,55 @@ function ActionDialog({ job, action, onClose }: { job: JobFull; action: OpsActio
           m.mutate();
         }}
       >
-        {action.fields.map((f) => (
-          <Field
-            key={f.key}
-            label={f.labelAr}
-            required={f.required}
-            error={errors[f.key] ?? errors[`receipt.${f.key}`]}
-            hint={f.kind === 'photos' && f.required && !files[f.key]?.length ? t('files.resultPhotoRequired') : undefined}
-          >
-            {f.kind === 'datetime' ? (
-              <Input type="datetime-local" value={values[f.key] ?? ''} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} />
-            ) : f.kind === 'date' ? (
-              <Input type="date" value={values[f.key] ?? ''} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} />
-            ) : f.kind === 'kg' || f.kind === 'number' ? (
-              <Input type="number" dir="ltr" inputMode="numeric" min="0" step="1" value={values[f.key] ?? ''} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} />
-            ) : f.kind === 'textarea' ? (
-              <Textarea rows={3} value={values[f.key] ?? ''} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} />
-            ) : f.kind === 'files' ? (
-              <FilesInput files={files[f.key] ?? []} onChange={(next) => setFiles({ ...files, [f.key]: next })} />
-            ) : f.kind === 'photos' ? (
-              <FilesInput files={files[f.key] ?? []} onChange={(next) => setFiles({ ...files, [f.key]: next })} camera />
-            ) : f.kind === 'user' ? (
-              <Select value={values[f.key] ?? job.assigneeUserId ?? ''} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}>
-                <option value="">{t('ops.job.unassigned')}</option>
-                {meta.data?.people.filter((p) => job.sourceType !== 'cs_transfer' || p.desk || p.userId === job.assigneeUserId).map((p) => (
-                  <option key={p.userId} value={p.userId}>
-                    {p.fullNameAr}
-                  </option>
-                ))}
-              </Select>
-            ) : f.kind === 'receipt' ? (
-              <div className="space-y-2">
-                <Input type="date" value={receivedAt} max={riyadhToday()} onChange={(e) => setReceivedAt(e.target.value)} aria-label={t('ops.weights.receivedAt')} />
-                <WeightLines meta={meta.data} lines={lines} onChange={setLines} />
-                <FilesInput files={photos} onChange={setPhotos} label={t('ops.weights.photos')} camera />
-              </div>
-            ) : (
-              <Input value={values[f.key] ?? ''} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} />
-            )}
-          </Field>
-        ))}
+        {action.fields.map((f) =>
+          f.kind === 'photos' ? (
+            <PhotosGroup
+              key={f.key}
+              label={f.labelAr}
+              required={f.required}
+              error={errors[f.key]}
+              hint={f.required && !files[f.key]?.length ? t('files.resultPhotoRequired') : undefined}
+              files={files[f.key] ?? []}
+              onChange={(next) => setFiles((s) => ({ ...s, [f.key]: next }))}
+            />
+          ) : (
+            <Field
+              key={f.key}
+              label={f.labelAr}
+              required={f.required}
+              error={errors[f.key] ?? errors[`receipt.${f.key}`]}
+            >
+              {f.kind === 'datetime' ? (
+                <Input type="datetime-local" value={values[f.key] ?? ''} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} />
+              ) : f.kind === 'date' ? (
+                <Input type="date" value={values[f.key] ?? ''} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} />
+              ) : f.kind === 'kg' || f.kind === 'number' ? (
+                <Input type="number" dir="ltr" inputMode="numeric" min="0" step="1" value={values[f.key] ?? ''} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} />
+              ) : f.kind === 'textarea' ? (
+                <Textarea rows={3} value={values[f.key] ?? ''} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} />
+              ) : f.kind === 'files' ? (
+                <FilesInput files={files[f.key] ?? []} onChange={(next) => setFiles({ ...files, [f.key]: next })} />
+              ) : f.kind === 'user' ? (
+                <Select value={values[f.key] ?? job.assigneeUserId ?? ''} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}>
+                  <option value="">{t('ops.job.unassigned')}</option>
+                  {meta.data?.people.filter((p) => job.sourceType !== 'cs_transfer' || p.desk || p.userId === job.assigneeUserId).map((p) => (
+                    <option key={p.userId} value={p.userId}>
+                      {p.fullNameAr}
+                    </option>
+                  ))}
+                </Select>
+              ) : f.kind === 'receipt' ? (
+                <div className="space-y-2">
+                  <Input type="date" value={receivedAt} max={riyadhToday()} onChange={(e) => setReceivedAt(e.target.value)} aria-label={t('ops.weights.receivedAt')} />
+                  <WeightLines meta={meta.data} lines={lines} onChange={setLines} />
+                  <FilesInput files={photos} onChange={setPhotos} label={t('ops.weights.photos')} camera />
+                </div>
+              ) : (
+                <Input value={values[f.key] ?? ''} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} />
+              )}
+            </Field>
+          ),
+        )}
         {action.requireReason && (
           <Field label={t('ops.job.reason')} required error={errors.reason}>
             <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />

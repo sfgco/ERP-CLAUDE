@@ -99,14 +99,21 @@ export async function visitPhotoCountOfSource(sourceType: string, sourceId: stri
  * DECISIONS §52 و [SAL §5.4, §5.6; OPS §2.2 step 4, §2.4]: the photos of one «معاينة» visit of a source request, by the
  * visit's number — the image files among its photos (before, after and per field). Read by Sales when the visit records
  * the assessment's result on its request: the result's photos are the visit's, which stay on the visit (nothing copied).
+ * Only a finished visit («تمت») counts: one in progress, «لم تتم», postponed or cancelled carries no result, so naming it
+ * records nothing without the result's own photos. The visit records its result once it is saved «تمت» (`completeSource`).
  */
 export async function inspectionPhotosOf(sourceType: string, sourceId: string, visitNumber: string): Promise<string[]> {
   if (!Types.ObjectId.isValid(sourceId) || !visitNumber.trim()) return [];
-  const v = await OpsVisit.findOne({ number: visitNumber.trim().toUpperCase(), sourceType, sourceId: new Types.ObjectId(sourceId), type: 'inspect', deletedAt: null })
+  const v = await OpsVisit.findOne({ number: visitNumber.trim().toUpperCase(), sourceType, sourceId: new Types.ObjectId(sourceId), type: 'inspect', state: 'done', deletedAt: null })
     .select('photosBefore photosAfter fieldPhotos')
     .lean();
   if (!v) return [];
-  const ids = [...new Set([...(v.photosBefore ?? []), ...(v.photosAfter ?? []), ...(v.fieldPhotos ?? []).map((p) => p.attachmentId)].map(String))];
+  return visitImageIds(v);
+}
+
+/** DECISIONS §52 و: the image files among a visit's photos (before, after and per field) — uploaded, not deleted. */
+export async function visitImageIds(v: { photosBefore?: unknown[] | null; photosAfter?: unknown[] | null; fieldPhotos?: { attachmentId?: unknown }[] | null }): Promise<string[]> {
+  const ids = [...new Set([...(v.photosBefore ?? []), ...(v.photosAfter ?? []), ...(v.fieldPhotos ?? []).map((p) => p.attachmentId)].filter(Boolean).map(String))];
   if (!ids.length) return [];
   const images = await Attachment.find({ _id: { $in: ids }, status: 'uploaded', deletedAt: null, mimeType: /^image\// }).select('_id').lean();
   return images.map((a) => String(a._id));

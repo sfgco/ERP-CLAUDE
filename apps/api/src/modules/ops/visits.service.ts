@@ -12,6 +12,7 @@ import {
   OPS_VISIT_STATE_AR,
   OPS_VISIT_UNCOUNTED_TYPES,
   OPS_VISIT_TYPE_AR,
+  RESULT_PHOTO_IMAGES_ONLY_AR,
   type CreateOpsVisitInput,
   type ListOpsVisitsQuery,
   type NotificationType,
@@ -47,7 +48,7 @@ import { assertScheduleEntryOfRequest, contractScheduleForRequest, markScheduleD
 import { initiativeHasPhoto, onReceipt } from '../sustainability/weightsPort';
 import { OID, assertDesk, dayEnd, dayStart, opsReach, riyadhDay, userNames } from './access';
 import { contactFirst, syncJobs, syncOne, upsertRows, visitCountOf } from './jobs.service';
-import { visitPhotoCountOfSource, visitPlanOf } from './reads';
+import { visitImageIds, visitPhotoCountOfSource, visitPlanOf } from './reads';
 import { OpsIdempotency, OpsJob, OpsJobEvent, OpsTeam, OpsVehicle, OpsVehicleBooking, OpsVisit, OpsVisitEvent } from './model';
 import { opsDeskUserIds, opsManagerUserIds, opsPeopleIds } from './people';
 import { PORTS } from './sources';
@@ -701,6 +702,10 @@ async function assertFinishable(v: Row, input: OpsVisitActionInput) {
   if (v.type === 'collect' && !receipts) throw fail('weights');
   if (v.type === 'receive' && !receipts && !(v.containerMovementIds?.length ?? 0)) throw fail('weights');
   if (v.type === 'inspect' && (!v.findings?.result || !photos)) throw fail('findings');
+  // DECISIONS §52 و: the «معاينة» of a source that records its findings (a Sales request) is that request's assessment
+  // result, which needs an image — told here, on site, rather than refused on the request once the visit is «تمت».
+  if (v.type === 'inspect' && PORTS[v.sourceType as OpsSourceType]?.recordFindings && !(await visitImageIds(v)).length)
+    throw badRequest(`لإنهاء الزيارة: ${rule} — ${RESULT_PHOTO_IMAGES_ONLY_AR}`, [{ path: 'photos', message: RESULT_PHOTO_IMAGES_ONLY_AR }]);
   if (v.type === 'deliver' && (!photos || !(input.proofAttachmentId ?? v.proofAttachmentId))) throw fail('proofAttachmentId');
   // OR10 (Q43): a field the owner marked required needs a photo; nothing is required on today's setting.
   for (const f of photoFieldsOf(v, await photoFieldsFor(v.type as OpsVisitType)))

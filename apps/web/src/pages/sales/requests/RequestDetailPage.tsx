@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -1010,25 +1010,12 @@ function InspectionDialog({
         >
           <Input value={containerNumber} onChange={(e) => setContainerNumber(e.target.value)} dir="ltr" />
         </Field>
-        <Field
+        <ResultPhotos
           label={t('sales.requests.inspections.photos')}
-          required
-          hint={photos.length ? undefined : t('files.resultPhotoRequired')}
-        >
-          <FileUploader
-            ownerType="sales_request"
-            ownerId={requestId}
-            imagesOnly
-            multiple
-            onUploaded={(r) => setPhotos((p) => [...p, r])}
-            label={t('sales.requests.photos')}
-          />
-          {photos.map((p) => (
-            <div key={p.attachmentId} className="text-xs text-slate-600">
-              {p.fileName}
-            </div>
-          ))}
-        </Field>
+          requestId={requestId}
+          photos={photos}
+          onUploaded={(r) => setPhotos((p) => [...p, r])}
+        />
         <Field label={t('sales.requests.inspections.condition')} required>
           <Textarea rows={2} value={condition} onChange={(e) => setCondition(e.target.value)} required />
         </Field>
@@ -1166,25 +1153,12 @@ function AssessmentDialog({
           t('sales.requests.commaSeparated'),
         )}
         {f('nextAction', t('sales.requests.assessments.nextAction'))}
-        <Field
+        <ResultPhotos
           label={asset ? t('sales.requests.assessments.asset.photos') : t('sales.requests.assessments.photos')}
-          required
-          hint={photos.length ? undefined : t('files.resultPhotoRequired')}
-        >
-          <FileUploader
-            ownerType="sales_request"
-            ownerId={requestId}
-            imagesOnly
-            multiple
-            onUploaded={(r) => setPhotos((p) => [...p, r])}
-            label={t('sales.requests.photos')}
-          />
-          {photos.map((p) => (
-            <div key={p.attachmentId} className="text-xs text-slate-600">
-              {p.fileName}
-            </div>
-          ))}
-        </Field>
+          requestId={requestId}
+          photos={photos}
+          onUploaded={(r) => setPhotos((p) => [...p, r])}
+        />
         <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
@@ -1195,6 +1169,47 @@ function AssessmentDialog({
         </FormActions>
       </form>
     </Dialog>
+  );
+}
+
+/**
+ * DECISIONS §52 و: the photos of an assessment's or an inspection's result — image files, several at once, one at
+ * least. A group under a heading, not a `<label>`: a tap on the heading opens no camera on a phone.
+ */
+function ResultPhotos({
+  label,
+  requestId,
+  photos,
+  onUploaded,
+}: {
+  label: string;
+  requestId: string;
+  photos: { attachmentId: string; fileName: string }[];
+  onUploaded: (r: { attachmentId: string; fileName: string }) => void;
+}) {
+  const { t } = useTranslation();
+  const id = useId();
+  return (
+    <div role="group" aria-labelledby={id} className="space-y-1.5">
+      <div id={id} className="text-sm font-medium text-slate-700">
+        {label}
+        <span className="text-red-500 ms-1">*</span>
+      </div>
+      <FileUploader
+        ownerType="sales_request"
+        ownerId={requestId}
+        imagesOnly
+        multiple
+        onUploaded={onUploaded}
+        label={t('sales.requests.photos')}
+      />
+      {photos.map((p) => (
+        <div key={p.attachmentId} className="text-xs text-slate-600">
+          {p.fileName}
+        </div>
+      ))}
+      {!photos.length && <div className="text-xs text-slate-500">{t('files.resultPhotoRequired')}</div>}
+    </div>
   );
 }
 

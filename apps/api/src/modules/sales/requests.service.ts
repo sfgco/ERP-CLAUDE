@@ -924,9 +924,13 @@ export async function transitionRequest(req: AuthedRequest, id: string, input: S
   assertPriceBySales(rel, payload);
   // DECISIONS §52 و: «تسجيل نتيجة التقييم» and «تسجيل التقدير» carry their photos; other steps take none.
   const resultStep = (RESULT_STEPS as readonly string[]).includes(code);
-  if (resultStep) await resultPhotos(id, Array.isArray(payload.photoIds) ? payload.photoIds : [], payload.opsVisitNumber);
-  else delete payload.photoIds;
-  const resultPhotoIds = resultStep && Array.isArray(payload.photoIds) ? (payload.photoIds as string[]).map(String) : [];
+  const visitPhotoIds = resultStep ? await resultPhotos(id, Array.isArray(payload.photoIds) ? payload.photoIds : [], payload.opsVisitNumber) : [];
+  if (!resultStep) delete payload.photoIds;
+  const resultPhotoIds = resultStep && Array.isArray(payload.photoIds) ? [...new Set((payload.photoIds as string[]).map(String))] : [];
+  // The audit names the result's photos: its own, and those of the Operations visit that recorded it (§52 و).
+  const resultAudit = resultStep
+    ? { photoIds: resultPhotoIds, visitPhotoIds, opsVisitNumber: typeof payload.opsVisitNumber === 'string' ? payload.opsVisitNumber : null }
+    : {};
   // F7 [DECISIONS §30 Q8]: scrap money goes both ways, and only Finance types it.
   if (r.type === 'scrap') {
     if (code === 'agree_price' && !payload.direction && !r.scrap?.direction)
@@ -1163,6 +1167,7 @@ export async function transitionRequest(req: AuthedRequest, id: string, input: S
           ...(set.needsFinanceApproval !== undefined && r.needsFinanceApproval !== true
             ? { needsFinanceApproval: true }
             : {}),
+          ...resultAudit,
         },
         meta: { transition: code },
       },
@@ -1450,7 +1455,7 @@ export async function addInspection(req: AuthedRequest, id: string, input: Renta
         action: 'create',
         resource: 'sales.requests.inspections',
         resourceId: String(doc._id),
-        after: { requestId: id, phase: input.phase, photos: input.photoIds.length },
+        after: { requestId: id, phase: input.phase, photoIds: [...new Set(input.photoIds.map(String))] }, // §52 و
       },
       session,
     );
@@ -1518,7 +1523,13 @@ export async function addAssessment(req: AuthedRequest, id: string, input: Scrap
         action: 'create',
         resource: 'sales.requests.assessments',
         resourceId: String(a._id),
-        after: { requestId: id, photos: input.photoIds.length, visitPhotos: visitPhotoIds.length },
+        // §52 و: which photos — the row's own and the Operations visit's — and the visit that recorded it.
+        after: {
+          requestId: id,
+          photoIds: [...new Set(input.photoIds.map(String))],
+          visitPhotoIds,
+          opsVisitNumber: opts.opsVisitNumber ?? null,
+        },
       },
       session,
     );
