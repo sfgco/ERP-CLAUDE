@@ -20,6 +20,7 @@ import {
   DateInput,
 } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
+import { PdfButton } from '@/shared/ui/PdfButton';
 import { useHrLookups } from './_data';
 import { useReportTypes } from '../reports/_data';
 import { usePrefs } from '@/lib/preferences';
@@ -441,7 +442,7 @@ export function ExportPage() {
                 </Field>
               </Card>
             )}
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button onClick={() => preview.mutate()} disabled={!fields.length} loading={preview.isPending}>
                 {t('export.preview')}
               </Button>
@@ -453,6 +454,19 @@ export function ExportPage() {
               >
                 {t('export.excel')}
               </Button>
+              {/* The export builder's printable format, saved as PDF by the browser [HR §4; DECISIONS §52 ط]. */}
+              <PdfButton
+                disabled={!fields.length}
+                load={async () =>
+                  (
+                    await api<Response>('/export', {
+                      method: 'POST',
+                      body: { resource, fields, filters: cleanFilters, format: 'pdf', limit: 5000 },
+                      raw: true,
+                    })
+                  ).blob()
+                }
+              />
             </div>
           </div>
           <Card

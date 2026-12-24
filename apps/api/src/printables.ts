@@ -8,3 +8,4 @@ import './modules/governance/print';
 import './modules/legal/print';
 import './modules/bd/print';
 import './modules/finance/print';
+import './modules/hr/print';
