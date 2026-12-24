@@ -1,7 +1,7 @@
 import { registerRecordAccess, registerRecordPageAccess } from '../../core/access/registry';
 import { registerJob } from '../../core/jobs/registry';
 import { registerRecordResolver } from '../../core/records/resolvers';
-import { canReadJob, jobLabel, materialSaleWorkItems, runJobLateAlerts } from './jobs.service';
+import { canReadJob, jobLabel, materialSaleWorkItems, runJobLateAlerts, sweepOpenVisitSources } from './jobs.service';
 import { canReadContainerFiles, runReturnDueAlerts } from './containers.service';
 import { registerOpsReports } from './reports';
 import { registerCalendarSource } from '../../core/calendar/sources';
@@ -59,6 +59,8 @@ export function registerOpsModule(): void {
   registerJob('ops.visits.reminders', (now) => runVisitReminders(now), 'frequent');
   registerJob('ops.visits.late', (now) => runVisitLateAlerts(now), 'frequent');
   registerJob('ops.visits.migrate', () => migrateLegacyVisits(), 'daily');
+  // QA owner FLW-13 (DECISIONS §50): the daily net — every request with an open visit read again from its source.
+  registerJob('ops.visits.closed_sources', () => sweepOpenVisitSources(), 'daily');
   // O3 [OPS §2.3]: photos of containers and the supplier's receipt document; rentals past their period, told once.
   registerRecordAccess('ops_container', (req) => canReadContainerFiles(req));
   registerRecordAccess('ops_stock_receipt', (req) => canReadContainerFiles(req));

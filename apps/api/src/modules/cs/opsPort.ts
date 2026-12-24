@@ -2,10 +2,11 @@ import { Types } from 'mongoose';
 import { CS_LOG_AR, type OpsActionDescriptor, type OpsActionField, type OpsPhase } from '@eayni/shared';
 import { badRequest } from '../../core/http/errors';
 import { csCustomerCards, customerContactsOf } from '../crm/service';
-import type { OpsSourceDetail, OpsSourcePort, OpsSourceRow } from '../ops/ports';
+import { closingStepOf, type OpsSourceDetail, type OpsSourcePort, type OpsSourceRow } from '../ops/ports';
 import { CsConversation, CsTransfer } from './model';
 import { assignTransfer, cards, getTransfer, transferAction } from './transfers.service';
 import { sharePolicy } from './share.service';
+import { CS_TRANSFER_WORKFLOW } from './workflows';
 
 /**
  * Customer Service transfers to «التشغيل» in the Operations intake [OPS §2.1 «خدمة العملاء: طلبات الجمع والاستفسارات
@@ -133,5 +134,11 @@ export const csTransferOpsPort: OpsSourcePort = {
   },
   async assign(req, id, userId) {
     await assignTransfer(req, id, userId);
+  },
+  // QA owner FLW-13 [CS §6.7; DECISIONS §50]: the step that closed the transfer for Operations («سحب التحويل» or the
+  // department's return), with its reason.
+  async closedBy(id) {
+    const t = Types.ObjectId.isValid(id) ? await CsTransfer.findById(id).select('state').lean() : null;
+    return t ? closingStepOf('cs_transfer', id, t.state, CS_TRANSFER_WORKFLOW) : null;
   },
 };

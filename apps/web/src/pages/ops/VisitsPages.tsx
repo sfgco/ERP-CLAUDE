@@ -120,6 +120,8 @@ export function VisitItem({ v }: { v: VisitCard }) {
       {(v.teamName || v.assignees.length > 0) && (
         <div className="text-xs text-slate-500">{[v.teamName, ...v.assignees.map((a) => a.fullNameAr)].filter(Boolean).join(t('ops.common.sep'))}</div>
       )}
+      {/* QA owner FLW-13: a cancelled visit says why on the day's card (its request cancelled or withdrawn, or the desk's reason). */}
+      {v.state === 'cancelled' && v.reason && <p className="mt-1 break-words text-xs text-slate-600">{v.reason}</p>}
       <div className="mt-2 flex flex-wrap gap-2 text-sm">
         {v.contact.phone && (
           <a href={`tel:${v.contact.phone}`} className="inline-flex min-h-11 items-center rounded-lg border border-slate-200 px-3" dir="ltr">

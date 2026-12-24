@@ -4,7 +4,7 @@ import { badRequest } from '../../core/http/errors';
 import { getWorkflow } from '../../core/workflow/engine';
 import { Attachment } from '../../core/files/model';
 import { User } from '../../core/auth/model';
-import type { OpsSourceDetail, OpsSourcePort, OpsSourceRow } from '../ops/ports';
+import { closingStepOf, type OpsSourceDetail, type OpsSourcePort, type OpsSourceRow } from '../ops/ports';
 import { SusDestruction, SusEntity, SusInitiative } from './model';
 import { cards, getRequest, requestAction } from './requests.service';
 import { SUS_WORKFLOW } from './workflows';
@@ -130,6 +130,13 @@ function port(kind: SusRequestKind): OpsSourcePort {
       const parsed = susRequestActionSchema.safeParse({ action: input.action, ...(input.reason ? { reason: input.reason } : {}), ...values });
       if (!parsed.success) throw badRequest('بيانات الإجراء غير صحيحة', zodIssues(parsed.error.issues).map((i) => ({ path: i.path.join('.'), message: i.message })));
       await requestAction(req, kind, id, parsed.data);
+    },
+    // Operations' «رفض الطلب» comes back with Sustainability's «إعادة الإرسال»: it cancels no visit (QA owner FLW-13).
+    reversibleSteps: ['ops_reject'],
+    // QA owner FLW-13 [SUS §6.2, §9; DECISIONS §50]: Sustainability's step that closed the request («إلغاء»), with its reason.
+    async closedBy(id) {
+      const r = Types.ObjectId.isValid(id) ? await M(kind).findById(id).select('state').lean() : null;
+      return r ? closingStepOf(kind === 'initiative' ? 'sustainability_initiative' : 'sustainability_destruction', id, r.state, SUS_WORKFLOW[kind]) : null;
     },
   };
 }
