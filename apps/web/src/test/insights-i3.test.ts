@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { KpiComparison } from '@eayni/shared';
 import ar from '../locales/ar/common.json';
-import { DELTA_TONE_CLASS, deltaView, signed } from '../shared/ui/kpiDelta';
+import { DELTA_TONE_CLASS, deltaView, signed } from '../shared/ui/kpiDeltaView';
 
 /**
  * I3 — the previous period on KPI cards, web side [DECISIONS §45 Q1, Q2, Q20–Q22; INSIGHTS_PLAN §3.2]: the screen shows

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { KpiComparison, KpiComparisonWindow, KpiDayRange } from '@eayni/shared';
 import { usePrefs } from '@/lib/preferences';
 import { cx } from './index';
-import { DELTA_TONE_CLASS, deltaView, type Digits } from './kpiDelta';
+import { DELTA_TONE_CLASS, deltaView, type Digits } from './kpiDeltaView';
 
 /**
  * The change of a KPI card against the same days of the previous period [DECISIONS §45 Q1, Q2, Q20; INSIGHTS_PLAN §3.2]:
