@@ -945,9 +945,14 @@ describe('QA flows — Purchase request → Procurement → Finance → supply [
     });
     for (const p of [u.khalid, u.talal])
       expect(await toldN('procurement.request.finance_decided', p)).toBe(1);
-    // FLW-2: khalid's delegate did not prepare this request and cannot open it — he is not told of it either.
-    expect(await toldN('procurement.request.finance_decided', u.turki)).toBe(0);
-    expect((await dept(t.turki)).status).toBe(404);
+    // FLW-4 [DECISIONS §50]: khalid's delegate did not prepare this request, yet he reads it (read only) and is told.
+    expect(await toldN('procurement.request.finance_decided', u.turki)).toBe(1);
+    expect((await dept(t.turki)).body).toMatchObject({
+      number,
+      state: 'approved',
+      departmentReader: true,
+      actions: [],
+    });
     expect(await AuditLog.exists({ resourceId: id, action: 'transition' })).toBeTruthy();
 
     // ---- 7. Procurement supplies: the order, the supply, the receipt [PRC §5] ----------------------------------------
@@ -1138,9 +1143,9 @@ describe('QA flows — Purchase request → Procurement → Finance → supply [
         })
       ).status,
     ).toBe(200);
-    // Before the fix turki was told of Finance's decision, and the notice's link answered him 404.
-    expect(await opens(plain._id)).toBe(404);
-    expect(await toldOf('procurement.request.finance_decided', u.turki, plain._id)).toBeFalsy();
+    // FLW-4 [DECISIONS §50]: every delegate of the department reads it now, so he is told of Finance's decision too.
+    expect(await opens(plain._id)).toBe(200);
+    expect(await toldOf('procurement.request.finance_decided', u.turki, plain._id)).toBeTruthy();
     expect(await toldOf('procurement.request.finance_decided', u.khalid, plain._id)).toBeTruthy();
     // The same for a refusal by the Procurement manager.
     const refused = (
@@ -1156,8 +1161,8 @@ describe('QA flows — Purchase request → Procurement → Finance → supply [
         })
       ).status,
     ).toBe(200);
-    expect(await opens(refused._id)).toBe(404);
-    expect(await toldOf('procurement.request.rejected', u.turki, refused._id)).toBeFalsy();
+    expect(await opens(refused._id)).toBe(200);
+    expect(await toldOf('procurement.request.rejected', u.turki, refused._id)).toBeTruthy();
     expect(await toldOf('procurement.request.rejected', u.khalid, refused._id)).toBeTruthy();
 
     // While Procurement's completion request is open every delegate may answer it — and every delegate is told.
@@ -1198,16 +1203,16 @@ describe('QA flows — Purchase request → Procurement → Finance → supply [
     expect(await opens(asked._id)).toBe(200);
     expect(await toldOf('procurement.request.finance_decided', u.turki, asked._id)).toBeTruthy();
 
-    // A cancellation by the Procurement manager from «معتمد» (review note 6): the delegate who did not answer the
-    // request is not told of it and does not open it; the one who answered is told and opens it.
+    // A cancellation by the Procurement manager from «معتمد» (review note 6): FLW-4 — the delegate who did not answer
+    // the request is told of it and opens it, as the one who answered.
     const cancel = (requestId: string) =>
       inboxAct(t.nasser, 'prc_request', requestId, {
         action: 'cancel',
         reason: 'ألغى القسم الحاجة قبل التوريد',
       });
     expect((await cancel(plain._id)).status).toBe(200);
-    expect(await opens(plain._id)).toBe(404);
-    expect(await toldOf('procurement.request.cancelled', u.turki, plain._id)).toBeFalsy();
+    expect(await opens(plain._id)).toBe(200);
+    expect(await toldOf('procurement.request.cancelled', u.turki, plain._id)).toBeTruthy();
     expect(await toldOf('procurement.request.cancelled', u.khalid, plain._id)).toBeTruthy();
     expect((await cancel(asked._id)).status).toBe(200);
     expect(await opens(asked._id)).toBe(200);

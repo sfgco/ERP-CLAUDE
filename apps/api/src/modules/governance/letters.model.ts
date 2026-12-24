@@ -49,6 +49,13 @@ const govLetterSchema = new Schema(
     returnReason: { type: String },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     createdByName: { type: String, required: true },
+    /**
+     * Who wrote the letter's text [DECISIONS §50 FLW-22]: its creator and every author who saved a change to its subject or
+     * body (`GOV_LETTER_TEXT_FIELDS`). It only grows — the edit's event and audit entry say who and what — and none of
+     * them reviews, raises, returns or approves the letter. A letter written before FLW-22 has none: its writers are read
+     * from its log until its next edit fills it.
+     */
+    writerIds: { type: [Schema.Types.ObjectId], default: undefined },
     searchText: { type: String, default: '' },
   },
   { timestamps: true },
