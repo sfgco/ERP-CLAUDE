@@ -63,8 +63,12 @@ export const DEFAULT_MKT_CONTRACT_KINDS = ['مؤثر', 'مشهور', 'جهة م�
 export const DEFAULT_MKT_EVENT_KINDS = ['معرض', 'مؤتمر', 'فعالية بيئية', 'حملة مشتركة', 'مناسبة'];
 /** Provisional: «حالة التجهيز» has no values in MKT §9. */
 export const DEFAULT_MKT_PREP_STATUSES = ['لم يبدأ', 'قيد التجهيز', 'جاهز'];
-/** Departments that share the calendar [MKT §9]: «التنمية» = sustainability (DECISIONS §25 Q14). */
-export const DEFAULT_MKT_SHARED_CALENDAR_DEPARTMENTS = ['marketing', 'sales', 'sustainability'];
+/**
+ * Departments that share the calendar [MKT §9]: «التنمية» = sustainability (DECISIONS §25 Q14); Operations joins them by
+ * the owner's note «التقويم المشترك» (DECISIONS §52 هـ). A database that stored the list before gets `ops` once, by the
+ * baseline (`addOperationsToSharedCalendar`).
+ */
+export const DEFAULT_MKT_SHARED_CALENDAR_DEPARTMENTS = ['marketing', 'sales', 'sustainability', 'ops'];
 
 // ---- Campaigns [MKT §2.3, §2.6] -------------------------------------------------------------------
 /** Provisional labels (DECISIONS §25 Q10): the spec names no campaign states. */

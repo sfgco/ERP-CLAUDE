@@ -10,8 +10,8 @@ import { CalendarEvent } from './model';
 import { mayReadSharedLink, sharedRuleDepartmentCodes } from './sharedRules';
 
 /**
- * Shared calendar of Marketing, Sales and «التنمية» [MKT §9; DECISIONS §25 Q14]. It lives in the one events store: a
- * shared event carries `shared: true`, its responsible department and the participating departments in
+ * Shared calendar of Marketing, Sales, «التنمية» and Operations [MKT §9; DECISIONS §25 Q14, §52 هـ]. It lives in the one
+ * events store: a shared event carries `shared: true`, its responsible department and the participating departments in
  * `departmentIds`, and is visible to every member of those departments. Which departments share the calendar is the
  * setting `marketing.sharedCalendarDepartments`.
  */
@@ -48,12 +48,13 @@ function actsOn(
 }
 
 /**
- * How the caller sees an event [EP §13; DECISIONS §40 Q22 (b), Q23]: `edit` — as before EP7 (the organizer, the
- * participants, the department calendars in scope, MKT §9's shared events); `department` — a member of the department of
- * a «اجتماع داخلي للقسم», who reads it; `rule` — a member of a department the shared-calendar rules added, who reads it
- * while the linked record's module says he may read that record. `null` — he does not see it.
+ * How the caller sees an event [EP §13; DECISIONS §40 Q22 (b), Q23; §52 ج]: `edit` — as before EP7 (the organizer, the
+ * participants, the department calendars in scope, MKT §9's shared events); `all_staff` — any employee, who reads a
+ * «اجتماع للجميع»; `department` — a member of the department of a «اجتماع داخلي للقسم», who reads it; `rule` — a member
+ * of a department the shared-calendar rules added, who reads it while the linked record's module says he may read that
+ * record. `null` — he does not see it.
  */
-export type EventAccess = 'edit' | 'department' | 'rule';
+export type EventAccess = 'edit' | 'all_staff' | 'department' | 'rule';
 export async function eventAccess(
   req: AuthedRequest,
   authz: Pick<Authz, 'scope' | 'departmentIds'>,
@@ -63,6 +64,7 @@ export async function eventAccess(
     departmentIds?: unknown[];
     shared?: boolean | null;
     departmentMeeting?: boolean | null;
+    allStaffMeeting?: boolean | null;
     ruleDepartmentIds?: unknown[];
     link?: { type?: string | null; id?: string | null } | null;
   },
@@ -70,6 +72,7 @@ export async function eventAccess(
 ): Promise<EventAccess | null> {
   const user = req.auth.user as UserLike;
   if (actsOn(ev, user, authz)) return 'edit';
+  if (ev.allStaffMeeting) return 'all_staff';
   const mine = user.departmentId ? String(user.departmentId) : '';
   if (!mine) return null;
   if (ev.departmentMeeting && (ev.departmentIds ?? []).some((d) => String(d) === mine)) return 'department';
@@ -87,10 +90,13 @@ export async function eventAccess(
 export function eventReadFilter(user: UserLike, authz: Pick<Authz, 'scope' | 'departmentIds'>) {
   if (authz.scope === 'all') return {};
   const base = eventVisibilityFilter(user, authz) as { $or: Record<string, unknown>[] };
-  if (!user.departmentId) return base;
+  // «اجتماع للجميع» [DECISIONS §52 ج]: every employee reads it, with a department or without one.
+  const everyone = { allStaffMeeting: true };
+  if (!user.departmentId) return { $or: [...base.$or, everyone] };
   return {
     $or: [
       ...base.$or,
+      everyone,
       { departmentMeeting: true, departmentIds: user.departmentId },
       { ruleDepartmentIds: user.departmentId },
     ],
@@ -130,6 +136,25 @@ export async function departmentMemberIds(departmentId: unknown): Promise<string
   const { User } = await import('../auth/model');
   const rows = await User.find({ departmentId, status: 'active', deletedAt: null }).select('_id').lean();
   return rows.map((u) => String(u._id));
+}
+
+/**
+ * The audience of a «اجتماع للجميع» [DECISIONS §52 ج]: every active staff account, read in one query (the notices are
+ * then written in one insert by the notification service).
+ */
+export async function activeStaffUserIds(): Promise<string[]> {
+  const { User } = await import('../auth/model');
+  const rows = await User.find({ status: 'active', deletedAt: null }).select('_id').lean();
+  return rows.map((u) => String(u._id));
+}
+
+/**
+ * Whether the caller may hold a «اجتماع للجميع» [DECISIONS §52 ج; «مؤقت حتى اعتماد المالك»]: one of his roles —
+ * implied ones included, so the manager of «الحوكمة والرقابة» is `gov_manager` — is in `calendar.allStaffMeetingRoles`.
+ */
+export async function mayHoldAllStaffMeeting(req: AuthedRequest): Promise<boolean> {
+  const roles = await getSetting('calendar.allStaffMeetingRoles');
+  return (req.auth.roleCodes ?? []).some((r) => roles.includes(r));
 }
 
 export async function sharingDepartments(): Promise<{ _id: string; code: string; nameAr: string }[]> {
@@ -201,7 +226,7 @@ export async function assertSharedEvent(
   const ids = new Set(departments.map((d) => d._id));
   const mine = req.auth.user.departmentId ? String(req.auth.user.departmentId) : '';
   if (!opts.existing && req.authz?.scope !== 'all' && !ids.has(mine))
-    throw forbidden('التقويم المشترك لأقسام التسويق والمبيعات والتنمية');
+    throw forbidden(`التقويم المشترك لأقسام ${departments.map((d) => d.nameAr).join('، ')}`);
   const responsible = input.responsibleDepartmentId ?? (ids.has(mine) ? mine : undefined);
   if (!responsible || !ids.has(responsible))
     throw badRequest('حدّد القسم المسؤول من أقسام التقويم المشترك', [
