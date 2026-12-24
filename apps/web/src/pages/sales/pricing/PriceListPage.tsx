@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { PRICE_UNITS } from '@eayni/shared';
+import { OWN_PRICE_UNITS } from '@eayni/shared';
 import { patch, post } from '@/lib/api';
 import { localInputToIso } from '@/lib/dates';
 import { errorMessage } from '@/lib/errors';
@@ -209,7 +209,7 @@ function NewItemDialog({
           </Field>
           <Field label={t('sales.pricelist.unit')}>
             <Select value={v.unit} onChange={(e) => setV({ ...v, unit: e.target.value })}>
-              {PRICE_UNITS.map((u) => (
+              {OWN_PRICE_UNITS.map((u) => (
                 <option key={u} value={u}>
                   {t(`sales.pricelist.units.${u}`)}
                 </option>

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { PriceUnit, QuoteApprovalLevel, QuoteState } from '@eayni/shared';
+import type { PrcPriceKind, PriceUnit, QuoteApprovalLevel, QuoteState } from '@eayni/shared';
 import i18n from '@/i18n';
 import { get, type Paged } from '@/lib/api';
 import { isoDatesInText } from '@/lib/dates';
@@ -31,6 +31,7 @@ export interface QuoteLine {
   /** An item of Sales' price list, or `prcItemId` of Procurement's on a container sale (DECISIONS §51). */
   itemId?: string;
   prcItemId?: string;
+  prcKind?: PrcPriceKind;
   /** The price-list item's name, on lines made since R3 (DECISIONS §42 Q14). */
   itemNameAr?: string;
   descriptionAr: string;

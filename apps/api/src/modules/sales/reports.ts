@@ -298,7 +298,9 @@ const REPORTS: ReportDef[] = [
       plain('invoices', 'عدد الفواتير'),
     ],
     rows: async (c) => {
-      const mats = (await materialRows(c, await issuedInvoices(c))).filter((m) => m.itemId || m.kg);
+      // Every line is listed, by its name when it is on no item of Sales' list: a container, a delivery or a crane of
+      // Procurement's list, or a line Finance wrote. Left out, the report would not add up (DECISIONS §51).
+      const mats = await materialRows(c, await issuedInvoices(c));
       // Group units of one material together.
       const by = new Map<string, { material: string; kg: number; revenue: number; invoices: number }>();
       for (const m of mats) {

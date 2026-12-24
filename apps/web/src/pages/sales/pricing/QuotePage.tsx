@@ -54,6 +54,11 @@ export function QuotePage() {
     mailto: '',
   });
   const [error, setError] = useState<string>();
+  /** A dialog opened or closed starts without the message of the action before it. */
+  const show = (next: Mode) => {
+    setError(undefined);
+    setMode(next);
+  };
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ['sales'] });
     qc.invalidateQueries({ queryKey: ['finance'] });
@@ -79,6 +84,7 @@ export function QuotePage() {
     mutationFn: (orderId: string) => post(`/sales/quotes/orders/${orderId}/billing-request`, {}),
     onSuccess: () => {
       refresh();
+      setError(undefined);
       toast(t('sales.billing.sent'));
     },
     onError: (e) => setError(errorMessage(e)),
@@ -160,14 +166,16 @@ export function QuotePage() {
           })}
         </Alert>
       )}
+      {/* An action with no dialog — the submit, the direct sale, the billing request — says here why it was refused. */}
+      {mode === null && error && <Alert kind="error">{error}</Alert>}
       <div className="mt-3 flex flex-wrap gap-2">
         {d.canSubmit && (
           <Button onClick={() => act.mutate({ path: 'submit' })} loading={act.isPending}>
             {t('sales.quotes.submit')}
           </Button>
         )}
-        {d.canApprove && <Button onClick={() => setMode('approve')}>{t('sales.quotes.approve')}</Button>}
-        {d.canSend && <Button onClick={() => setMode('send')}>{t('sales.quotes.send')}</Button>}
+        {d.canApprove && <Button onClick={() => show('approve')}>{t('sales.quotes.approve')}</Button>}
+        {d.canSend && <Button onClick={() => show('send')}>{t('sales.quotes.send')}</Button>}
         {/* A direct sale whose discount needed approval: completed by its owner once approved (Q17). */}
         {d.canCompleteDirectSale && (
           <Button
@@ -177,9 +185,7 @@ export function QuotePage() {
             {t('sales.quotes.completeDirectSale')}
           </Button>
         )}
-        {d.canRespond && (
-          <Button onClick={() => setMode('respond')}>{t('sales.quotes.recordResponse')}</Button>
-        )}
+        {d.canRespond && <Button onClick={() => show('respond')}>{t('sales.quotes.recordResponse')}</Button>}
         {d.canRevise && (
           <Button variant="secondary" onClick={() => revise.mutate()} loading={revise.isPending}>
             {t('sales.quotes.revise')}
@@ -192,7 +198,7 @@ export function QuotePage() {
           {t('sales.quotes.customerDocument')}
         </Button>
         {!['accepted', 'cancelled'].includes(d.state) && (d.canEdit || d.canSend || d.canRespond) && (
-          <Button variant="secondary" onClick={() => setMode('cancel')}>
+          <Button variant="secondary" onClick={() => show('cancel')}>
             {t('sales.quotes.cancel')}
           </Button>
         )}
@@ -215,7 +221,7 @@ export function QuotePage() {
           d.canEdit &&
           d.containerSpec &&
           d.requestId && (
-            <Button variant="secondary" onClick={() => setMode('lines')}>
+            <Button variant="secondary" onClick={() => show('lines')}>
               {t('sales.quotes.sale.edit')}
             </Button>
           )
@@ -341,13 +347,13 @@ export function QuotePage() {
 
       {mode === 'lines' && d.requestId && (
         <ContainerSaleQuoteDialog
-          onClose={() => setMode(null)}
+          onClose={() => show(null)}
           requestId={d.requestId}
           customerId={d.customerId}
           quote={d}
         />
       )}
-      <Dialog open={mode === 'approve'} onClose={() => setMode(null)} title={t('sales.quotes.approve')}>
+      <Dialog open={mode === 'approve'} onClose={() => show(null)} title={t('sales.quotes.approve')}>
         {error && <Alert kind="error">{error}</Alert>}
         {internal && (
           <p className="text-sm text-slate-700">
@@ -375,7 +381,7 @@ export function QuotePage() {
         </FormActions>
       </Dialog>
 
-      <Dialog open={mode === 'send'} onClose={() => setMode(null)} title={t('sales.quotes.send')}>
+      <Dialog open={mode === 'send'} onClose={() => show(null)} title={t('sales.quotes.send')}>
         {error && <Alert kind="error">{error}</Alert>}
         {v.mailto ? (
           <div className="space-y-3 text-sm">
@@ -383,7 +389,7 @@ export function QuotePage() {
             <a
               href={v.mailto}
               className="inline-flex min-h-11 items-center rounded-lg bg-brand-700 px-4 text-white"
-              onClick={() => setTimeout(() => setMode(null), 500)}
+              onClick={() => setTimeout(() => show(null), 500)}
             >
               {t('sales.quotes.openMailClient')}
             </a>
@@ -403,7 +409,7 @@ export function QuotePage() {
               <Textarea rows={4} value={v.body} onChange={(e) => setV({ ...v, body: e.target.value })} />
             </Field>
             <FormActions>
-              <Button variant="secondary" onClick={() => setMode(null)}>
+              <Button variant="secondary" onClick={() => show(null)}>
                 {t('actions.cancel')}
               </Button>
               <Button
@@ -429,11 +435,7 @@ export function QuotePage() {
         )}
       </Dialog>
 
-      <Dialog
-        open={mode === 'respond'}
-        onClose={() => setMode(null)}
-        title={t('sales.quotes.recordResponse')}
-      >
+      <Dialog open={mode === 'respond'} onClose={() => show(null)} title={t('sales.quotes.recordResponse')}>
         {error && <Alert kind="error">{error}</Alert>}
         <div className="space-y-3">
           <Field label={t('sales.quotes.response')}>
@@ -468,7 +470,7 @@ export function QuotePage() {
             <Textarea rows={2} value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })} />
           </Field>
           <FormActions>
-            <Button variant="secondary" onClick={() => setMode(null)}>
+            <Button variant="secondary" onClick={() => show(null)}>
               {t('actions.cancel')}
             </Button>
             <Button
@@ -492,13 +494,13 @@ export function QuotePage() {
         </div>
       </Dialog>
 
-      <Dialog open={mode === 'cancel'} onClose={() => setMode(null)} title={t('sales.quotes.cancel')}>
+      <Dialog open={mode === 'cancel'} onClose={() => show(null)} title={t('sales.quotes.cancel')}>
         {error && <Alert kind="error">{error}</Alert>}
         <Field label={t('sales.requests.reason')} required>
           <Textarea rows={2} value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })} />
         </Field>
         <FormActions className="mt-3">
-          <Button variant="secondary" onClick={() => setMode(null)}>
+          <Button variant="secondary" onClick={() => show(null)}>
             {t('actions.cancel')}
           </Button>
           <Button

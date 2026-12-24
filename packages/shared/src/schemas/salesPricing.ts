@@ -10,6 +10,19 @@ import { SALES_SERVICE_TYPES } from './sales';
 export const PRICE_ITEM_KINDS = ['material', 'service'] as const;
 export const PRICE_UNITS = ['ton', 'kg', 'piece', 'visit', 'trip', 'month', 'contract', 'hour'] as const;
 export type PriceUnit = (typeof PRICE_UNITS)[number];
+/** The units of Procurement's list (DECISIONS §51): a container is a piece, a delivery or a crane a trip. */
+export const PRC_PRICE_UNITS = ['piece', 'trip'] as const satisfies readonly PriceUnit[];
+export const isPrcUnit = (unit: string): boolean => (PRC_PRICE_UNITS as readonly string[]).includes(unit);
+/** The units of Sales' own list: no «رحلة», because the deliveries and the cranes are Procurement's. */
+export const OWN_PRICE_UNITS = [
+  'ton',
+  'kg',
+  'piece',
+  'visit',
+  'month',
+  'contract',
+  'hour',
+] as const satisfies readonly PriceUnit[];
 export const PRICE_UNIT_AR: Record<PriceUnit, string> = {
   ton: 'طن',
   kg: 'كجم',
@@ -25,7 +38,7 @@ export const createPriceItemSchema = z.object({
   kind: z.enum(PRICE_ITEM_KINDS),
   nameAr: z.string().trim().min(2).max(120),
   category: z.string().trim().max(80).optional(),
-  unit: z.enum(PRICE_UNITS),
+  unit: z.enum(OWN_PRICE_UNITS),
   /** First price, valid from today unless given. */
   priceHalalas: z.number().int().min(0).optional(),
   validFrom: z.string().datetime({ offset: true }).optional(),

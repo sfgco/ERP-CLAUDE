@@ -225,6 +225,9 @@ function SaleLine({
       <legend className="px-1 text-sm font-semibold text-slate-700">
         {t(`sales.quotes.sale.source.${l.source}`)}
       </legend>
+      {l.gone && (
+        <p className="mb-2 text-sm text-amber-800">{t('sales.quotes.sale.gone', { name: l.gone })}</p>
+      )}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {l.source === 'container' && (
           <Field

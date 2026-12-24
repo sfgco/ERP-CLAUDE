@@ -1,5 +1,5 @@
 import { Schema, model, type InferSchemaType } from 'mongoose';
-import { PRICE_ITEM_KINDS, PRICE_UNITS } from '@eayni/shared';
+import { OWN_PRICE_UNITS, PRICE_ITEM_KINDS } from '@eayni/shared';
 
 /** قائمة الأسعار المركزية [SAL §7.1]: materials and services; the price itself lives in append-only entries. */
 const priceItemSchema = new Schema(
@@ -8,7 +8,7 @@ const priceItemSchema = new Schema(
     nameAr: { type: String, required: true },
     normalizedName: { type: String, required: true },
     category: { type: String, index: true },
-    unit: { type: String, enum: PRICE_UNITS, required: true },
+    unit: { type: String, enum: OWN_PRICE_UNITS, required: true },
     active: { type: Boolean, default: true },
     notes: { type: String },
     createdByUserId: { type: Schema.Types.ObjectId },

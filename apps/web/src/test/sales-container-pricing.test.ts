@@ -114,17 +114,24 @@ describe('a line of a container sale', () => {
       priceHalalas,
       active,
     });
-    expect(ownItems([item('visit'), item('piece'), item('ton', null), item('hour', 1, false)])).toEqual([
-      item('visit'),
-    ]);
+    expect(
+      ownItems([item('visit'), item('piece'), item('trip'), item('ton', null), item('hour', 1, false)]),
+    ).toEqual([item('visit')]);
   });
 
   it('a saved draft opens at today’s lowest, keeps a raised price above it, and shows an item no longer sold', () => {
     const drafts = draftsOf(prices, [
       line({ prcItemId: 'box', listPriceHalalas: 1_000_00, netUnitPriceHalalas: 1_000_00 }),
       line({ prcItemId: 'box', listPriceHalalas: 1_000_00, netUnitPriceHalalas: 1_500_00 }),
-      line({ prcItemId: 'big', unit: 'trip', listPriceHalalas: 100_00, netUnitPriceHalalas: 200_00 }),
+      line({
+        prcItemId: 'big',
+        prcKind: 'delivery',
+        unit: 'trip',
+        listPriceHalalas: 100_00,
+        netUnitPriceHalalas: 200_00,
+      }),
       line({ prcItemId: 'stopped', listPriceHalalas: 10_00, netUnitPriceHalalas: 10_00 }),
+      line({ prcItemId: 'gone', prcKind: 'crane', unit: 'trip', itemNameAr: 'رافعة — مدينة تجريبية' }),
       line({ itemId: 'visit', unit: 'visit', discountPercentBp: 250 }),
       line({ itemId: 'old-container', unit: 'piece' }),
     ]);
@@ -133,10 +140,35 @@ describe('a line of a container sale', () => {
       ['container', 'box', '', '1500.00', ''],
       ['delivery', 'big', 'سيارة تجريبية كبيرة', '900.00', ''],
       ['container', '', '', '', ''],
+      ['crane', '', '', '', ''],
       ['own', 'visit', '', '', '2.5'],
       ['container', '', '', '', ''],
     ]);
     expect(issueOf(prices, drafts[3]!)).toBe('item');
+    expect(drafts.map((d) => d.gone)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      'بند',
+      'رافعة — مدينة تجريبية',
+      undefined,
+      'بند',
+    ]);
+    expect(pickItem(prices, drafts[4]!, 'crane').gone).toBeUndefined();
+  });
+
+  it('a description written for the line goes back with it, and not with another item', () => {
+    const [own, box2] = draftsOf(prices, [
+      line({ itemId: 'visit', unit: 'visit', itemNameAr: 'زيارة', descriptionAr: 'زيارة مسائية' }),
+      line({ prcItemId: 'box', prcKind: 'container', itemNameAr: 'حاوية', descriptionAr: 'للفرع الثاني' }),
+    ]);
+    expect(salePayload(prices, [own!, box2!])).toEqual([
+      { itemId: 'visit', quantity: 2, descriptionAr: 'زيارة مسائية' },
+      { prcItemId: 'box', quantity: 2, descriptionAr: 'للفرع الثاني' },
+    ]);
+    expect(salePayload(prices, [pickItem(prices, box2!, 'box')])).toEqual([
+      { prcItemId: 'box', quantity: 2 },
+    ]);
   });
 });
 
@@ -168,13 +200,26 @@ describe('the form', () => {
   it('offers only the routes of the chosen vehicle, and the lowest price beside the field', () => {
     const html = form({
       lines: [
-        line({ prcItemId: 'big', unit: 'trip', listPriceHalalas: 900_00, netUnitPriceHalalas: 955_00 }),
+        line({
+          prcItemId: 'big',
+          prcKind: 'delivery',
+          unit: 'trip',
+          listPriceHalalas: 900_00,
+          netUnitPriceHalalas: 955_00,
+        }),
       ],
     });
     expect(html).toContain('من الرياض إلى جدة');
     expect(html).not.toContain('من الرياض إلى القصيم');
     expect(html).toContain('value="955.00"');
     expect(html).toContain(words.priceHint.replace('{{min}}', '900.00'));
+  });
+
+  it('names an item no longer sold above its line', () => {
+    const html = form({
+      lines: [line({ prcItemId: 'stopped', prcKind: 'container', itemNameAr: 'حاوية قديمة' })],
+    });
+    expect(html).toContain(words.gone.replace('{{name}}', 'حاوية قديمة'));
   });
 });
 

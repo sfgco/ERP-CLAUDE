@@ -1,5 +1,5 @@
 import { Schema, model, type InferSchemaType } from 'mongoose';
-import { QUOTE_APPROVAL_LEVELS, QUOTE_STATES, SALES_ORDER_STATES } from '@eayni/shared';
+import { PRC_PRICE_KINDS, QUOTE_APPROVAL_LEVELS, QUOTE_STATES, SALES_ORDER_STATES } from '@eayni/shared';
 
 /**
  * عرض السعر [SAL §3 م2–م3, §7.2, §7.3]: lines taken from the price list with the list price snapshotted, discounts and
@@ -19,6 +19,8 @@ const quoteLineSchema = new Schema(
       },
     },
     prcItemId: { type: Schema.Types.ObjectId, ref: 'PrcPriceItem' },
+    /** Its kind there: an item stopped since is still opened as what it was. */
+    prcKind: { type: String, enum: PRC_PRICE_KINDS },
     /** The price-list item's name, kept on new lines (R3, DECISIONS §42 Q14): the document prints it over the line's text. */
     itemNameAr: { type: String },
     descriptionAr: { type: String, required: true },

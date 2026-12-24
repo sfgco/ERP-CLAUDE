@@ -21,6 +21,7 @@ export interface RequestRow {
   customerId: string;
   customerName?: string;
   customerNumber?: string;
+  opportunityId?: string;
   ownerUserId: string;
   ownerName?: string;
   dueAt?: string;

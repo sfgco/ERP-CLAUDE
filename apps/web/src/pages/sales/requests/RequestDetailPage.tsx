@@ -1513,6 +1513,7 @@ function SaleQuotes({ r }: { r: RequestDetail }) {
           onClose={() => setOpen(false)}
           requestId={r._id}
           customerId={r.customerId}
+          opportunityId={r.opportunityId}
           count={typeof r.details.count === 'number' ? r.details.count : undefined}
         />
       )}

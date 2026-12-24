@@ -6,8 +6,10 @@ import {
   SALES_CODING_DOCUMENT_TYPES,
   VAT_RATE_BP,
   CONTAINER_SPEC_KEYS,
+  isPrcUnit,
   type CreateQuoteInput,
   type DirectSaleInput,
+  type PrcPriceKind,
   type QuoteApprovalLevel,
   type QuoteLineInput,
 } from '@eayni/shared';
@@ -58,6 +60,8 @@ export interface ComputedLine {
   itemId?: string;
   /** A container, a delivery or a crane of Procurement's list (DECISIONS §51). */
   prcItemId?: string;
+  /** Its kind there, so an item stopped since is still opened as what it was. */
+  prcKind?: PrcPriceKind;
   itemNameAr: string;
   descriptionAr: string;
   unit: string;
@@ -76,13 +80,13 @@ export interface ComputedLine {
 const NEEDS_CONTAINER_SALE =
   'أصناف قائمة المشتريات لعروض بيع الحاويات؛ أنشئ العرض من طلب بيع الحاويات';
 const CONTAINER_FROM_PRC =
-  'في بيع الحاويات تُختار الحاوية من قائمة المشتريات بأقل سعر بيع، لا من قائمة أسعار المبيعات';
+  'في بيع الحاويات تُختار الحاوية والتوصيل والرافعة من قائمة المشتريات بأقل سعر بيع، لا من قائمة أسعار المبيعات';
 const misfit = (line: { prc: boolean; unit: string }, containerSale: boolean): string | null =>
   line.prc
     ? containerSale
       ? null
       : NEEDS_CONTAINER_SALE
-    : containerSale && line.unit === 'piece'
+    : containerSale && isPrcUnit(line.unit)
       ? CONTAINER_FROM_PRC
       : null;
 /** Why an item of Procurement's list cannot be sold at this price; null when it can. */
@@ -130,6 +134,7 @@ export async function computeLines(lines: QuoteLineInput[], requestId?: unknown)
       const lineTotal = net * l.quantity;
       out.push({
         prcItemId: l.prcItemId,
+        prcKind: item!.kind,
         itemNameAr: item!.nameAr,
         descriptionAr: l.descriptionAr ?? item!.nameAr,
         unit: item!.unit,
@@ -443,6 +448,12 @@ export async function createQuote(
 export async function updateQuote(req: AuthedRequest, id: string, input: Partial<CreateQuoteInput>) {
   const { q } = await loadFor(req, id, 'edit');
   if (q.state !== 'draft') throw conflict('يُعدَّل العرض وهو مسودة فقط؛ أنشئ نسخة جديدة بعد الإرسال');
+  // A direct sale has no request (DECISIONS §42 Q17): linked to a container sale it would sell Procurement's items
+  // without the checks of the submit and the send (DECISIONS §51).
+  if (q.directSale && input.requestId)
+    throw badRequest('البيع المباشر لا يُربط بطلب؛ أنشئ العرض من الطلب نفسه', [
+      { path: 'requestId', message: 'لا يُربط البيع المباشر بطلب' },
+    ]);
   const set: Record<string, unknown> = {};
   if (input.opportunityId !== undefined || input.requestId !== undefined) {
     await validateLinks(
@@ -600,7 +611,10 @@ export async function getQuote(req: AuthedRequest, id: string) {
     (myLevels.includes(q.approval?.requiredLevel ?? 'none') || codes.includes('executive')) &&
     String(q.ownerUserId) !== String(req.auth.user._id) &&
     String(q.createdByUserId ?? '') !== String(req.auth.user._id);
-  const isOwner = String(q.ownerUserId) === String(req.auth.user._id) || isManagerScope(eff.scope);
+  // The actions below are writes: they follow the `edit` permission the API checks on each, not who may read the quote.
+  const editEff = await permissionOn(req, 'sales.quotes', 'edit');
+  const mayEdit =
+    !!editEff && !!(await Quote.exists({ _id: q._id, deletedAt: null, ...scopeFilter(req, editEff) }));
   const rejectionReasons = await getSetting('sales.quoteRejectionReasons');
   return serialize(req, q.toObject() as never, eff, {
     ownerName: names.get(String(q.ownerUserId)) ?? '',
@@ -618,18 +632,18 @@ export async function getQuote(req: AuthedRequest, id: string) {
           invoiceIds: order.invoiceIds,
           // «طلب فوترة» [FIN §7; DECISIONS §30 Q3]: the owner may tell Finance the order is ready to invoice.
           billingRequest: order.billingRequest?.at ? order.billingRequest : null,
-          canRequestBilling: isOwner && ['open', 'partially_invoiced'].includes(order.state),
+          canRequestBilling: mayEdit && ['open', 'partially_invoiced'].includes(order.state),
         }
       : null,
     files,
-    canEdit: isOwner && q.state === 'draft',
-    canSubmit: isOwner && q.state === 'draft',
+    canEdit: mayEdit && q.state === 'draft',
+    canSubmit: mayEdit && q.state === 'draft',
     canApprove,
-    canSend: isOwner && !q.directSale && q.state === 'approved',
-    canRespond: isOwner && (q.state === 'sent' || q.state === 'negotiating'),
-    canRevise: isOwner && !q.directSale && ['sent', 'negotiating', 'rejected'].includes(q.state),
+    canSend: mayEdit && !q.directSale && q.state === 'approved',
+    canRespond: mayEdit && (q.state === 'sent' || q.state === 'negotiating'),
+    canRevise: mayEdit && !q.directSale && ['sent', 'negotiating', 'rejected'].includes(q.state),
     // A direct sale whose discount needed approval is completed by its owner once approved (Q17).
-    canCompleteDirectSale: isOwner && !!q.directSale && q.state === 'approved',
+    canCompleteDirectSale: mayEdit && !!q.directSale && q.state === 'approved',
     // R4 (Q52): the container sale's specification above the lines — the request's until sent, the quote's own after.
     containerSpec: await specOf(q),
     rejectionReasons,
@@ -826,6 +840,8 @@ export async function decideQuote(
   )
     throw forbidden('لا يجوز لمن أعدّ العرض اعتماده');
   if (decision === 'reject' && !note?.trim()) throw badRequest('سبب الرفض مطلوب');
+  if (decision === 'approve')
+    await assertPrcPrices(q, 'ارفض الاعتماد مع السبب ليعدّل المندوب البنود بالسعر الجديد');
   if (decision === 'approve')
     await approveWithCode(
       q,
@@ -1360,6 +1376,9 @@ export async function reviseQuote(req: AuthedRequest, id: string) {
     l.netUnitPriceHalalas > (sellable.get(String(l.prcItemId))?.minHalalas ?? 0)
       ? { unitPriceHalalas: l.netUnitPriceHalalas }
       : {};
+  /** A description of its own is kept; the item's name is read again, because Procurement may have corrected it. */
+  const described = (l: QuoteDoc['lines'][number]) =>
+    l.descriptionAr && l.descriptionAr !== l.itemNameAr ? { descriptionAr: l.descriptionAr } : {};
   const created = await createQuote(
     req,
     {
@@ -1375,7 +1394,7 @@ export async function reviseQuote(req: AuthedRequest, id: string) {
         l.prcItemId
           ? {
               prcItemId: String(l.prcItemId),
-              descriptionAr: l.descriptionAr,
+              ...described(l),
               quantity: l.quantity,
               ...raised(l),
             }
@@ -1440,6 +1459,7 @@ export async function completeDirectSale(req: AuthedRequest, id: string, input: 
   const { q } = await loadFor(req, id, 'edit');
   if (!q.directSale) throw conflict('هذا العرض ليس بيعاً مباشراً');
   if (q.state !== 'approved') throw conflict('يُتمّ البيع المباشر بعد اعتماد العرض');
+  await assertPrcPrices(q, 'ألغِ هذا العرض وأنشئ عرضاً من طلب بيع الحاويات');
   const validUntil = q.validUntil ?? new Date(Date.now() + q.validityDays * 86_400_000);
   await moveState(q, 'approved', 'sent', { sentVia: 'direct', validUntil });
   await logAndAudit(q, 'direct_sale', 'approved', 'sent', req, input.note);
