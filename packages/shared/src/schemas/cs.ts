@@ -357,6 +357,8 @@ export const CS_SHARE_KIND_AR: Record<CsShareKind, string> = {
   complaints: 'الشكاوى والمشكلات السابقة وحالة معالجتها',
   sales_log: 'سجل تواصل المبيعات (التاريخ والوسيلة والموظف فقط)',
 };
+/** QA owner FLW-15 [DECISIONS §50]: how the customer file names a field visit Operations made on a Customer Service transfer. */
+export const CS_FILE_TRANSFER_AR = 'تحويل من خدمة العملاء';
 export const CS_SHARE_LEVELS = ['none', 'agent', 'manager'] as const;
 export type CsShareLevel = (typeof CS_SHARE_LEVELS)[number];
 export const csSharePolicySchema = z.record(z.enum(CS_SHARE_KINDS), z.object({ view: z.enum(CS_SHARE_LEVELS), send: z.enum(CS_SHARE_LEVELS) }).strict());

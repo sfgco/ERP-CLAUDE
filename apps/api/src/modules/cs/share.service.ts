@@ -2,6 +2,7 @@ import {
   CS_SHARE_KINDS,
   CS_SHARE_KIND_AR,
   CS_CHANNEL_AR,
+  CS_FILE_TRANSFER_AR,
   COMMUNICATION_METHOD_AR,
   MKT_SEGMENTS,
   MKT_SEGMENT_AR,
@@ -26,10 +27,10 @@ import { csAddContact, csCustomerBase, csListCustomers, csSalesLogMeta, setCusto
 import { certificatesForShare as salesCertificates, contractFileForShare, contractsForShare, requestsForShare } from '../sales/share';
 import { invoiceFileForShare, lastInvoiceForShare } from '../finance/share';
 import { certificatesForShare as susCertificates, weightsForShare, weightsTotalForShare } from '../sustainability/share';
-import { transferWeightsForShare } from '../ops/share';
+import { transferVisitsForShare, transferWeightsForShare } from '../ops/share';
 import { OID, dayEnd, dayStart, logEvent, perm, wide } from './access';
 import { listConversations, reach } from './conversations.service';
-import { CsConversation, CsMessage, CsShareLog } from './model';
+import { CsConversation, CsMessage, CsShareLog, CsTransfer } from './model';
 
 /**
  * «قاعدة بيانات العميل وإتاحة المعلومات لخدمة العملاء» [CS §6.6; DECISIONS §27 Q3]. Customer Service reads the data of
@@ -58,6 +59,38 @@ async function log(req: AuthedRequest, e: { customerId: unknown; action: 'view' 
   await recordAudit(actorFrom(req), { action: e.action === 'view' ? 'view' : e.action === 'download' ? 'download' : 'send', resource: 'cs.share', resourceId: String(e.recordId ?? e.customerId), sensitive: true, meta: { customerId: String(e.customerId), dataKind: e.dataKind, channel: e.channel } });
 }
 
+/**
+ * «طلبات الجمع السابقة والحالية»، «آخر زيارة ميدانية ونتيجتها»، «حالة الطلب أو الخدمة» [CS §6.6]: the customer's Sales
+ * requests, and — QA owner FLW-15 [DECISIONS §50] — the field visits Operations made on his Customer Service transfers
+ * to it, read from Operations' own read function (`ops/share.ts`) for this customer's transfers only. One row per visit,
+ * in the Sales rows' shape: «تحويل من خدمة العملاء» and the transfer's topic and number, the visit's state as its result
+ * (OPS §2.4), its date, its execution date when it took place, and the kilograms recorded on it. The latest first.
+ */
+async function requestsOf(customerId: string, fromSales: Awaited<ReturnType<typeof requestsForShare>>) {
+  const transfers = await CsTransfer.find({ customerId, toDepartmentCode: 'ops', deletedAt: null }).select('number topic').lean();
+  const visits = await transferVisitsForShare(transfers.map((t) => t._id));
+  const topics = new Map(transfers.map((t) => [String(t._id), t]));
+  const fromTransfers = visits.map((v) => ({
+    _id: v._id,
+    number: topics.get(v.transferId)?.number ?? v.transferNumber,
+    type: 'cs_transfer',
+    typeAr: CS_FILE_TRANSFER_AR,
+    title: topics.get(v.transferId)?.topic ?? '',
+    createdAt: v.createdAt,
+    stateAr: v.stateAr,
+    closed: !v.open,
+    visitAt: v.scheduledStart,
+    completedAt: v.finishedAt,
+    weightKg: v.weightKg,
+    closingOutcome: null,
+    visitNumber: v.number,
+    visitTypeAr: v.typeAr,
+  }));
+  // Both lists are the newest first; merged by the same date, the Sales rows keep their order.
+  const time = (d: unknown) => (d ? new Date(d as Date).getTime() : 0);
+  return [...fromSales, ...fromTransfers].sort((a, b) => time(b.createdAt) - time(a.createdAt));
+}
+
 // ------------------------------------------------------------------------------------------------
 // The customer file with the data the caller may see [CS §6.6 steps 1–4]
 // ------------------------------------------------------------------------------------------------
@@ -81,9 +114,11 @@ export async function getCustomerFile(req: AuthedRequest, id: string) {
     data.lastInvoice = invoice ? { ...invoice, canDownload: can('invoice_file') && invoice.hasFile, canSend: can('invoice_file', 'send') && invoice.hasFile } : null;
     if (invoice) await log(req, { customerId: id, action: 'view', dataKind: 'invoice', recordType: 'invoice', recordId: invoice._id, recordNumber: invoice.number });
   }
-  if (can('requests')) data.requests = await requestsForShare(id);
+  const salesRequests = can('requests') || can('weights') ? await requestsForShare(id) : [];
+  if (can('requests')) data.requests = await requestsOf(id, salesRequests);
   if (can('weights')) {
-    const fromSales = ((data.requests as Awaited<ReturnType<typeof requestsForShare>> | undefined) ?? (await requestsForShare(id))).filter((r) => r.weightKg).map((r) => ({ _id: r._id, number: r.number, receivedOn: r.completedAt, sourceLabel: r.typeAr, totalKg: r.weightKg as number, lines: [] as { materialName: string; weightKg: number }[] }));
+    // The Sales requests' own weights; the transfers' come from the weights store below (never counted twice).
+    const fromSales = salesRequests.filter((r) => r.weightKg).map((r) => ({ _id: r._id, number: r.number, receivedOn: r.completedAt, sourceLabel: r.typeAr, totalKg: r.weightKg as number, lines: [] as { materialName: string; weightKg: number }[] }));
     // QA-f FLW-14: and what Operations collected on the requests Customer Service transferred for this customer. The rows
     // are the latest first; the total is of every row of the weights store, not only of those listed.
     const [fromSus, susKg, fromTransfers] = await Promise.all([weightsForShare(customer.partyId), weightsTotalForShare(customer.partyId), transferWeightsForShare(id)]);

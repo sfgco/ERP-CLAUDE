@@ -238,6 +238,12 @@ export function CsCustomerPage() {
                       </div>
                       <div className="text-xs text-slate-500">
                         <span className="tabular">{r.number}</span>
+                        {r.visitNumber && (
+                          <>
+                            {` · ${t('cs.share.visitOf', { type: r.visitTypeAr ?? '' })} `}
+                            <span className="tabular">{r.visitNumber}</span>
+                          </>
+                        )}
                         {r.visitAt && ` · ${t('cs.share.visitAt')}: ${formatDateTime(r.visitAt)}`}
                         {r.completedAt && ` · ${t('cs.share.completedAt')}: ${formatDate(r.completedAt)}`}
                         {r.weightKg ? ` · ${kg(r.weightKg)} ${t('cs.share.kg')}` : ''}
