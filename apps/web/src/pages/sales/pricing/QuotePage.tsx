@@ -216,7 +216,7 @@ export function QuotePage() {
         )}
         <p className="mt-2 text-xs text-slate-500">{t('sales.quotes.netOnlyHint')}</p>
       </Card>
-      {/* «الخصم والاعتماد» [DECISIONS §52 أ]: the discount, its reason, who approved it and when. */}
+      {/* The discount-and-approval block [DECISIONS §52 a]: the discount, its reason, who approved it and when. */}
       <DiscountApprovalBlock approval={d.discountApproval} />
       <div className="mt-3 grid gap-3 lg:grid-cols-2">
         <Card title={t('sales.quotes.details')}>

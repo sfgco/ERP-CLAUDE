@@ -62,7 +62,7 @@ export function PriceListPage() {
       />
       {m && (
         <Card title={t('sales.pricelist.matrixTitle')} className="mb-3">
-          {/* DECISIONS §52 أ (قرار المالك): every discount is the executive's; the limits no longer lower the level. */}
+          {/* DECISIONS §52 a (the owner's decision): every discount is the executive's; the limits no longer lower the level. */}
           <Alert kind="info">{t('sales.discountApproval.rule')}</Alert>
           <p className="mt-1 text-xs text-slate-500">{t('sales.pricelist.matrixHint')}</p>
         </Card>

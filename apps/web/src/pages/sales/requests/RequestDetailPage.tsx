@@ -167,7 +167,7 @@ export function RequestDetailPage() {
           </div>
         </Card>
       )}
-      {/* «الخصم والاعتماد» of the request's quotes, read from each quote [SAL §7.2; DECISIONS §52 أ]. */}
+      {/* The discount-and-approval block of the request's quotes, read from each quote [SAL §7.2; DECISIONS §52 a]. */}
       <RequestDiscountApprovals requestId={r._id} />
 
       <div className="mt-3 grid gap-3 lg:grid-cols-2">
