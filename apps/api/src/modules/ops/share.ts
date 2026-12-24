@@ -1,5 +1,6 @@
 import { Types } from 'mongoose';
-import { OPS_OPEN_VISIT_STATES, OPS_VISIT_STATE_AR, OPS_VISIT_TYPE_AR, type OpsVisitState, type OpsVisitType } from '@eayni/shared';
+import { isCalendarDay, OPS_OPEN_VISIT_STATES, OPS_VISIT_STATE_AR, OPS_VISIT_TYPE_AR, type OpsVisitState, type OpsVisitType } from '@eayni/shared';
+import { riyadhDayStartOf } from '../../core/dates/businessDays';
 import type { AuthedRequest } from '../../core/http/context';
 import { OpsContainer, OpsJob, OpsVisit } from './model';
 import { WeightReceipt } from './weights/model';
@@ -108,6 +109,6 @@ export async function transferActivity(transferIds: readonly unknown[]): Promise
   return [
     ...visits.map((v) => ({ transferId: String(v._id), at: v.at, kind: 'ops_completed' as const })),
     // The start of that Riyadh day.
-    ...receipts.filter((r) => /^\d{4}-\d{2}-\d{2}$/.test(r.day ?? '')).map((r) => ({ transferId: String(r._id), at: new Date(`${r.day}T00:00:00+03:00`), kind: 'weights' as const })),
+    ...receipts.filter((r) => isCalendarDay(r.day ?? '')).map((r) => ({ transferId: String(r._id), at: riyadhDayStartOf(r.day), kind: 'weights' as const })),
   ];
 }
