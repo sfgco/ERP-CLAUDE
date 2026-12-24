@@ -11,3 +11,4 @@ import './modules/finance/print';
 import './modules/hr/print';
 import './modules/it/print';
 import './modules/sales/print';
+import './modules/procurement/print';
