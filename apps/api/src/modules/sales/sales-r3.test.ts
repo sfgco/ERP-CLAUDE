@@ -218,6 +218,7 @@ describe('Sales R3 — the quote document and the direct sale [SAL §7.2, §7.3;
       customerId,
       lines: [{ itemId: cardboardId, quantity: 10, discountPercentBp: 300, descriptionAr: 'كرتون مضغوط' }],
       notesForCustomer: 'التسليم خلال أسبوع',
+      discountReason: 'سبب تجريبي داخلي',
     });
     expect(q.status, JSON.stringify(q.body)).toBe(201);
     // The item's name is kept on the new line beside its text.
@@ -256,6 +257,7 @@ describe('Sales R3 — the quote document and the direct sale [SAL §7.2, §7.3;
     // Net unit price only (60,000 − 3% = 58,200 a ton): no discount column, no list price.
     expect(html).toContain('58,200');
     expect(html).not.toMatch(/خصم|Discount|60,000/);
+    expect(html).not.toContain('سبب تجريبي داخلي'); // the reason is internal (DECISIONS §52 أ)
   });
 
   it("the logo in the documents is the web app's committed lockup, byte for byte", () => {
@@ -298,13 +300,16 @@ describe('Sales R3 — the quote document and the direct sale [SAL §7.2, §7.3;
     await setSetting('sales.discountLimitBp', { rep: 500, manager: 1500 }, SYSTEM_ACTOR);
     const r = await as(t.reem).post(`/sales/customers/${customerId}/direct-sale`, {
       lines: [{ itemId: cardboardId, quantity: 1, discountPercentBp: 1000 }],
+      discountReason: 'سبب تجريبي',
     });
     expect(r.status, JSON.stringify(r.body)).toBe(201);
     expect(r.body.completed).toBe(false);
     expect(r.body.quote.state).toBe('pending_approval');
     const id = r.body.quote._id as string;
     expect((await as(t.reem).post(`/sales/quotes/${id}/direct-sale/complete`)).status).toBe(409);
-    expect((await as(t.mgr).post(`/sales/quotes/${id}/approve`, { note: 'عميل منتظم' })).status).toBe(200);
+    // Every discount is the executive's (DECISIONS §52 أ): the Sales manager may not approve it, even within his old limit.
+    expect((await as(t.mgr).post(`/sales/quotes/${id}/approve`, { note: 'عميل منتظم' })).status).toBe(403);
+    expect((await as(t.ceo).post(`/sales/quotes/${id}/approve`, { note: 'عميل منتظم' })).status).toBe(200);
     const page = await as(t.reem).get(`/sales/quotes/${id}`);
     expect(page.body.canCompleteDirectSale).toBe(true);
     // Sent to nobody: there is no «إرسال» on a direct sale.

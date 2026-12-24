@@ -4,6 +4,7 @@ import i18n from '@/i18n';
 import { get, type Paged } from '@/lib/api';
 import { isoDatesInText } from '@/lib/dates';
 import { labelOf } from '@/lib/labels';
+import type { DiscountApproval } from './_discount';
 
 export interface PriceItemRow {
   _id: string;
@@ -81,6 +82,9 @@ export interface QuoteRow {
   salesOrderId?: string;
   notesForCustomer?: string;
   internalNotes?: string;
+  /** «الخصم والاعتماد» [DECISIONS §52 أ]: internal — absent for a reader the API keeps the internal fields from. */
+  discountReason?: string | null;
+  discountApproval?: DiscountApproval;
   attachmentIds: string[];
   documentAttachmentId?: string;
   /** «بيع مباشر» from the customer file (Q17): never sent; completed into an order and a billing request. */

@@ -25,6 +25,7 @@ import { useToast } from '@/shared/ui/Toast';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { openSignedUrl } from '@/lib/download';
 import { sar } from '../../hr/_data';
+import { DiscountApprovalBlock } from './DiscountApprovalBlock';
 import { CONTAINER_SPEC_FIELDS, quoteTone, useQuote } from './_data';
 import { QuoteLinesTable } from './QuoteLinesTable';
 import { TAP } from '../_mobile';
@@ -113,8 +114,8 @@ export function QuotePage() {
           <>
             <Badge tone={quoteTone[d.state]}>{d.stateAr}</Badge>
             {d.directSale && <Badge tone="brand">{t('sales.quotes.directSaleBadge')}</Badge>}
-            {d.approval?.limitsUnset && ['draft', 'pending_approval'].includes(d.state) && (
-              <Badge tone="amber">{t('sales.quotes.limitsUnset')}</Badge>
+            {d.discountApproval?.state === 'awaiting_executive' && (
+              <Badge tone="amber">{t('sales.discountApproval.awaitingShort')}</Badge>
             )}
           </>
         }
@@ -215,6 +216,8 @@ export function QuotePage() {
         )}
         <p className="mt-2 text-xs text-slate-500">{t('sales.quotes.netOnlyHint')}</p>
       </Card>
+      {/* «الخصم والاعتماد» [DECISIONS §52 أ]: the discount, its reason, who approved it and when. */}
+      <DiscountApprovalBlock approval={d.discountApproval} />
       <div className="mt-3 grid gap-3 lg:grid-cols-2">
         <Card title={t('sales.quotes.details')}>
           <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
@@ -330,7 +333,8 @@ export function QuotePage() {
         {internal && (
           <p className="text-sm text-slate-700">
             {t('sales.quotes.maxDiscount', { pct: ((d.maxDiscountBp ?? 0) / 100).toFixed(1) })}
-            {d.approval?.limitsUnset && ` — ${t('sales.quotes.limitsUnset')}`}
+            {d.discountApproval?.reason &&
+              ` — ${t('sales.discountApproval.reason')}: ${d.discountApproval.reason}`}
           </p>
         )}
         <Field label={t('sales.requests.note')}>
