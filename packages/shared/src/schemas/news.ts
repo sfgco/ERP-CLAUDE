@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { objectIdSchema, strictDateSchema } from './common';
+import { objectIdSchema, strictDateSchema, partialAr } from './common';
 
 /** News & circulars [EP §12]: draft → (approval) → published → archived. */
 export const NEWS_STATES = ['draft', 'pending_approval', 'published', 'rejected', 'archived'] as const;
@@ -24,7 +24,7 @@ export const createNewsSchema = z.object({
   kind: z.enum(NEWS_KINDS).optional(),
 });
 export type CreateNewsInput = z.infer<typeof createNewsSchema>;
-export const updateNewsSchema = createNewsSchema.partial();
+export const updateNewsSchema = createNewsSchema.apply(partialAr);
 export const newsDecisionSchema = z.object({
   approve: z.boolean(),
   reason: z.string().trim().max(1000).optional(),

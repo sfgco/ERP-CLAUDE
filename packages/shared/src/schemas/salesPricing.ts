@@ -1,6 +1,14 @@
 import { z } from 'zod';
 import { contractClassificationSchema } from './salesCoding';
-import { calendarDaySchema, emailSchema, objectIdSchema, paginationSchema, riyadhDaySchema } from './common';
+import {
+  calendarDaySchema,
+  emailSchema,
+  objectIdSchema,
+  paginationSchema,
+  riyadhDaySchema,
+  partialAr,
+  dateTimeAr,
+} from './common';
 import { SALES_SERVICE_TYPES } from './sales';
 import { discountReasonSchema } from './salesDiscount';
 
@@ -27,7 +35,7 @@ export const createPriceItemSchema = z.object({
   unit: z.enum(PRICE_UNITS),
   /** First price, valid from today unless given. */
   priceHalalas: z.number().int().min(0).optional(),
-  validFrom: z.string().datetime({ offset: true }).optional(),
+  validFrom: z.string().apply(dateTimeAr).optional(),
   notes: z.string().trim().max(500).optional(),
 });
 export const updatePriceItemSchema = z.object({
@@ -39,7 +47,7 @@ export const updatePriceItemSchema = z.object({
 /** A new price is a new append-only entry with its own valid-from date [SAL §7.1, golden rule 3]. */
 export const addPriceEntrySchema = z.object({
   priceHalalas: z.number().int().min(0),
-  validFrom: z.string().datetime({ offset: true }).optional(),
+  validFrom: z.string().apply(dateTimeAr).optional(),
   note: z.string().trim().max(500).optional(),
 });
 /** Weekly market price, entered by an authorized user (Q6 default: manual) [SAL §3 م2, §7.1]. */
@@ -127,7 +135,7 @@ export const CUSTOMER_CONTRACT_STATE_ORDER = [
 export function customerContractState(states: readonly string[]): (typeof CONTRACT_STATES)[number] | null {
   return CUSTOMER_CONTRACT_STATE_ORDER.find((s) => states.includes(s)) ?? null;
 }
-export const updateQuoteSchema = createQuoteSchema.omit({ customerId: true }).partial();
+export const updateQuoteSchema = createQuoteSchema.omit({ customerId: true }).apply(partialAr);
 export const quoteDecisionSchema = z.object({ note: z.string().trim().max(1000).optional() });
 export const quoteSendSchema = z.object({
   to: z.array(emailSchema).min(1).max(10),
@@ -212,7 +220,7 @@ export const contractItemSchema = z.object({
   agreedPriceHalalas: z.number().int().min(0).optional(),
 });
 export const scheduleEntrySchema = z.object({
-  plannedAt: z.string().datetime({ offset: true }),
+  plannedAt: z.string().apply(dateTimeAr),
   kind: z.enum(SCHEDULE_KINDS),
   note: z.string().trim().max(300).optional(),
 });
@@ -234,7 +242,7 @@ export const createContractSchema = z.object({
 });
 export const updateContractSchema = createContractSchema
   .omit({ customerId: true, renewalOf: true })
-  .partial();
+  .apply(partialAr);
 /** Quantities delivered / collected on a done schedule entry, per contract item (matched by itemId, else by description); they feed the period invoice [SAL §7.3, §7.4]. */
 export const scheduleQuantitySchema = z.object({
   itemId: objectIdSchema.optional(),
@@ -244,7 +252,7 @@ export const scheduleQuantitySchema = z.object({
 export const scheduleStatusSchema = z.object({
   status: z.enum(SCHEDULE_STATUSES),
   note: z.string().trim().max(300).optional(),
-  doneAt: z.string().datetime({ offset: true }).optional(),
+  doneAt: z.string().apply(dateTimeAr).optional(),
   quantities: z.array(scheduleQuantitySchema).max(100).optional(),
 });
 export const certificateSendSchema = z.object({
@@ -318,7 +326,7 @@ export const registerInvoiceSchema = invoiceSourceSchema.and(
     kind: z.enum(INVOICE_KINDS).default('tax'),
     /** Number of the invoice issued in the current accounting system (option A). */
     externalNumber: z.string().trim().min(1).max(60),
-    issueDateTime: z.string().datetime({ offset: true }),
+    issueDateTime: z.string().apply(dateTimeAr),
     dueDate: dateOnly,
     /** Actual lines / totals of the issued invoice; omitted → the prefilled ones. A difference needs a reason. */
     lines: z.array(invoiceLineInputSchema).min(1).max(200).optional(),
@@ -338,7 +346,7 @@ export const PAYMENT_METHOD_AR: Record<(typeof PAYMENT_METHODS)[number], string>
 };
 export const recordPaymentSchema = z.object({
   amountHalalas: z.number().int().min(1),
-  paidAt: z.string().datetime({ offset: true }).optional(),
+  paidAt: z.string().apply(dateTimeAr).optional(),
   method: z.enum(PAYMENT_METHODS).default('bank_transfer'),
   reference: z.string().trim().max(120).optional(),
   proofAttachmentId: objectIdSchema.optional(),

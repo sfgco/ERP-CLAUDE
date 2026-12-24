@@ -1,4 +1,4 @@
-import { OPS_MANAGER_SETTINGS, SETTING_DEFINITIONS, normalizeArabic, type OpsReportArea, type OpsTeamInput, type SettingKey } from '@eayni/shared';
+import { OPS_MANAGER_SETTINGS, SETTING_DEFINITIONS, normalizeArabic, type OpsReportArea, type OpsTeamInput, type SettingKey, zodIssues } from '@eayni/shared';
 import type { AuthedRequest } from '../../core/http/context';
 import { actorFrom } from '../../core/http/context';
 import { badRequest, forbidden, notFound } from '../../core/http/errors';
@@ -70,7 +70,7 @@ export async function setOpsSetting(req: AuthedRequest, key: string, value: unkn
   await assertManager(req, 'إعدادات القسم لمدير التشغيل');
   if (!MANAGER_KEYS.includes(key)) throw notFound();
   const parsed = SETTING_DEFINITIONS[key as SettingKey].schema.safeParse(value);
-  if (!parsed.success) throw badRequest('القيمة غير صحيحة', parsed.error.issues.map((i) => ({ path: ['value', ...i.path].join('.'), message: i.message })));
+  if (!parsed.success) throw badRequest('القيمة غير صحيحة', zodIssues(parsed.error.issues).map((i) => ({ path: ['value', ...i.path].join('.'), message: i.message })));
   await assertReportSetting(key, parsed.data);
   await setSetting(key as SettingKey, parsed.data as never, actorFrom(req));
   return listOpsSettings(req);

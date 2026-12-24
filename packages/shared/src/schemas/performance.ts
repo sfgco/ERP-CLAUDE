@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { objectIdSchema, riyadhDaySchema } from './common';
+import { objectIdSchema, riyadhDaySchema, partialAr } from './common';
 
 /**
  * Performance [HR §3.7]: goals linked to department KPIs, semi-annual and annual appraisals on a configurable form,
@@ -30,7 +30,7 @@ export const createGoalSchema = z.object({
   dueDate: riyadhDaySchema.optional(),
 });
 export type CreateGoalInput = z.infer<typeof createGoalSchema>;
-export const updateGoalSchema = createGoalSchema.omit({ employeeId: true }).partial().extend({
+export const updateGoalSchema = createGoalSchema.omit({ employeeId: true }).apply(partialAr).extend({
   state: z.enum(GOAL_STATES).optional(),
 });
 export const goalProgressSchema = z.object({

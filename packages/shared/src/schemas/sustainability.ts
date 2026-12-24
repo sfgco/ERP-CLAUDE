@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { emailSchema, isoDateSchema, objectIdSchema, phoneSchema, requiredAr } from './common';
+import { emailSchema, isoDateSchema, objectIdSchema, phoneSchema, requiredAr, strictAr, optionalAr, dateTimeAr } from './common';
 import { refineSalesPeriod, salesPeriodFields } from './salesManagement';
 import { susAgreementClassificationSchema } from './sustainabilityCoding';
 
@@ -234,7 +234,7 @@ export const susRequestActionSchema = z
     action: z.enum(SUS_REQUEST_ACTIONS),
     reason: text(2000).optional(),
     /** Operations: the visit / pickup appointment (ISO date-time). */
-    scheduledAt: z.string().datetime({ offset: true }).optional(),
+    scheduledAt: z.string().apply(dateTimeAr).optional(),
     assigneeUserId: objectIdSchema.optional(),
     /** Operations, destruction only: «دراسة الكميات» and «آلية الاستلام» [SUS §9]. */
     assessmentNote: text(2000).optional(),
@@ -415,14 +415,14 @@ export const susKpiPeriodSchema = z.string().regex(/^\d{4}(-(0[1-9]|1[0-2])|-Q[1
 export const setSusTargetSchema = z
   .object(
     {
-      kpiCode: z.enum(SUS_KPI_CODES, { errorMap: () => ({ message: 'اختر مؤشراً من مؤشرات التنمية المستدامة' }) }),
+      kpiCode: z.enum(SUS_KPI_CODES, { error: 'اختر مؤشراً من مؤشرات التنمية المستدامة' }),
       period: z.string(requiredAr('اختر الفترة', 'الفترة: YYYY-MM أو YYYY-Q1 أو YYYY')).regex(/^\d{4}(-(0[1-9]|1[0-2])|-Q[1-4])?$/, 'الفترة: YYYY-MM أو YYYY-Q1 أو YYYY'),
       value: z.number(requiredAr('القيمة مطلوبة', 'القيمة رقم')).min(0, 'القيمة لا تكون سالبة').max(1_000_000_000_000, 'القيمة كبيرة جداً'),
       reason: z.string(requiredAr('السبب نص')).trim().max(1000, 'السبب لا يتجاوز 1000 حرف').optional(),
     },
     requiredAr('بيانات المستهدف مطلوبة'),
   )
-  .strict('حقل غير معروف في المستهدف');
+  .apply(strictAr, 'حقل غير معروف في المستهدف');
 export type SetSusTargetInput = z.infer<typeof setSusTargetSchema>;
 export const susDashboardQuerySchema = z.object({ year: z.coerce.number().int().min(2000).max(2100).optional(), month: z.coerce.number().int().min(1).max(12).optional() }).strict();
 
@@ -645,7 +645,7 @@ export const createSusVolunteeringSchema = z
 export type CreateSusVolunteeringInput = z.infer<typeof createSusVolunteeringSchema>;
 export const updateSusVolunteeringSchema = z
   .object({
-    ...Object.fromEntries(Object.entries(volunteeringFields).map(([k, v]) => [k, (v as z.ZodTypeAny).optional()])),
+    ...Object.fromEntries(Object.entries(volunteeringFields).map(([k, v]) => [k, optionalAr(v as z.ZodTypeAny)])),
     /** «عدد المتطوعين» = registered on the platform; «العدد الفعلي للمشاركين» = attended (Q14). */
     registeredVolunteers: count.optional(),
     actualParticipants: count.optional(),
@@ -725,8 +725,8 @@ export type SusMonthlyReportQuery = z.infer<typeof susMonthlyReportQuerySchema>;
 export const saveSusReportNoteSchema = z
   .object({
     period: z.string(requiredAr('اختر الشهر', 'الشهر بصيغة YYYY-MM')).regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'الشهر بصيغة YYYY-MM'),
-    rowKey: z.enum(SUS_MONTHLY_ROWS, { errorMap: () => ({ message: 'اختر بنداً من التقرير' }) }),
-    kind: z.enum(SUS_REPORT_NOTE_KINDS, { errorMap: () => ({ message: 'نوع النص غير معروف' }) }),
+    rowKey: z.enum(SUS_MONTHLY_ROWS, { error: 'اختر بنداً من التقرير' }),
+    kind: z.enum(SUS_REPORT_NOTE_KINDS, { error: 'نوع النص غير معروف' }),
     text: z.string(requiredAr('النص مطلوب', 'النص نص')).trim().max(2000, 'النص لا يتجاوز 2000 حرف'),
   })
   .strict();

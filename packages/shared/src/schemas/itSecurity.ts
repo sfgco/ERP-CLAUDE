@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { objectIdSchema } from './common';
+import { objectIdSchema, strictAr } from './common';
 import { itDay, itId, itNeed } from './it';
 
 /**
@@ -24,9 +24,9 @@ export const IT_SEC_STATE_AR: Record<ItSecState, string> = { open: 'مفتوحة
 
 export const itSecurityItemInputSchema = z
   .object({
-    kind: z.enum(IT_SEC_KINDS, { errorMap: () => ({ message: 'النوع: ثغرة أمنية أو حادثة أمنية' }) }),
+    kind: z.enum(IT_SEC_KINDS, { error: 'النوع: ثغرة أمنية أو حادثة أمنية' }),
     title: note(3, 'العنوان مطلوب', 300),
-    severity: z.enum(IT_SEC_SEVERITIES, { errorMap: () => ({ message: 'الخطورة: حرجة أو عالية أو متوسطة أو منخفضة' }) }),
+    severity: z.enum(IT_SEC_SEVERITIES, { error: 'الخطورة: حرجة أو عالية أو متوسطة أو منخفضة' }),
     /** When and how it was found. */
     foundOn: itDay('تاريخ الاكتشاف مطلوب'),
     foundHow: note(3, 'كيف اكتُشفت؟', 1000),
@@ -44,7 +44,7 @@ export type ItSecAction = (typeof IT_SEC_ACTIONS)[number];
 /** Closing needs what was done; reopening needs the reason; a note needs its text (plan §4.3). */
 export const itSecurityActionSchema = z
   .object({
-    action: z.enum(IT_SEC_ACTIONS, { errorMap: () => ({ message: 'اختر الإجراء: بدء المعالجة أو ملاحظة أو إغلاق أو إعادة فتح' }) }),
+    action: z.enum(IT_SEC_ACTIONS, { error: 'اختر الإجراء: بدء المعالجة أو ملاحظة أو إغلاق أو إعادة فتح' }),
     note: optNote(2000, 'الملاحظة').optional(),
   })
   .strict()
@@ -73,10 +73,10 @@ export const itBackupInputSchema = z
   .object({
     systemId: itId('اختر النظام'),
     day: itDay('تاريخ النسخة مطلوب'),
-    kind: z.enum(IT_BACKUP_KINDS, { errorMap: () => ({ message: 'النوع: كامل أو تزايدي' }) }),
-    result: z.enum(IT_BACKUP_RESULTS, { errorMap: () => ({ message: 'النتيجة: ناجح أو فاشل' }) }),
+    kind: z.enum(IT_BACKUP_KINDS, { error: 'النوع: كامل أو تزايدي' }),
+    result: z.enum(IT_BACKUP_RESULTS, { error: 'النتيجة: ناجح أو فاشل' }),
     /** «اختبار الاسترجاع» and its result, when one was done. */
-    restoreResult: z.enum(IT_BACKUP_RESULTS, { errorMap: () => ({ message: 'نتيجة اختبار الاسترجاع: ناجح أو فاشل' }) }).nullable().default(null),
+    restoreResult: z.enum(IT_BACKUP_RESULTS, { error: 'نتيجة اختبار الاسترجاع: ناجح أو فاشل' }).nullable().default(null),
     note: optNote(1000, 'الملاحظة').optional(),
   })
   .strict()
@@ -90,7 +90,7 @@ export const IT_REVIEW_SCOPE_AR: Record<ItReviewScope, string> = { all: 'كل ا
 export const itAccessReviewInputSchema = z
   .object({
     day: itDay('تاريخ المراجعة مطلوب'),
-    scope: z.enum(IT_REVIEW_SCOPES, { errorMap: () => ({ message: 'النطاق: كل الحسابات أو دور أو قسم أو نظام' }) }),
+    scope: z.enum(IT_REVIEW_SCOPES, { error: 'النطاق: كل الحسابات أو دور أو قسم أو نظام' }),
     /** The role code, the department id or the system id; empty for «كل الحسابات». */
     scopeRef: optNote(60, 'الدور أو القسم أو النظام').optional(),
     findings: note(3, 'ما الذي وجدته المراجعة؟', 5000),
@@ -131,12 +131,12 @@ export const itPeriodSchema = z.string(itNeed('الشهر مطلوب')).regex(/^
 export const itKpiQuerySchema = z.object({ period: itPeriodSchema.optional() }).strict();
 export const setItTargetSchema = z
   .object({
-    kpiCode: z.enum(IT_KPIS.map((k) => k.code) as [ItKpiCode, ...ItKpiCode[]], { errorMap: () => ({ message: 'اختر مؤشراً من مؤشرات التقنية' }) }),
+    kpiCode: z.enum(IT_KPIS.map((k) => k.code) as [ItKpiCode, ...ItKpiCode[]], { error: 'اختر مؤشراً من مؤشرات التقنية' }),
     period: itPeriodSchema,
     value: z.number(itNeed('القيمة مطلوبة', 'القيمة رقم')).min(0, 'القيمة لا تكون سالبة').max(1_000_000, 'القيمة كبيرة جداً'),
     reason: optNote(1000, 'السبب').optional(),
   })
-  .strict('حقل غير معروف في المستهدف');
+  .apply(strictAr, 'حقل غير معروف في المستهدف');
 export type SetItTargetInput = z.infer<typeof setItTargetSchema>;
 
 // ---- Reports (Q30; plan §7.3) on the core export builder ------------------------------------------------------------

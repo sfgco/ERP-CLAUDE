@@ -9,6 +9,7 @@ import {
   renameClassificationSchema,
   type CodingRegisterQuery,
   type RoleAssignment,
+  zodMessages,
 } from '@eayni/shared';
 import { asyncHandler } from '../http/async';
 import { validate } from '../http/validate';
@@ -235,12 +236,7 @@ codingRouter.put(
   '/settings/registryEditors',
   requireAuth(),
   editorOnly,
-  validate(
-    z.object(
-      { value: z.unknown() },
-      { required_error: 'القيمة مطلوبة', invalid_type_error: 'القيمة مطلوبة' },
-    ),
-  ),
+  validate(z.object({ value: z.unknown().optional() }, zodMessages('القيمة مطلوبة', 'القيمة مطلوبة'))),
   asyncHandler(async (req: AuthedRequest, res) => {
     const setting = await setRegistryEditors((req.body as { value: unknown }).value, actorFrom(req));
     res.json({ canEdit: await isRegistryEditor(req.auth.roleCodes ?? []), registryEditors: setting });

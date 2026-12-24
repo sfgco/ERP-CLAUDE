@@ -45,7 +45,7 @@ export const createCommentSchema = z.object({
 export const saveDraftSchema = z.object({
   formKey: z.string().min(1).max(100),
   recordId: z.string().optional(),
-  data: z.record(z.unknown()),
+  data: z.record(z.string(), z.unknown()),
 });
 
 export const createDocumentSchema = z.object({
@@ -64,7 +64,7 @@ export const createDocumentSchema = z.object({
 export const exportRequestSchema = z.object({
   resource: z.string().min(1),
   fields: z.array(z.string().min(1)).min(1),
-  filters: z.record(z.unknown()).default({}),
+  filters: z.record(z.string(), z.unknown()).default({}),
   format: z.enum(['xlsx', 'pdf', 'preview']).default('preview'),
   limit: z.number().int().min(1).max(5000).default(1000),
 });

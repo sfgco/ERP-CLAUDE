@@ -108,7 +108,8 @@ async function entriesOf(period: string) {
 }
 
 // ---- «تنفيذ الطلبات في الوقت» ---------------------------------------------------------------------------------------
-type Fact = 'yes' | 'no' | 'pending' | 'unknown';
+/** `source`: the first visit was cancelled with its request by the source (QA owner FLW-13) — no Operations failure. */
+type Fact = 'yes' | 'no' | 'pending' | 'unknown' | 'source';
 export interface BlockError {
   kind: 'visit_not_done' | 'late' | 'rejected' | 'complaint';
   number?: string;
@@ -144,6 +145,8 @@ export interface BlockView {
   onTime: number | null;
   /** Requests whose visits predate the stored facts: their on-time figures are «—», and so is the block's rate. */
   unknown: number;
+  /** QA owner FLW-13: requests whose first visit was cancelled with the request by its source — out of the on-time rate. */
+  bySource: number;
   onTimeBp: number | null;
   errors: number | null;
   /** Customer Service transfers to Operations of type «شكوى» in the month — counted in «التشغيل» (§35 Q8), not listed. */
@@ -231,11 +234,13 @@ export async function blockFigures(
           ? 'no'
           : 'pending';
     const done: Fact = f
-      ? f.outcome
-        ? f.doneOnDay
-          ? 'yes'
-          : 'no'
-        : 'pending'
+      ? f.outcome === 'source_cancelled'
+        ? 'source'
+        : f.outcome
+          ? f.doneOnDay
+            ? 'yes'
+            : 'no'
+          : 'pending'
       : vs.length
         ? 'unknown'
         : 'pending';
@@ -287,6 +292,7 @@ export async function blockFigures(
           total: c?.total ?? null,
           onTime: c?.onTime ?? null,
           unknown: 0,
+          bySource: 0,
           onTimeBp,
           errors: c?.errors ?? null,
           complaints: 0,
@@ -304,7 +310,9 @@ export async function blockFigures(
       const unknown = requests.filter((r) => r.scheduled === 'unknown' || r.done === 'unknown').length;
       const extra = key === 'ops' ? complaints : 0;
       const errors = requests.reduce((s, r) => s + r.errors.length, 0) + extra;
-      const onTimeBp = unknown ? null : bp(onTime, total);
+      // FLW-13: a request its source closed with its first visit is no Operations failure — left out of the rate.
+      const bySource = requests.filter((r) => r.done === 'source').length;
+      const onTimeBp = unknown ? null : bp(onTime, total - bySource);
       const errorBp = bp(errors, total);
       return {
         key,
@@ -313,6 +321,7 @@ export async function blockFigures(
         total,
         onTime,
         unknown,
+        bySource,
         onTimeBp,
         errors,
         complaints: extra,
