@@ -172,14 +172,14 @@ export function NewsEditorDialog({
           </Select>
         </Field>
         {audience === 'departments' && (
-          // DECISIONS §52 ب «اختيار متعدد»: one item for several departments, each a checkbox (44px on a phone, DECISIONS §46 M1).
-          <Field
-            label={t('news.targetDepartments')}
-            hint={t('news.targetDepartmentsHint')}
-            required
-            error={form.formState.errors.audienceDepartmentIds?.message}
-          >
-            <div className="flex flex-wrap gap-2" role="group" aria-label={t('news.targetDepartments')}>
+          // DECISIONS §52 ب «اختيار متعدد»: one item for several departments, each a checkbox (44px on a phone,
+          // DECISIONS §46 M1). A fieldset, not a Field: a label around the boxes would toggle the first one.
+          <fieldset className="space-y-1.5">
+            <legend className="text-sm font-medium text-slate-700">
+              {t('news.targetDepartments')}
+              <span className="ms-1 text-red-500">*</span>
+            </legend>
+            <div className="flex flex-wrap gap-2">
               {allDepts.data?.items.map((d) => (
                 <label
                   key={d._id}
@@ -194,7 +194,14 @@ export function NewsEditorDialog({
                 </label>
               ))}
             </div>
-          </Field>
+            {form.formState.errors.audienceDepartmentIds?.message ? (
+              <span role="alert" className="block text-xs text-red-600">
+                {form.formState.errors.audienceDepartmentIds.message}
+              </span>
+            ) : (
+              <span className="block text-xs text-slate-500">{t('news.targetDepartmentsHint')}</span>
+            )}
+          </fieldset>
         )}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Field label={t('news.publishFrom')} hint={t('news.windowHint')}>
