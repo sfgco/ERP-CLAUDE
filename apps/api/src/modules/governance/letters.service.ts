@@ -7,6 +7,7 @@ import {
   GOV_LETTER_SETTING_KEYS,
   GOV_LETTER_STATE_AR,
   GOV_LETTER_STATES,
+  GOV_LETTER_TEXT_FIELDS,
   govLetterTransition,
   normalizeArabic,
   SETTING_DEFINITIONS,
@@ -14,6 +15,7 @@ import {
   type GovLetterEditInput,
   type GovLetterInput,
   type GovLetterListQuery,
+  type GovLetterNote,
   type GovLetterState,
   type GovLetterTransitionCode,
   type SettingKey,
@@ -21,7 +23,7 @@ import {
 import type { FilterQuery } from 'mongoose';
 import { withTransaction } from '../../db';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
-import { badRequest, conflict, forbidden, notFound } from '../../core/http/errors';
+import { AppError, badRequest, conflict, forbidden, notFound } from '../../core/http/errors';
 import { recordAudit } from '../../core/audit/service';
 import { notify } from '../../core/notifications/service';
 import { getSetting, getSettingMeta, setSetting } from '../../core/settings/service';
@@ -29,7 +31,7 @@ import { Attachment } from '../../core/files/model';
 import { claimAttachments } from '../../core/files/service';
 import { User } from '../../core/auth/model';
 import { Department } from '../../core/org/model';
-import { OID, departmentNames, governanceUserIds, govReach, type GovReach } from './access';
+import { OID, departmentNames, govReach, type GovReach } from './access';
 import { refuse } from './errors';
 import { GovLetter, GovLetterEvent, type GovLetterDoc } from './letters.model';
 import { issueCode } from '../../core/coding';
@@ -39,8 +41,10 @@ import { LETTER_CODE_CLASSIFICATION, LETTER_DOCUMENT_TYPE, letterEvent } from '.
  * «الخطابات الصادرة» [GOV; the reviewer's notes of 2026-12-20, GOV-r د; DECISIONS §34 «GOV-r — الخطابات الصادرة»].
  * - A department manager writes for the departments he manages, a member of Governance for Governance (the author);
  *   a staff member who manages nothing, the system admin and the executive do not write letters.
- * - The author edits a draft or a returned letter and submits it; a member of Governance — never on a letter he wrote —
- *   returns it with a reason or forwards it; the executive returns it or approves it. The table is `GOV_LETTER_TRANSITIONS`.
+ * - The author edits a draft or a returned letter and submits it; a member of Governance who never wrote or edited its
+ *   text returns it with a reason or forwards it; the executive returns it or approves it; its creator or the Governance
+ *   manager cancels a draft (DECISIONS §50 FLW-22, the owner's decision of 2026-12-24, amending §34 L7, L9). The table is
+ *   `GOV_LETTER_TRANSITIONS`.
  * - Governance reads every letter, a department manager his departments', the executive every letter forwarded to him.
  *   Anyone else gets 404.
  * - No number before approval [POL-ADM-001; DECISIONS §47 NUM2 G1–G2]: the executive's approval issues the letter's code
@@ -82,17 +86,79 @@ const isAuthor = (l: Pick<Letter, 'departmentId'>, r: LetterReach) =>
   r.authorDepartmentIds.includes(String(l.departmentId));
 const canRead = (l: Letter, r: LetterReach) =>
   r.member || isAuthor(l, r) || String(l.createdBy) === r.userId || (r.executive && !!l.forwardedAt);
-/** Whether the caller is the given actor on this letter. */
-function actsAs(actor: GovLetterActor, l: Letter, r: LetterReach): boolean {
+
+/** The labels of the letter's fields, as its log names an edit. */
+const FIELD_LABELS: Record<'subject' | 'body' | 'attachmentsNote' | 'letterType', string> = {
+  subject: 'الموضوع',
+  body: 'نص الخطاب',
+  attachmentsNote: 'المرفقات',
+  letterType: 'نوع الصادر',
+};
+const TEXT_LABELS: readonly string[] = GOV_LETTER_TEXT_FIELDS.map((k) => FIELD_LABELS[k]);
+
+/**
+ * The letter's writers [DECISIONS §50 FLW-22]: its creator and every author who saved a change to its text. A letter
+ * written before FLW-22 carries no `writerIds`: they are read from its append-only log — the edits whose note names the
+ * subject or the body (the log has always named the fields an edit changed).
+ */
+async function writersOf(l: Letter): Promise<Set<string>> {
+  const out = new Set<string>([String(l.createdBy)]);
+  if (l.writerIds) {
+    for (const w of l.writerIds) out.add(String(w));
+    return out;
+  }
+  const edits = await GovLetterEvent.find({ letterId: l._id, type: 'edited' }).select('byUserId note').lean();
+  for (const e of edits)
+    if (e.byUserId && (e.note ?? '').split('، ').some((x) => TEXT_LABELS.includes(x)))
+      out.add(String(e.byUserId));
+  return out;
+}
+
+/**
+ * Who may review a letter [FLW-22]: every active member of Governance — its staff and its manager — who did not write
+ * its text. Empty when every member wrote or edited it: then nobody reviews it, and nothing overrides that.
+ */
+async function reviewersOf(writers: Set<string>): Promise<string[]> {
+  const dept = await Department.findOne({ code: GOV_DEPARTMENT_CODE, deletedAt: null }).select('_id').lean();
+  const or: FilterQuery<unknown>[] = [{ 'roles.role': { $in: ['gov_staff', 'gov_manager'] } }];
+  if (dept)
+    or.push(
+      { departmentId: dept._id },
+      { roles: { $elemMatch: { role: 'department_manager', departmentId: String(dept._id) } } },
+    );
+  const users = await User.find({ status: 'active', deletedAt: null, $or: or }).select('_id').lean();
+  return users.map((u) => String(u._id)).filter((id) => !writers.has(id));
+}
+
+/**
+ * Whether the caller is the given actor on this letter [DECISIONS §34 L7, L9 as amended by §50 FLW-22]: the review, the
+ * raise and the return are a member's of Governance who never wrote or edited the text — the executive's return and
+ * approval on the same condition (our ruling, مؤقت حتى اعتماد المالك); a draft or a returned letter is cancelled by its
+ * creator (while he writes for its department) or by the Governance manager. Editing stays every author's (L7).
+ */
+function actsAs(actor: GovLetterActor, l: Letter, r: LetterReach, writers: Set<string>): boolean {
   if (actor === 'author') return isAuthor(l, r);
-  if (actor === 'governance') return r.member && String(l.createdBy) !== r.userId;
-  return r.executive;
+  if (actor === 'creator') return (String(l.createdBy) === r.userId && isAuthor(l, r)) || r.manager;
+  if (actor === 'governance') return r.member && !writers.has(r.userId);
+  return r.executive && !writers.has(r.userId);
 }
 const ACTOR_REFUSAL: Record<GovLetterActor, string> = {
   author: 'هذه الخطوة لكاتب الخطاب من مدراء إدارته',
+  creator: 'إلغاء الخطاب لكاتبه أو لمدير الحوكمة والرقابة فقط',
   governance: 'مراجعة الخطاب لقسم الحوكمة والرقابة، ولا يراجع العضو خطاباً كتبه',
   executive: 'اعتماد الخطاب أو إعادته للإدارة التنفيذية فقط',
 };
+/** FLW-22: the caller holds the role of the step but wrote or edited the letter's text. */
+const WRITER_REFUSAL: Partial<Record<GovLetterActor, string>> = {
+  governance:
+    'لا يراجع العضو خطاباً كتبه أو عدّل نصه، ولا يرفعه للإدارة التنفيذية ولا يعيده: يراجعه عضو في الحوكمة والرقابة لم يعدّل نصه',
+  executive: 'لا يعتمد الخطاب ولا يعيده من كتب نصه أو عدّله',
+};
+function refusalOf(actor: GovLetterActor, r: LetterReach, writers: Set<string>) {
+  const byRole = (actor === 'governance' && r.member) || (actor === 'executive' && r.executive);
+  if (byRole && writers.has(r.userId)) return forbidden(WRITER_REFUSAL[actor]!, 'gov_letter_writer');
+  return forbidden(ACTOR_REFUSAL[actor]);
+}
 
 async function loadVisible(req: AuthedRequest, id: string) {
   if (!OID.test(id)) throw notFound('الخطاب غير موجود');
@@ -115,8 +181,9 @@ export async function requireStep(
   if (step === 'edit') actor = 'author';
   else if (step === 'return_any') actor = l.state === 'with_executive' ? 'executive' : 'governance';
   else actor = govLetterTransition(step)!.by;
-  if (!actsAs(actor, l, r)) throw forbidden(ACTOR_REFUSAL[actor]);
-  return { l, r };
+  const writers = await writersOf(l);
+  if (!actsAs(actor, l, r, writers)) throw refusalOf(actor, r, writers);
+  return { l, r, writers };
 }
 
 // ---- Views -----------------------------------------------------------------------------------------------------
@@ -149,7 +216,11 @@ export function numberOf(l: Pick<Letter, 'state' | 'outgoing'>) {
       status: 'approved' as const,
       date: l.outgoing.date ?? null,
     };
-  return { label: null, status: l.state === 'cancelled' ? ('none' as const) : ('draft' as const), date: null };
+  return {
+    label: null,
+    status: l.state === 'cancelled' ? ('none' as const) : ('draft' as const),
+    date: null,
+  };
 }
 
 function rowOf(l: Letter, names: Map<string, string>) {
@@ -173,13 +244,29 @@ function rowOf(l: Letter, names: Map<string, string>) {
 }
 
 async function letterView(l: Letter, r: LetterReach) {
-  const names = await departmentNames([l.departmentId]);
-  const events = await GovLetterEvent.find({ letterId: l._id }).sort({ at: 1, _id: 1 }).lean();
+  const [names, events, writers] = await Promise.all([
+    departmentNames([l.departmentId]),
+    GovLetterEvent.find({ letterId: l._id }).sort({ at: 1, _id: 1 }).lean(),
+    writersOf(l),
+  ]);
   const state = l.state as GovLetterState;
   const step = (code: GovLetterTransitionCode) => {
     const t = govLetterTransition(code)!;
-    return t.from.includes(state) && actsAs(t.by, l, r);
+    return t.from.includes(state) && actsAs(t.by, l, r, writers);
   };
+  // FLW-22: before and during the review, whether anyone may review it at all.
+  const open = (['draft', 'returned', 'in_review'] as GovLetterState[]).includes(state);
+  const noReviewer = open && !(await reviewersOf(writers)).length;
+  const notes: GovLetterNote[] = [];
+  if (noReviewer) notes.push('no_reviewer');
+  else if (writers.has(r.userId) && ((r.member && open) || (r.executive && state === 'with_executive')))
+    notes.push('writer');
+  const cancelable = govLetterTransition('cancel')!.from.includes(state);
+  if (cancelable && isAuthor(l, r) && !step('cancel')) notes.push('cancel_by_creator');
+  // The writers' names, as the log recorded them (the creator first).
+  const nameOf = new Map<string, string>([[String(l.createdBy), l.createdByName]]);
+  for (const e of events)
+    if (e.byUserId && e.byName && !nameOf.has(String(e.byUserId))) nameOf.set(String(e.byUserId), e.byName);
   return {
     ...rowOf(l, names),
     body: l.body,
@@ -199,9 +286,13 @@ async function letterView(l: Letter, r: LetterReach) {
       byName: e.byName ?? '',
       at: e.at,
     })),
+    /** FLW-22: who wrote the letter's text — its creator, then whoever edited it. */
+    writers: [...writers].map((id) => nameOf.get(id) ?? '').filter(Boolean),
+    /** Why a step is hidden from the caller (the API refuses it). */
+    notes,
     can: {
       edit: GOV_LETTER_EDITABLE.includes(state) && isAuthor(l, r),
-      submit: step('submit'),
+      submit: step('submit') && !noReviewer,
       return: step('return') || step('exec_return'),
       forward: step('forward'),
       approve: step('approve'),
@@ -259,6 +350,7 @@ export async function createLetter(req: AuthedRequest, input: GovLetterInput) {
           state: 'draft',
           createdBy: r.userId,
           createdByName: r.nameAr,
+          writerIds: [r.userId],
           searchText: searchTextOf({ ...input, createdByName: r.nameAr }),
         },
       ],
@@ -343,13 +435,19 @@ export async function lettersMeta(req: AuthedRequest) {
 
 // ---- Edit -------------------------------------------------------------------------------------------------------
 export async function editLetter(req: AuthedRequest, id: string, input: GovLetterEditInput) {
-  const { l, r } = await requireStep(req, id, 'edit');
+  const { l, r, writers } = await requireStep(req, id, 'edit');
   if (!GOV_LETTER_EDITABLE.includes(l.state as GovLetterState))
     throw conflict('يُعدَّل الخطاب وهو مسودة أو معاد للتعديل فقط');
   if (input.letterType !== (l.letterType ?? '')) await checkType(input.letterType);
   const fields = ['subject', 'body', 'attachmentsNote', 'letterType'] as const;
   const changed = fields.filter((k) => (input[k] ?? '') !== ((l as Record<string, unknown>)[k] ?? ''));
   if (!changed.length) return letterView(l, r);
+  // FLW-22: a change to the subject or the body makes the editor one of the letter's writers, for good. A letter
+  // written before FLW-22 takes the writers its log names along with him.
+  const wrote = changed.some((k) => (GOV_LETTER_TEXT_FIELDS as readonly string[]).includes(k));
+  const all = [...new Set([...writers, r.userId])];
+  // What the audit records as the change of writers: only when he is a new one.
+  const writerIds = wrote && !writers.has(r.userId) ? all : null;
   const now = new Date();
   await withTransaction(async (session) => {
     const s = session ?? null;
@@ -362,22 +460,18 @@ export async function editLetter(req: AuthedRequest, id: string, input: GovLette
           attachmentsNote: input.attachmentsNote,
           letterType: input.letterType,
           searchText: searchTextOf({ ...input, createdByName: l.createdByName }),
+          ...(wrote && !l.writerIds ? { writerIds: all } : {}),
         },
+        ...(wrote && l.writerIds ? { $addToSet: { writerIds: r.userId } } : {}),
       },
       s ? { session: s } : {},
     );
     if (res.matchedCount !== 1) throw conflict('تغيّرت حالة الخطاب، أعد فتحه');
-    const labels: Record<(typeof fields)[number], string> = {
-      subject: 'الموضوع',
-      body: 'نص الخطاب',
-      attachmentsNote: 'المرفقات',
-      letterType: 'نوع الصادر',
-    };
     await letterEvent(
       {
         letterId: l._id,
         type: 'edited',
-        note: changed.map((k) => labels[k]).join('، '),
+        note: changed.map((k) => FIELD_LABELS[k]).join('، '),
         byUserId: r.userId,
         byName: r.nameAr,
         at: now,
@@ -390,8 +484,14 @@ export async function editLetter(req: AuthedRequest, id: string, input: GovLette
         action: 'update',
         resource: 'governance.letters',
         resourceId: String(l._id),
-        before: Object.fromEntries(changed.map((k) => [k, (l as Record<string, unknown>)[k] ?? ''])),
-        after: Object.fromEntries(changed.map((k) => [k, input[k]])),
+        before: {
+          ...Object.fromEntries(changed.map((k) => [k, (l as Record<string, unknown>)[k] ?? ''])),
+          ...(writerIds ? { writerIds: [...writers] } : {}),
+        },
+        after: {
+          ...Object.fromEntries(changed.map((k) => [k, input[k]])),
+          ...(writerIds ? { writerIds } : {}),
+        },
       },
       s ?? undefined,
     );
@@ -408,11 +508,20 @@ async function executiveUserIds(): Promise<string[]> {
 }
 
 async function move(req: AuthedRequest, id: string, code: GovLetterTransitionCode, reason?: string) {
-  const { l, r } = await requireStep(req, id, code);
+  const { l, r, writers } = await requireStep(req, id, code);
   const t = govLetterTransition(code)!;
   if (!t.from.includes(l.state as GovLetterState))
     throw conflict(`لا يمكن «${t.labelAr}» والخطاب ${GOV_LETTER_STATE_AR[l.state as GovLetterState]}`);
   if (t.reason && !reason?.trim()) throw refuse([{ path: 'reason', message: 'اذكر سبب الإعادة' }]);
+  // FLW-22: a letter goes to review only when a member of Governance who did not write its text is there to review it;
+  // otherwise it stays where its writer or the Governance manager may still cancel it (مؤقت حتى اعتماد المالك).
+  const reviewers = code === 'submit' ? await reviewersOf(writers) : [];
+  if (code === 'submit' && !reviewers.length)
+    throw new AppError(
+      409,
+      'gov_letter_no_reviewer',
+      'كل أعضاء الحوكمة والرقابة كتبوا نص هذا الخطاب أو عدّلوه، ولا يراجع الخطاب من عدّل نصه؛ فلا يُرسل للمراجعة',
+    );
   const now = new Date();
   const set: Record<string, unknown> = { state: t.to };
   if (t.reason) set.returnReason = reason;
@@ -454,8 +563,10 @@ async function move(req: AuthedRequest, id: string, code: GovLetterTransitionCod
       ]);
       set.seal = { signatureAttachmentId: signature ?? null, stampAttachmentId: stamp ?? null };
     }
+    // A reviewer's or the executive's step holds only while he is still none of its writers (FLW-22).
+    const byWriterGuard = t.by === 'governance' || t.by === 'executive';
     const res = await GovLetter.updateOne(
-      { _id: l._id, state: l.state },
+      { _id: l._id, state: l.state, ...(byWriterGuard ? { writerIds: { $ne: r.userId } } : {}) },
       { $set: set },
       s ? { session: s } : {},
     );
@@ -493,7 +604,8 @@ async function move(req: AuthedRequest, id: string, code: GovLetterTransitionCod
   const bodyAr = l.subject;
   if (code === 'submit')
     await notify({
-      userIds: (await governanceUserIds()).filter((u) => u !== String(l.createdBy)),
+      // The members who may review it: none of its writers (FLW-22).
+      userIds: reviewers,
       type: 'gov.letter.submitted',
       bodyAr,
       link,
