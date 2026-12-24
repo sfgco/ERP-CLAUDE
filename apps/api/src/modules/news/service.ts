@@ -88,7 +88,7 @@ async function checkAudience(audienceAll: boolean, ids: string[]): Promise<strin
   const unique = [...new Set(ids.map(String))];
   if (!unique.length)
     throw badRequest('حدّد الفئة المستهدفة', [{ path: 'audienceDepartmentIds', message: 'اختر قسمًا واحدًا على الأقل' }]);
-  if ((await Department.countDocuments({ _id: { $in: unique } })) !== unique.length)
+  if ((await Department.countDocuments({ _id: { $in: unique }, deletedAt: null })) !== unique.length)
     throw badRequest('قسم مستهدف غير موجود', [{ path: 'audienceDepartmentIds', message: 'قسم مستهدف غير موجود' }]);
   return unique;
 }

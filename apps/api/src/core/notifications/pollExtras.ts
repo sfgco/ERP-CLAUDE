@@ -10,8 +10,13 @@ import { logger } from '../../logger';
 export type PollExtra = (req: AuthedRequest) => Promise<unknown>;
 const extras = new Map<string, PollExtra>();
 
+/** The notifications answer's own fields: a part never takes one of their names (it would overwrite it). */
+export const RESERVED_POLL_NAMES: readonly string[] = ['items', 'total', 'unread', 'page', 'limit'];
+
 /** Register a named part of the notifications poll; called once by the owning module. */
 export function registerPollExtra(name: string, fn: PollExtra): void {
+  if (RESERVED_POLL_NAMES.includes(name) || !/^[a-z][a-z0-9_]*$/.test(name))
+    throw new Error(`notifications poll part "${name}": reserved or not a plain name`);
   extras.set(name, fn);
 }
 

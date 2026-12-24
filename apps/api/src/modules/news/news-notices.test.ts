@@ -63,6 +63,7 @@ interface Poll {
     items: { _id: string; title: string; departmentName?: string }[];
     total: number;
     toastSeconds: number;
+    asOf: string;
   };
 }
 /** The page's periodic request (AppShell), with the news part asked for. */
@@ -177,7 +178,7 @@ describe('unseen news on the notifications poll [EP §15.9; DECISIONS §52 ب]',
     expect(first.news!.items[0]).not.toHaveProperty('body');
     // Another department's member: the everyone item only. The author: neither (he wrote them).
     expect(ids(await poll(t.it1))).toEqual([everyone]);
-    expect((await poll(t.hr)).news).toEqual({ items: [], total: 0, toastSeconds: 60 });
+    expect((await poll(t.hr)).news).toMatchObject({ items: [], total: 0, toastSeconds: 60 });
 
     // The top notice showed `opsOnly` to ops1: seen for him, still unseen for his manager.
     expect((await seen(t.ops1, { ids: [opsOnly] })).body).toEqual({ marked: 1 });
@@ -191,7 +192,7 @@ describe('unseen news on the notifications poll [EP §15.9; DECISIONS §52 ب]',
 
     // Closing the first-entry list: every item still unseen for him.
     expect((await seen(t.opsmgr, { all: true })).body).toEqual({ marked: 2 });
-    expect((await poll(t.opsmgr)).news).toEqual({ items: [], total: 0, toastSeconds: 60 });
+    expect((await poll(t.opsmgr)).news).toMatchObject({ items: [], total: 0, toastSeconds: 60 });
     expect(await NewsView.find({ userId: users.opsmgr._id }).distinct('via')).toEqual(['list']);
 
     // Opening an item is seeing it.
@@ -200,10 +201,32 @@ describe('unseen news on the notifications poll [EP §15.9; DECISIONS §52 ب]',
     expect(await NewsView.findOne({ userId: users.it1._id, newsId: everyone }).lean()).toMatchObject({
       via: 'open',
     });
+    // Opening it again: the page opens, the record keeps its one row.
+    expect((await request(app()).get(`/api/v1/news/${everyone}`).set(auth(t.it1))).status).toBe(200);
+    expect(await NewsView.countDocuments({ userId: users.it1._id, newsId: everyone })).toBe(1);
 
     // The owner's 60 seconds is a setting an admin may change.
     await setSetting('news.toastSeconds', 30, SYSTEM_ACTOR);
     expect((await poll(t.it1)).news!.toastSeconds).toBe(30);
+  });
+
+  it('closing the list marks only what was live at the answer it came from (asOf); a later item stays unseen', async () => {
+    const { users, t } = await setup();
+    const shown = await publishAs(t.hr, { title: 'خبر في القائمة', body: 'نص' });
+    const answer = (await poll(t.ops1)).news!;
+    expect(answer.items.map((i) => i._id)).toEqual([shown]);
+    const asOf = answer.asOf;
+    expect(new Date(asOf).toISOString()).toBe(asOf);
+    // Published after that answer, before the list is closed: never shown.
+    await new Promise((r) => setTimeout(r, 10));
+    const later = await publishAs(t.hr, { title: 'خبر بعد آخر طلب', body: 'نص' });
+    expect((await seen(t.ops1, { all: true, asOf })).body).toEqual({ marked: 1 });
+    expect(ids(await poll(t.ops1))).toEqual([later]);
+    expect(await NewsView.countDocuments({ userId: users.ops1._id, newsId: later })).toBe(0);
+    // An `asOf` in the future is bounded by the server's clock; a malformed one is refused.
+    expect((await seen(t.opsmgr, { all: true, asOf: 'yesterday' })).status).toBe(400);
+    const future = new Date(Date.now() + 86_400_000).toISOString();
+    expect((await seen(t.opsmgr, { all: true, asOf: future })).body).toEqual({ marked: 2 });
   });
 
   it('an item published while the employee is inside appears on his next poll, for its audience only', async () => {
@@ -257,7 +280,7 @@ describe('unseen news on the notifications poll [EP §15.9; DECISIONS §52 ب]',
     await publishAs(t.hr, { title: 'خبر للجميع', body: 'نص' });
     expect((await request(app()).post('/api/v1/news/seen').send({ all: true })).status).toBe(401);
     expect((await seen(t.norole, { all: true })).status).toBe(403);
-    expect((await poll(t.norole)).news).toEqual({ items: [], total: 0, toastSeconds: 60 });
+    expect((await poll(t.norole)).news).toMatchObject({ items: [], total: 0, toastSeconds: 60 });
     // Allowed: every employee marks his own.
     expect((await seen(t.it1, { all: true })).status).toBe(200);
     // The body names the items or `all`.

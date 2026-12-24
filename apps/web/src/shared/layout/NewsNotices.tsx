@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type FocusEvent } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Megaphone, X } from 'lucide-react';
@@ -21,7 +21,15 @@ export function NewsNotices({ poll }: { poll: NewsNoticesPoll | undefined }) {
   useEffect(() => store.receive(poll), [poll, store]);
   useEffect(() => () => store.dispose(), [store]);
   const state = useSyncExternalStore(store.subscribe, store.getState, store.getState);
-  return <NewsNoticesView state={state} onCloseList={store.closeList} onCloseToast={store.closeToast} />;
+  return (
+    <NewsNoticesView
+      state={state}
+      onCloseList={store.closeList}
+      onCloseToast={store.closeToast}
+      onPauseToast={store.pauseToast}
+      onResumeToast={store.resumeToast}
+    />
+  );
 }
 
 /** What the store's state draws: the top notice (its live region always there) and the first-entry list. */
@@ -29,14 +37,23 @@ export function NewsNoticesView({
   state,
   onCloseList,
   onCloseToast,
+  onPauseToast,
+  onResumeToast,
 }: {
   state: NewsNoticesState;
   onCloseList: () => void;
   onCloseToast: () => void;
+  onPauseToast?: () => void;
+  onResumeToast?: () => void;
 }) {
   return (
     <>
-      <NewsToast items={state.toast?.items ?? []} onClose={onCloseToast} />
+      <NewsToast
+        items={state.toast?.items ?? []}
+        onClose={onCloseToast}
+        onPause={onPauseToast}
+        onResume={onResumeToast}
+      />
       {state.list && (
         <UnseenNewsDialog items={state.list.items} total={state.list.total} onClose={onCloseList} />
       )}
@@ -45,20 +62,65 @@ export function NewsNoticesView({
 }
 
 /**
- * The notice at the top of the page for an item published while he is inside: RTL, 375px wide on a phone, a polite
- * live region (always in the page, so a reader announces what enters it), closable, a link to the item.
+ * The notice at the top of the page for an item published while he is inside: RTL, 375px wide on a phone, below the
+ * phone's safe area, a polite live region (always in the page, so a reader announces what enters it), closable — its
+ * button or Escape (unless a dialog holds Escape) — a link to the item. Its time stops while the pointer or the
+ * focus is on it (WCAG 2.2.1) and runs on when both have left.
  */
-export function NewsToast({ items, onClose }: { items: NewsNotice[]; onClose: () => void }) {
+export function NewsToast({
+  items,
+  onClose,
+  onPause,
+  onResume,
+}: {
+  items: NewsNotice[];
+  onClose: () => void;
+  onPause?: () => void;
+  onResume?: () => void;
+}) {
   const { t } = useTranslation();
   const [first] = items;
+  const shown = !!first;
+  const hold = useRef({ pointer: false, focus: false });
+  const sync = () => (hold.current.pointer || hold.current.focus ? onPause?.() : onResume?.());
+  const onBlur = (e: FocusEvent<HTMLDivElement>) => {
+    if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+    hold.current.focus = false;
+    sync();
+  };
+  useEffect(() => {
+    if (!shown) return;
+    hold.current = { pointer: false, focus: false };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[aria-modal="true"]')) return;
+      onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [shown, onClose]);
   return (
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 top-2 z-[70] flex justify-center px-3"
+      className="pointer-events-none fixed inset-x-0 top-[max(0.5rem,env(safe-area-inset-top))] z-[70] flex justify-center px-3"
     >
       {first && (
-        <div className="pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-xl border border-brand-100 bg-white p-3 shadow-lg">
+        <div
+          className="pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-xl border border-brand-100 bg-white p-3 shadow-lg"
+          onMouseEnter={() => {
+            hold.current.pointer = true;
+            sync();
+          }}
+          onMouseLeave={() => {
+            hold.current.pointer = false;
+            sync();
+          }}
+          onFocus={() => {
+            hold.current.focus = true;
+            sync();
+          }}
+          onBlur={onBlur}
+        >
           <Megaphone className="mt-1 size-5 shrink-0 text-brand-700" aria-hidden />
           <div className="min-w-0 flex-1">
             <div className="text-xs font-medium text-brand-700">

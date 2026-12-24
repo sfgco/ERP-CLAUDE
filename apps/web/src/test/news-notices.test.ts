@@ -29,10 +29,13 @@ const item = (id: string, title: string, over: Partial<NewsNotice> = {}): NewsNo
   publishFrom: '2026-12-24T07:00:00.000Z',
   ...over,
 });
+let clock = 0;
+/** One answer of the poll; each carries its own server time (`asOf`). */
 const poll = (items: NewsNotice[], total = items.length, toastSeconds = 60): NewsNoticesPoll => ({
   items,
   total,
   toastSeconds,
+  asOf: new Date(Date.UTC(2026, 11, 24, 8, 0, clock++)).toISOString(),
 });
 const render = (el: ReactElement) =>
   renderToStaticMarkup(h(PreferencesProvider, null, h(MemoryRouter, null, el)));
@@ -56,9 +59,12 @@ describe('the news notices store [DECISIONS §52 ب]', () => {
     store.receive(poll([item('a1', 'خبر أول'), item('a2', 'خبر ثانٍ')], 12));
     expect(store.getState().toast).toBeNull();
     expect(markSeen).not.toHaveBeenCalled();
+    // Closed after a third answer: «all» is bounded by that answer's time — what arrived since stays unseen.
+    const last = poll([item('a1', 'خبر أول'), item('a2', 'خبر ثانٍ')], 12);
+    store.receive(last);
     store.closeList();
     expect(store.getState().list).toBeNull();
-    expect(markSeen).toHaveBeenCalledWith({ all: true });
+    expect(markSeen).toHaveBeenCalledWith({ all: true, asOf: last.asOf });
   });
 
   it('an item published while he is inside shows at the top and hides after toastSeconds (60 s, fake timers)', () => {
@@ -98,6 +104,38 @@ describe('the news notices store [DECISIONS §52 ب]', () => {
     expect(store.getState().toast).toBeNull();
     expect(vi.getTimerCount()).toBe(0);
   });
+
+  it('the time stops while he holds the notice (pointer or focus) and the rest runs when he leaves it', () => {
+    const store = createNewsNotices(vi.fn().mockResolvedValue({}));
+    store.receive(poll([]));
+    store.receive(poll([item('f1', 'خبر يُقرأ')]));
+    vi.advanceTimersByTime(40_000);
+    store.pauseToast();
+    expect(vi.getTimerCount()).toBe(0);
+    vi.advanceTimersByTime(5 * 60_000); // reading it: it stays
+    expect(store.getState().toast?.items[0]._id).toBe('f1');
+    // A new item while he holds it: both stay, and the full time waits for him.
+    store.receive(poll([item('f2', 'خبر آخر')]));
+    expect(store.getState().toast?.items.map((i) => i._id)).toEqual(['f2', 'f1']);
+    expect(vi.getTimerCount()).toBe(0);
+    store.resumeToast();
+    vi.advanceTimersByTime(59_999);
+    expect(store.getState().toast).not.toBeNull();
+    vi.advanceTimersByTime(1);
+    expect(store.getState().toast).toBeNull();
+    // Paused, then the rest of its time: 20 s were left.
+    store.receive(poll([item('f3', 'خبر ثالث')]));
+    vi.advanceTimersByTime(40_000);
+    store.pauseToast();
+    store.pauseToast(); // twice is once
+    vi.advanceTimersByTime(10_000);
+    store.resumeToast();
+    store.resumeToast();
+    vi.advanceTimersByTime(19_999);
+    expect(store.getState().toast).not.toBeNull();
+    vi.advanceTimersByTime(1);
+    expect(store.getState().toast).toBeNull();
+  });
 });
 
 describe('the notice and the list as drawn [DECISIONS §52 ب]', () => {
@@ -129,9 +167,22 @@ describe('the notice and the list as drawn [DECISIONS §52 ب]', () => {
   it('phone width: the notice spans the screen with a margin, logical sides only, a 44px close target', () => {
     const src = read('shared/layout/NewsNotices.tsx');
     expect(src).toContain('inset-x-0');
+    // Below the phone's notch, as the dialog's header (viewport-fit=cover).
+    expect(src).toContain('top-[max(0.5rem,env(safe-area-inset-top))]');
     expect(src).toContain('max-w-md');
     expect(src).toContain('max-md:size-11');
     expect(src).not.toMatch(/\b(ml|mr|pl|pr|left|right)-\d/);
+  });
+
+  it('Escape closes the notice unless a dialog holds it; pointer and focus pause it (WCAG 2.2.1)', () => {
+    const src = read('shared/layout/NewsNotices.tsx');
+    expect(src).toContain(
+      "e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[aria-modal=\"true\"]')",
+    );
+    for (const handler of ['onMouseEnter=', 'onMouseLeave=', 'onFocus=', 'onBlur='])
+      expect(src, handler).toContain(handler);
+    expect(src).toContain('onPauseToast={store.pauseToast}');
+    expect(src).toContain('onResumeToast={store.resumeToast}');
   });
 
   it('the first-entry list names each unseen item with its link, and the rest by count', () => {

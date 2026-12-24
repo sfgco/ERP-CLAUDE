@@ -32,12 +32,15 @@ export const newsDecisionSchema = z.object({
 /**
  * DECISIONS §52 ب — «خبر لم يطّلع عليه»: the items the server counts as unseen for one viewer ride on the page's
  * periodic notifications request (`/notifications?with=news`); the page marks what it showed as seen. `ids` are the
- * items shown in the top notice; `all` closes the first-entry list (every item still unseen for this viewer).
+ * items shown in the top notice; `all` closes the first-entry list (every item still unseen for this viewer that was
+ * live at `asOf`, the time of the answer the page last had).
  */
 export const newsSeenSchema = z
   .object({
     ids: z.array(objectIdSchema).max(100).optional(),
     all: z.boolean().optional(),
+    /** With `all`: the `asOf` of the poll answer the list came from — an item live only after it is left unseen. */
+    asOf: strictDateSchema.optional(),
   })
   .refine((v) => v.all === true || (v.ids?.length ?? 0) > 0, { message: 'حدّد الأخبار', path: ['ids'] });
 export type NewsSeenInput = z.infer<typeof newsSeenSchema>;
@@ -58,6 +61,8 @@ export interface NewsNoticesPoll {
   items: NewsNotice[];
   total: number;
   toastSeconds: number;
+  /** The server's time of this answer (ISO): what «all» marks seen is bounded by it. */
+  asOf: string;
 }
 
 export const listNewsQuerySchema = z.object({

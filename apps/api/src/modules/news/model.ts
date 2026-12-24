@@ -34,6 +34,8 @@ const newsSchema = new Schema(
   { timestamps: true },
 );
 newsSchema.index({ state: 1, pinned: -1, publishedAt: -1 });
+// DECISIONS §52 ب: the notifications poll reads the live items newest first, every 30 s per signed-in employee.
+newsSchema.index({ state: 1, publishFrom: -1, _id: -1 });
 export const News = model('News', newsSchema);
 export type NewsDoc = InstanceType<typeof News>;
 
