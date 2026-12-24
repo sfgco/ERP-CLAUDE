@@ -3179,8 +3179,8 @@ The rulings below are the builder's on what the owner's request and the specs le
   | عرض العمل | الموارد البشرية | `/hr/recruitment/offers/:id` | أُضيف في infra-notes-pdf |
   | قسيمة الراتب | الموارد البشرية | `/me/payslips` و`/hr/payroll/:id` | كان موجوداً |
   | تقارير الموارد البشرية (منشئ التصدير) | الموارد البشرية | `/hr/export` | أُضيف في infra-notes-pdf |
-  | نموذج تقييم الأداء | الموارد البشرية | `/hr/performance/appraisals/:id` | ينتظر `hr-notes-appraisal` |
-  | خطاب الإنذار أو الجزاء | الموارد البشرية | `/hr/discipline/:id` | ينتظر `hr-notes-appraisal` (ملف مساراته) |
+  | نموذج تقييم الأداء | الموارد البشرية | `/hr/performance/appraisals/:id` | قيد البناء على `hr-notes-pdf` (`hr-notes-appraisal` دُمج) |
+  | خطاب الإنذار أو الجزاء | الموارد البشرية | `/hr/discipline/:id` | قيد البناء على `hr-notes-pdf` (`hr-notes-appraisal` دُمج) |
   | تقارير الموظفين (EP §14) | البوابة | `/reports/:id` › «طباعة / PDF» | كان موجوداً |
   | محضر الاجتماع | البوابة (التقويم) | `/calendar/minutes/:id` | أُضيف في infra-notes-pdf |
   | الخطاب الصادر | الحوكمة | `/governance/letters/:id` › «طباعة» و Word | كان موجوداً |
