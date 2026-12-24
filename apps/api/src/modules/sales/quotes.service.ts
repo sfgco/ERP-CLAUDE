@@ -617,7 +617,7 @@ async function moveState(
   unset: string[] = [],
   session?: ClientSession | null,
   /** More of the quote as it was read (the submit: nothing written since — DECISIONS §52 أ). */
-  guard: FilterQuery<unknown> = {},
+  guard: QueryFilter<unknown> = {},
 ) {
   const r = await Quote.updateOne(
     { _id: q._id, state: from, ...guard },
@@ -641,7 +641,7 @@ async function approveWithCode(
   set: Record<string, unknown>,
   unset: string[],
   log: { type: 'approved' | 'auto_approved'; note?: string; data: Record<string, unknown> },
-  guard: FilterQuery<unknown> = {},
+  guard: QueryFilter<unknown> = {},
 ): Promise<string> {
   const customer = (await customerLabels([q.customerId])).get(String(q.customerId));
   const actor = actorFrom(req);
@@ -696,7 +696,7 @@ export async function submitQuote(req: AuthedRequest, id: string, discountReason
   // DECISIONS §52 أ: a discount — even one priced before the rule — needs its reason and goes to the executive.
   level = submitLevelFor(q, level);
   // … and the quote moves as it was read: an edit landing meanwhile (a discount added) answers 409, never auto-approved.
-  const unchanged: FilterQuery<unknown> = q.updatedAt ? { updatedAt: q.updatedAt } : {};
+  const unchanged: QueryFilter<unknown> = q.updatedAt ? { updatedAt: q.updatedAt } : {};
   if (level === 'none') {
     await approveWithCode(
       q,
