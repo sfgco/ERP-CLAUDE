@@ -67,8 +67,8 @@ registerPrintable({
 type Visit = Awaited<ReturnType<typeof getVisit>>;
 type Place = { lat?: number | null; lng?: number | null; denied?: boolean | null } | null | undefined;
 
-/** The log's actions in the words of the visit page («سجل الزيارة», `ops.visits.event.*`). */
-const VISIT_EVENT_AR: Record<string, string> = {
+/** The log's actions in the words of the visit page («سجل الزيارة», `ops.visits.event.*` — a test keeps them equal). */
+export const VISIT_EVENT_AR: Record<string, string> = {
   created: 'إنشاء الزيارة',
   confirm: 'تأكيد الموعد',
   start: 'بدء الزيارة',
@@ -112,9 +112,9 @@ function eventNote(e: Visit['events'][number]): string {
         : '';
   return [e.from && e.to ? `${e.from} ← ${e.to}` : '', when, e.note].filter(Boolean).join(' — ');
 }
-/** «نوع المواد المستلمة ووزنها»: every receipt row of the visit as the page lists it (a corrected row says so). */
-function weightRows(v: Visit): PrintValue[][] {
-  return v.receipts.flatMap((r) =>
+/** «نوع المواد المستلمة ووزنها»: receipt rows as the page lists them, a line per material (a corrected row says so). */
+function weightRows(receipts: Visit['receipts']): PrintValue[][] {
+  return receipts.flatMap((r) =>
     r.lines.map((l, i) => [
       i === 0 ? r.number : '',
       i === 0 ? printDate(r.receivedOn) : '',
@@ -131,11 +131,12 @@ function weightRows(v: Visit): PrintValue[][] {
  * anyone else gets the page's 404. It prints what that page shows the reader: the visit's data, the result, the notes
  * and recommendations, the photos as a count per field (the files stay in the visit's record), the weights and the log;
  * never the visit's discussions, the price agreed with Sales (the page does not show it) nor the request's own data,
- * except the request's service for those who may open the request (the page's link «فتح الطلب»).
+ * except the request's kind and service for those who may open the request (the page's link «فتح الطلب»).
  *
  * A scrap visit whose receipt is recorded — the actual weight in the one weights store or «محضر الاستلام والتسليم» —
  * carries the section «محضر الاستلام» [OPS §2.2 step 7] in the same document (one record, one page, one button) and is
- * titled «تقرير الزيارة ومحضر الاستلام». A visit that is not «تمت» is printed under a ribbon with its state.
+ * titled «تقرير الزيارة ومحضر الاستلام»; its table lists the current receipt rows only, the corrected ones after it.
+ * A visit that is not «تمت» is printed under a ribbon with its state.
  * Signature lines by role. «مؤقت حتى اعتماد المالك» (DECISIONS §52 ط).
  */
 registerPrintable({
@@ -151,12 +152,15 @@ registerPrintable({
       materialType?: string;
       estimatedWeightKg?: number;
     };
-    const rows = weightRows(v);
-    const weightsTable = {
+    // The receipt to sign lists the current rows only, so its table adds up to its total (the visit's `totalKg` leaves
+    // corrected rows out); the rows corrected later follow in their own list, as the page still shows them.
+    const current = v.receipts.filter((r) => !r.corrected);
+    const corrected = v.receipts.filter((r) => r.corrected);
+    const weightsTable = (receipts: Visit['receipts']) => ({
       head: ['رقم السجل', 'تاريخ الاستلام', 'المادة', 'الوزن الفعلي', 'ملاحظة'],
-      rows,
+      rows: weightRows(receipts),
       foot: [['الإجمالي', '', '', kg(v.totalKg), '']] as PrintValue[][],
-    };
+    });
     const photos = v.photoFields
       .filter((f) => f.attachmentIds.length)
       .map((f) => `${f.labelAr} — عدد الصور: ${f.attachmentIds.length}`);
@@ -164,7 +168,7 @@ registerPrintable({
       ...(v.receiptReportAttachmentId && !receipt ? ['محضر الاستلام والتسليم — مرفق في سجل الزيارة'] : []),
       ...(v.proofAttachmentId ? ['إثبات الاستلام — مرفق في سجل الزيارة'] : []),
     ];
-    const lastReceipt = v.receipts.length ? v.receipts[v.receipts.length - 1] : null;
+    const lastReceipt = current.length ? current[current.length - 1] : null;
     const sections: PrintSection[] = [
       {
         title: 'النتيجة والملاحظات',
@@ -184,12 +188,21 @@ registerPrintable({
               ['رقم الطلب', v.sourceNumber],
               ['الجهة المسلِّمة', v.beneficiaryName],
               ['تاريخ الاستلام', printDate(lastReceipt?.receivedOn ?? v.finishedAt)],
-              ['الوزن الفعلي الإجمالي', v.receipts.length ? kg(v.totalKg) : null],
+              ['الوزن الفعلي الإجمالي', current.length ? kg(v.totalKg) : null],
               ['محضر الاستلام والتسليم الموقَّع', v.receiptReportAttachmentId ? 'مرفق في سجل الزيارة' : null],
             ],
-            table: weightsTable,
+            table: weightsTable(current),
           }
-        : { title: 'نوع المواد المستلمة ووزنها', table: weightsTable },
+        : { title: 'نوع المواد المستلمة ووزنها', table: weightsTable(v.receipts) },
+      {
+        title: 'سجلات أوزان صُحّحت (لا تدخل في الإجمالي)',
+        list: receipt
+          ? corrected.map(
+              (r) =>
+                `${r.number} — ${r.lines.map((l) => `${l.materialName}: ${kg(l.weightKg)}`).join('، ')} — صُحّح`,
+            )
+          : [],
+      },
       {
         title: 'سجل الزيارة',
         table: {
@@ -212,7 +225,12 @@ registerPrintable({
         ['حالة الزيارة', v.late ? `${v.stateAr} — متأخرة` : v.stateAr],
         [REASON_AR[v.state] ?? 'السبب', v.reason],
         ['آخر زيارة للطلب', v.final ? 'نعم' : null],
-        ['الطلب المرتبط', [OPS_SOURCE_AR[v.sourceType], v.sourceNumber].filter(Boolean).join(' ')],
+        // The request's kind and service as the page's «فتح الطلب» shows them to those who may open it; its number for all
+        // (the visit's own log names it).
+        [
+          'الطلب المرتبط',
+          [v.can.openJob ? OPS_SOURCE_AR[v.sourceType] : '', v.sourceNumber].filter(Boolean).join(' '),
+        ],
         ['نوع الخدمة', v.can.openJob ? job?.serviceAr : null],
         ['القسم المحيل', v.departmentAr],
         ['الجهة', v.beneficiaryName],
