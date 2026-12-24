@@ -9,6 +9,7 @@ import { PrcOrder, PrcReceipt } from '../procurement/orders.model';
 import { Ticket } from '../tickets/model';
 import { day, itAct, itApi as api, itSetup, itTicket, type ItFx } from '../../test/itFixtures';
 import { itRouter } from './routes';
+import type { Id } from '../../db';
 
 /**
  * The owner's walk of `it-it5` (2026-12-07) [IT §7; DECISIONS §32]: a missing field answers in Arabic with the first
@@ -204,7 +205,7 @@ describe('IT walk 2026-12-07 — «أحداث متعثرة» counts the events t
 });
 
 describe('IT walk 2026-12-07 — the received queue is IT\'s; the rest under «كل الاستلامات» [owner point 4; DECISIONS §32 Q13]', () => {
-  async function receivedOrder(fx: ItFx, o: { number: string; departmentId: unknown; typeCode: string; line: string }) {
+  async function receivedOrder(fx: ItFx, o: { number: string; departmentId: Id; typeCode: string; line: string }) {
     const party = await Party.findOneAndUpdate({ legalNameAr: 'مورد تجريبي للاستلام' }, { $setOnInsert: { normalizedName: 'مورد تجريبي للاستلام', roles: ['supplier'] } }, { upsert: true, returnDocument: 'after' });
     const requestId = new Types.ObjectId();
     // Only the request's type is read by the port; the stored document stands for Procurement's request.

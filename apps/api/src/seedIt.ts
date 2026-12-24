@@ -281,7 +281,7 @@ async function seedItIt4(): Promise<Record<string, number>> {
   const asExec = abdullah ? await reqOf(abdullah, 'it.projects', true) : null;
   const tasksReq = await reqOf(mohammed, 'tasks', true);
   const make = async (body: Record<string, unknown>) => {
-    const found = await ItProject.findOne({ nameAr: body.nameAr }).select('_id').lean();
+    const found = await ItProject.findOne({ nameAr: body.nameAr as string }).select('_id').lean();
     if (found) return projects.getProject(asFaisal, String(found._id));
     out.itProjects += 1;
     return projects.createProject(asFaisal, itProjectInputSchema.parse(body));

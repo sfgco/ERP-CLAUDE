@@ -22,6 +22,7 @@ import { evaluateOrder } from './modules/procurement/evaluations.service';
 import { FinRequest } from './modules/finance/requests.model';
 import { actRequest as actFinRequest, createRequest as createFinRequest } from './modules/finance/requests.service';
 import { recordPayment } from './modules/finance/payments.service';
+import type { Id } from './db';
 
 /**
  * Procurement sample data, slice P1 [PRC §2–§4, §9, §10.1; DECISIONS §31]. Every item, need and reason here is
@@ -361,11 +362,11 @@ export async function seedProcurementP4(): Promise<Record<string, number>> {
   const [o1, o2, o4, o5, o6] = await Promise.all(['أكياس فرز كبيرة', 'عربة نقل يدوية', 'قفازات عمل', 'ورق طباعة A4', 'مفك كهربائي'].map(orderOf));
   if (!o1 || !o2 || !o4 || !o5 || !o6) return { invoices: 0 };
   let n = 0;
-  const file = async (name: string, by: { _id: unknown } = buyer) =>
+  const file = async (name: string, by: { _id: Id } = buyer) =>
     String((await Attachment.create({ key: `seed/procurement-p4-${Date.now()}-${++n}.pdf`, originalName: name, mimeType: 'application/pdf', size: 4096, status: 'uploaded', uploadedBy: by._id, uploadedAt: new Date() }))._id);
-  const receiptIds = async (orderId: unknown) => (await PrcReceipt.find({ orderId, kind: 'receipt' }).select('_id').lean()).map((r) => String(r._id));
+  const receiptIds = async (orderId: Id) => (await PrcReceipt.find({ orderId, kind: 'receipt' }).select('_id').lean()).map((r) => String(r._id));
   const money = (net: number) => ({ netHalalas: net, vatRateBp: 1500, vatHalalas: Math.round(net * 0.15), totalHalalas: net + Math.round(net * 0.15) });
-  const raise = async (o: { _id: unknown }, number: string, net: number, offset: number, extra: Record<string, unknown> = {}) =>
+  const raise = async (o: { _id: Id }, number: string, net: number, offset: number, extra: Record<string, unknown> = {}) =>
     (await raiseInvoice(asBuyer, String(o._id), { supplierInvoiceNumber: number, invoiceDate: day(offset), dueDate: day(offset + 30), ...money(net), invoiceAttachmentId: await file('فاتورة-المورد.pdf'), receiptIds: await receiptIds(o._id), ...extra } as never)).raised.id;
   const reviewed = async (id: string, net: number) => {
     await finActOnCase(asShahad, 'fin_request', id, { action: 'start_review', values: {} });

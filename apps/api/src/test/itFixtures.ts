@@ -6,6 +6,7 @@ import { SYSTEM_ACTOR } from '../core/http/context';
 import { makeEmployee } from './financeFixtures';
 import { Offboarding } from '../modules/hr/offboarding.model';
 import { Employee } from '../modules/hr/model';
+import type { Id } from '../db';
 
 /**
  * Shared fixtures of the IT tests [IT; DECISIONS §32]. Every name, number and customer here is invented (public repo
@@ -99,7 +100,7 @@ export async function itTransfer(fx: ItFx, extra: Record<string, unknown> = {}) 
 
 let eos = 0;
 /** An approved end of service whose IT step is open (HR §3.10.6) — the record HR's approval leaves. */
-export async function itOffboarding(fx: ItFx, who: { _id: unknown; email: string } = fx.u.salem, lastWorkingDay = day(-1)) {
+export async function itOffboarding(fx: ItFx, who: { _id: Id; email: string } = fx.u.salem, lastWorkingDay = day(-1)) {
   eos += 1;
   const emp = (await Employee.findOne({ userId: who._id })) ?? (await makeEmployee(who, fx.dept.ops._id, 900 + eos));
   const o = await Offboarding.create({

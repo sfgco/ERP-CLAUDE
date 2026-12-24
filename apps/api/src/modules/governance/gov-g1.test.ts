@@ -7,6 +7,8 @@ import { runJobs } from '../../core/jobs/registry';
 import { GovEvent, GovTask } from './model';
 import { runTaskReminders } from './jobs';
 import { dayFromToday, english, govApi as api, govFile, govSetup, messagesOf, sendTask } from '../../test/govFixtures';
+import type { Id } from '../../db';
+import type { NotificationType } from '@eayni/shared';
 
 /**
  * Governance g1 [GOV §1.8, §1.9, §1.11, §2 «إسناد المهام» «متابعة المهام», §3; DECISIONS §34 Q1–Q9, Q27]: who may assign,
@@ -14,7 +16,7 @@ import { dayFromToday, english, govApi as api, govFile, govSetup, messagesOf, se
  * the computed state, «مهامي», the reminder two working days before and the overdue alert, the settings. Every name and
  * text here is invented.
  */
-const notes = async (userId: unknown, type: string) => Notification.countDocuments({ userId, type });
+const notes = async (userId: Id, type: NotificationType) => Notification.countDocuments({ userId, type });
 
 describe('GOV g1 — who may assign a task [GOV §1.8, §2; Q1, Q21]', () => {
   it('every member of Governance assigns; another department, its manager, the executive and the system admin are refused before the body is read', async () => {

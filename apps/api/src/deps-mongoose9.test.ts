@@ -111,6 +111,12 @@ describe('mongoose 9 — what MongoDB refuses answers the same, through the real
   });
 });
 
+/** A collection of this test's own, for the transaction retry. */
+const Probe = mongoose.model(
+  'DepsPinProbe',
+  new Schema({ key: { type: String, required: true, unique: true }, seq: { type: Number, required: true } }),
+);
+
 /** The real `errorHandler` around what mongoose and the driver throw, without a session. */
 const bare = express()
   .get(
@@ -204,9 +210,6 @@ describe('mongoose 9 — the run-time behaviours the upgrade touches [DECISIONS 
   });
 
   it('a transaction that meets a write conflict is run again and both writers land; a throw rolls back', async () => {
-    const Probe =
-      (mongoose.models.DepsPinProbe as mongoose.Model<{ key: string; seq: number }> | undefined) ??
-      mongoose.model('DepsPinProbe', new Schema({ key: { type: String, unique: true }, seq: Number }));
     await Probe.createCollection();
     await Probe.create({ key: 'k', seq: 0 });
     let runs = 0;

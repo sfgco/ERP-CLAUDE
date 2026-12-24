@@ -7,6 +7,8 @@ import { SYSTEM_ACTOR } from '../../core/http/context';
 import { LegalMessage, LegalRequest, LegalVersion } from './model';
 import { loginAs, makeUser } from '../../test/helpers';
 import { REPRESENTATIVE, legalApi as api, legalFile, legalSetup, sendLegal, setRepresentative } from '../../test/legalFixtures';
+import type { Id } from '../../db';
+import type { NotificationType } from '@eayni/shared';
 
 /**
  * Legal Affairs l1 [LEG §1, §1.1, §1.3, §1.4, §2; DECISIONS §33 a, b, c, d, Q5–Q8, Q13, Q14, Q21, Q23]: who may send, the
@@ -14,7 +16,7 @@ import { REPRESENTATIVE, legalApi as api, legalFile, legalSetup, sendLegal, setR
  * four, the executive and the system admin refused, files locked and read only by the circle, settings by the legal
  * manager only. Every name and address here is invented.
  */
-const notes = async (userId: unknown, type: string) => Notification.countDocuments({ userId, type });
+const notes = async (userId: Id, type: NotificationType) => Notification.countDocuments({ userId, type });
 afterEach(() => setMailboxProvider(undefined));
 
 describe('LEG l1 — who may send [LEG §1.4; Q5, Q6; answer d]', () => {

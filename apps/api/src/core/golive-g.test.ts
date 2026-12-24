@@ -510,7 +510,7 @@ describe('go-live review G — data integrity', () => {
       .set(auth(hr))
       .send({ status: 'on_leave', effectiveDate: new Date().toISOString(), reason: 'إجازة' });
     const base = {
-      type: 'leave',
+      type: 'leave' as const,
       employeeId: a.employeeId,
       requesterUserId: a.userId,
       departmentId: ops._id,

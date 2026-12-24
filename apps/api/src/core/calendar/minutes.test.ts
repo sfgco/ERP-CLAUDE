@@ -661,7 +661,7 @@ describe('NUM2 — audit and history [M9]', () => {
   it('every write is audited, the code too; the history is append-only and minutes are never deleted', async () => {
     const fx = await setup();
     const { id, code } = await approved(fx);
-    for (const action of ['create', 'update', 'transition', 'approve'])
+    for (const action of ['create', 'update', 'transition', 'approve'] as const)
       expect(
         await AuditLog.exists({ resource: 'calendar.minutes', resourceId: id, action }),
         action,

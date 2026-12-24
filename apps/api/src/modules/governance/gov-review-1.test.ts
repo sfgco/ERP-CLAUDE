@@ -19,6 +19,7 @@ import { AttendanceDay } from '../hr/attendance.model';
 import { DisciplinaryAction } from '../hr/performance.model';
 import { GovApprovedAttachmentEvent } from './attachments.model';
 import { GovTask } from './model';
+import type { Id, FieldsOf } from '../../db';
 
 /**
  * GOV-r — the reviewer's notes of 2026-12-20 on Governance and Oversight, items أ, ب, ج [GOV §1.3, §2; EP §16; DECISIONS
@@ -35,7 +36,7 @@ let serial = 0;
 async function employeeOf(
   fx: GovFx,
   who: keyof GovFx['u'],
-  departmentId: unknown,
+  departmentId: Id,
   extra: Record<string, unknown> = {},
 ) {
   serial += 1;
@@ -57,9 +58,9 @@ async function employeeOf(
 }
 const WARNING_TEXT = 'تأخر متكرر عن موعد الدوام — وصف تجريبي';
 async function warning(
-  employee: { _id: unknown; departmentId?: unknown },
-  issuedBy: unknown,
-  state: string,
+  employee: { _id: Id; departmentId?: Id | null },
+  issuedBy: Id,
+  state: FieldsOf<typeof DisciplinaryAction>['state'],
   n: number,
 ) {
   return DisciplinaryAction.create({
