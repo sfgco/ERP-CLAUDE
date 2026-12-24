@@ -61,7 +61,7 @@ export function FinReviewPage() {
         subtitle={`${c.title} — ${c.departmentAr}`}
         actions={
           <div className="flex flex-wrap gap-2">
-            {/* «ورقة مراجعة المالية» [DECISIONS §52 ط]: the same file, for the same readers, under the source's number. */}
+            {/* The review sheet as PDF [DECISIONS §52]: the same file, for the same readers, under the source's number. */}
             <PdfButton kind="finance.case" id={`${c.sourceType}:${c.sourceId}`} />
             <Link to="/finance/inbox">
               <Button variant="secondary">{t('fin.inbox.title')}</Button>
