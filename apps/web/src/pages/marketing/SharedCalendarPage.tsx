@@ -20,6 +20,13 @@ import { recordLink } from '@/lib/links';
 import { EventDialog as LinkedEventDialog, type Ev } from '../calendar/EventDialog';
 import { eventStatusLabel } from '../calendar/eventStatus';
 import { departmentNames, sharedEventsPath, sharedItemDepartmentIds } from '../calendar/sharedDepartments';
+import {
+  SHARED_EVENT_TYPES,
+  VISIT_TYPE_OPTIONS,
+  visitTypeBody,
+  visitTypeLabel,
+  type SharedEventType,
+} from '../calendar/eventForm';
 
 interface SharedMeta {
   departments: { _id: string; code: string; nameAr: string }[];
@@ -36,6 +43,9 @@ interface SharedEvent {
   _id: string;
   number: string;
   title: string;
+  /** «فعالية» or «زيارة» with its «نوع الزيارة» (DECISIONS §52 هـ). */
+  type?: string;
+  visitType?: string;
   status: string;
   startAt: string;
   endAt: string;
@@ -125,7 +135,15 @@ export function SharedCalendarPage() {
       />
       {m && !m.member && (
         <div className="mb-3">
-          <Alert kind="info">{m.reader ? t('calendar.sharedReaderNote') : t('mkt.shared.notMember')}</Alert>
+          <Alert kind="info">
+            {m.reader
+              ? t('calendar.sharedReaderNote')
+              : m.departments.length
+                ? t('mkt.shared.notMember', {
+                    names: m.departments.map((d) => d.nameAr).join(t('common.listSeparator')),
+                  })
+                : t('mkt.shared.notMemberNone')}
+          </Alert>
         </div>
       )}
       {/* The department filter: on a phone behind the filter button; the period buttons stay in the header (DECISIONS §46 M3). */}
@@ -211,7 +229,7 @@ function EventDialog({ meta, onClose }: { meta: SharedMeta; onClose: () => void 
   const { t } = useTranslation();
   const toast = useToast();
   const qc = useQueryClient();
-  const [f, setF] = useState({ title: '', eventKind: meta.eventKinds[0] ?? '', responsibleDepartmentId: meta.myDepartmentId ?? meta.departments[0]?._id ?? '', startAt: '', endAt: '', location: '', description: '', prepRequirements: '', prepStartAt: '', prepStatus: meta.prepStatuses[0] ?? '' });
+  const [f, setF] = useState({ title: '', type: 'event' as SharedEventType, visitType: '', eventKind: meta.eventKinds[0] ?? '', responsibleDepartmentId: meta.myDepartmentId ?? meta.departments[0]?._id ?? '', startAt: '', endAt: '', location: '', description: '', prepRequirements: '', prepStartAt: '', prepStatus: meta.prepStatuses[0] ?? '' });
   const [depts, setDepts] = useState<string[]>(meta.departments.map((d) => d._id));
   const [people, setPeople] = useState<string[]>([]);
   const [files, setFiles] = useState<string[]>([]);
@@ -221,9 +239,10 @@ function EventDialog({ meta, onClose }: { meta: SharedMeta; onClose: () => void 
     mutationFn: () =>
       post('/calendar/events', {
         title: f.title,
-        type: 'event',
+        type: f.type,
         shared: true,
-        eventKind: f.eventKind || undefined,
+        eventKind: f.type === 'event' ? f.eventKind || undefined : undefined,
+        ...visitTypeBody(f.type, f.visitType),
         responsibleDepartmentId: f.responsibleDepartmentId,
         participatingDepartmentIds: depts.filter((d) => d !== f.responsibleDepartmentId),
         startAt: localInputToIso(f.startAt),
@@ -260,14 +279,36 @@ function EventDialog({ meta, onClose }: { meta: SharedMeta; onClose: () => void 
         <Field label={t('mkt.shared.name')} required>
           <Input value={f.title} onChange={up('title')} required minLength={2} />
         </Field>
+        <Field label={t('calendar.type')} error={errors.type}>
+          <Select value={f.type} onChange={up('type')}>
+            {SHARED_EVENT_TYPES.map((x) => (
+              <option key={x} value={x}>
+                {t(`calendar.types.${x}`)}
+              </option>
+            ))}
+          </Select>
+        </Field>
         <div className="grid grid-cols-2 gap-2">
-          <Field label={t('mkt.shared.kind')} error={errors.eventKind}>
-            <Select value={f.eventKind} onChange={up('eventKind')}>
-              {meta.eventKinds.map((k) => (
-                <option key={k}>{k}</option>
-              ))}
-            </Select>
-          </Field>
+          {f.type === 'visit' ? (
+            <Field label={t('calendar.visitType')} hint={t('calendar.visitTypeHint')} error={errors.visitType}>
+              <Select value={f.visitType} onChange={up('visitType')}>
+                <option value="">—</option>
+                {VISIT_TYPE_OPTIONS.map((o) => (
+                  <option key={o.code} value={o.code}>
+                    {o.labelAr}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          ) : (
+            <Field label={t('mkt.shared.kind')} error={errors.eventKind}>
+              <Select value={f.eventKind} onChange={up('eventKind')}>
+                {meta.eventKinds.map((k) => (
+                  <option key={k}>{k}</option>
+                ))}
+              </Select>
+            </Field>
+          )}
           <Field label={t('mkt.shared.responsible')} required error={errors.responsibleDepartmentId}>
             <Select value={f.responsibleDepartmentId} onChange={up('responsibleDepartmentId')}>
               {meta.departments.map((d) => (
@@ -357,6 +398,11 @@ function EventView({ ev, meta, onClose }: { ev: SharedEvent; meta: SharedMeta; o
     <Dialog open onClose={onClose} title={ev.title}>
       <div className="space-y-3 text-sm">
         <div className="flex flex-wrap items-center gap-2">
+          {ev.type === 'visit' && (
+            <Badge tone="brand">
+              {[t('calendar.types.visit'), visitTypeLabel(ev.visitType)].filter(Boolean).join(' · ')}
+            </Badge>
+          )}
           {ev.eventKind && <Badge tone="brand">{ev.eventKind}</Badge>}
           <Badge>{eventStatusLabel(ev)}</Badge>
           {ev.prepStatus && <Badge tone={prepTone(ev.prepStatus, meta.prepStatuses)}>{`${t('mkt.shared.prepStatus')}: ${ev.prepStatus}`}</Badge>}
