@@ -533,6 +533,22 @@ export async function codesOf(documentType: string, documentId: string): Promise
   return viewsOf(rows);
 }
 
+/**
+ * Every number of many documents at once, newest first — `codesOf` for a list (the customer file's «مستندات العميل»,
+ * DECISIONS §52 ح). `refs` names the documents by type and ids; at most `limit` numbers come back.
+ */
+export async function codesOfMany(
+  refs: readonly { documentType: string; documentIds: readonly string[] }[],
+  limit = 200,
+): Promise<CodeView[]> {
+  const or = refs
+    .filter((r) => r.documentIds.length)
+    .map((r) => ({ documentType: r.documentType, documentId: { $in: r.documentIds.map(String) } }));
+  if (!or.length) return [];
+  const rows = await DocumentCode.find({ $or: or }).sort({ issuedAt: -1, code: -1 }).limit(limit).lean();
+  return viewsOf(rows);
+}
+
 /** The history of one number, oldest first. */
 export async function eventsOf(code: string) {
   const rows = await DocumentCodeEvent.find({ code }).sort({ at: 1, _id: 1 }).lean();

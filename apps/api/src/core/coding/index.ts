@@ -5,7 +5,7 @@ import { exportRegister, readerReachOf } from './register';
 /**
  * «الترميز» — the coding core [POL-ADM-001; DECISIONS §47]. What the modules call (NUM2): `issueCode` inside their
  * document's final approval, `registerIncoming` for an incoming document, `cancelCode` and `issueAmendedCode` from their
- * own cancel and amendment actions, and the readers `liveCodeOf`, `codesOf`, `getCode`.
+ * own cancel and amendment actions, and the readers `liveCodeOf`, `codesOf`, `codesOfMany`, `getCode`.
  */
 /** §52 ز: each module's check of who opens its coded document from «سجل الترميز» (access.ts). */
 export {
@@ -19,6 +19,7 @@ export {
 export {
   cancelCode,
   codesOf,
+  codesOfMany,
   ensureCodingRegistry,
   eventsOf,
   getCode,
