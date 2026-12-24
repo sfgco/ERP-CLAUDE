@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest';
+import { FIN_REQUEST_STATE_AR, type FinRequestState } from '@eayni/shared';
 import { AuditLog } from '../../core/audit/model';
-import { day, finApi as api, finSetup, invoiceBody, sentInvoice } from '../../test/financeFixtures';
+import { Party } from '../../core/parties/model';
+import { day, finApi as api, finSetup, invoiceBody, sentInvoice, upload } from '../../test/financeFixtures';
+import { PayrollRun } from '../hr/payroll.model';
+import { reviewSheetRibbon } from './print';
 import { FinReceipt } from './receipts.model';
 import { FinRequest } from './requests.model';
 
 /**
- * «تنزيل PDF» for Finance's documents [FIN §3, §4, §7; DECISIONS §52 ط]: «الطلب المالي» and «كشف الفواتير» open for
- * the readers of their pages — the department's side, and Finance and the executive once sent (never a draft) — and
- * «سند القبض» for Finance and the executive only, as a sensitive download. Invented data only.
+ * «تنزيل PDF» for Finance's documents [FIN §3, §4, §5, §7, §11; DECISIONS §52 ط]: «الطلب المالي» and «كشف الفواتير» open
+ * for the readers of their pages — the department's side, and Finance and the executive once sent (never a draft) —,
+ * «سند القبض» for Finance and the executive only, as a sensitive download, and «ورقة مراجعة المالية» for the readers of
+ * the review page, under the source's own number. Invented data only.
  */
 const print = (token: string, kind: string, id: string) => api(token).get(`/print/${kind}/${id}`);
 
@@ -97,5 +102,243 @@ describe('«سند القبض» as a PDF [FIN §7; DECISIONS §52 ط]', () => {
     }).lean();
     expect(audits).toHaveLength(3);
     expect(audits.every((a) => a.sensitive)).toBe(true);
+  });
+});
+
+// ---- «ورقة مراجعة المالية» — the review page `/finance/review/:sourceType/:id` [FIN §5, §11, §12; DECISIONS §52 ط] ----
+const reviewPage = (token: string, type: string, id: string) =>
+  api(token).get(`/finance/cases/${type}/${id}`);
+const sheet = (token: string, type: string, id: string) => print(token, 'finance.case', `${type}:${id}`);
+const step = (token: string, type: string, id: string, action: string, extra: Record<string, unknown> = {}) =>
+  api(token).post(`/finance/cases/${type}/${id}/actions`, { action, ...extra });
+const payFull = async (token: string, type: string, id: string, amountHalalas: number, reference: string) =>
+  api(token).post(`/finance/cases/${type}/${id}/payments`, {
+    amountHalalas,
+    paidAt: day(0),
+    method: 'bank_transfer',
+    reference,
+    proofAttachmentId: await upload(token, 'transfer.pdf'),
+  });
+const LINE = {
+  expenseTypeCode: 'operational',
+  taxCategory: 'standard',
+  netHalalas: 100_000,
+  vatHalalas: 15_000,
+};
+
+describe('«ورقة مراجعة المالية» as a PDF [FIN §5, §11, §12; DECISIONS §52 ط]', () => {
+  it("a department request: the review page's readers print it under the source's own number; the others get the page's own refusal; audited as sensitive; the values are escaped and the bank details never print", async () => {
+    const fx = await finSetup();
+    // Bank details are not on the review page, so they are not on its sheet (invented values).
+    await Party.updateOne(
+      { _id: fx.p.paper._id },
+      {
+        $set: {
+          bank: { bankName: 'مصرف تجريبي للاختبار', accountName: 'حساب اختبار الطباعة', ibanLast4: '0000' },
+        },
+      },
+    );
+    const r = await sentInvoice(fx, fx.t.khalid, { description: 'ورق طباعة <script>alert(1)</script>' });
+    for (const who of ['shahad', 'aziz', 'ceo'] as const) {
+      expect((await reviewPage(fx.t[who], 'fin_request', r._id)).status, who).toBe(200);
+      const res = await sheet(fx.t[who], 'fin_request', r._id);
+      expect(res.status, `${who}: ${res.text}`).toBe(200);
+      expect(res.text).toContain('ورقة مراجعة المالية');
+      // The same number as the source [FIN §11 «قاعدة أساسية»], its type and department in Arabic.
+      expect(res.text).toContain(`<p class="code">${r.number}</p>`);
+      expect(res.text).toContain('<td>طلب مالي من قسم</td>');
+      expect(res.text).toContain('<td>التشغيل</td>');
+      // The department's figures as the page shows them, and its total from halalas.
+      expect(res.text).toContain('1150.00 ريال');
+      expect(res.text).toContain('<th>الإجمالي حسب القسم</th><td>1,150.00 ر.س</td>');
+      expect(res.text).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+      expect(res.text).not.toContain('<script>');
+      expect(res.text).not.toContain('مصرف تجريبي للاختبار');
+      expect(res.text).not.toContain('حساب اختبار الطباعة');
+      // «مرسل للمالية» is not final: the ribbon; the signature lines are roles, never a person.
+      expect(res.text).toContain('<div class="ribbon">مرسل للمالية</div>');
+      expect(res.text).toContain('<div>مراجع المالية</div>');
+      expect(res.text).toContain('<div>المعتمد</div>');
+    }
+    // Whoever the review page refuses, the sheet refuses with the same status, and nothing of the file is shown.
+    for (const who of ['khalid', 'lama', 'dana', 'admin', 'huda'] as const) {
+      const page = await reviewPage(fx.t[who], 'fin_request', r._id);
+      expect(page.status, who).toBe(403);
+      const res = await sheet(fx.t[who], 'fin_request', r._id);
+      expect(res.status, who).toBe(page.status);
+      expect(res.text).not.toContain(r.number);
+    }
+    // An unknown source type is the page's 404; an id without its source type is not a file.
+    const unknown = await reviewPage(fx.t.shahad, 'no_such', r._id);
+    expect(unknown.status).toBe(404);
+    expect((await sheet(fx.t.shahad, 'no_such', r._id)).status).toBe(unknown.status);
+    expect((await print(fx.t.shahad, 'finance.case', r._id)).status).toBe(404);
+    // One «download» entry per print, on Finance's file, marked sensitive.
+    const caseId = String((await reviewPage(fx.t.shahad, 'fin_request', r._id)).body._id);
+    const audits = await AuditLog.find({
+      action: 'download',
+      resource: 'finance.cases',
+      resourceId: caseId,
+    }).lean();
+    expect(audits).toHaveLength(3);
+    expect(audits.every((a) => a.sensitive && (a.meta as { print?: string }).print === 'finance.case')).toBe(
+      true,
+    );
+  });
+
+  it("a department request through review, approval and payment: Finance's figures, classification and approval line print; the ribbon follows the state until it is paid", async () => {
+    const fx = await finSetup();
+    const r = await sentInvoice(fx, fx.t.khalid);
+    expect((await step(fx.t.shahad, 'fin_request', r._id, 'start_review')).status).toBe(200);
+    const typed = await api(fx.t.shahad).put(`/finance/cases/fin_request/${r._id}/figures`, {
+      lines: [LINE],
+    });
+    expect(typed.status, JSON.stringify(typed.body)).toBe(200);
+    const review = await sheet(fx.t.ceo, 'fin_request', r._id);
+    expect(review.text).toContain('<div class="ribbon">تحت المراجعة</div>');
+    expect(review.text).toContain(`<th>المراجع</th><td>${fx.u.shahad.displayNameAr}</td>`);
+    expect(review.text).toContain('<td>تشغيلي</td><td>خاضع للنسبة الأساسية</td>');
+    expect(review.text).toContain('<th>المبلغ قبل الضريبة</th><td>1,000.00 ر.س</td>');
+    expect(review.text).toContain('<th>قيمة الضريبة</th><td>150.00 ر.س</td>');
+    expect(review.text).toContain('<th>الإجمالي حسب المالية</th><td>1,150.00 ر.س</td>');
+    expect(review.text).toContain('<td>إدخال أرقام المالية</td>');
+    expect((await step(fx.t.shahad, 'fin_request', r._id, 'submit_for_approval')).status).toBe(200);
+    expect((await step(fx.t.aziz, 'fin_request', r._id, 'approve')).status).toBe(200);
+    // Approved and not yet paid: still not final on a payable file.
+    const approved = await sheet(fx.t.ceo, 'fin_request', r._id);
+    expect(approved.text).toContain('<div class="ribbon">بانتظار السداد</div>');
+    expect(approved.text).toContain(`<td>اعتماد</td><td>${fx.u.aziz.displayNameAr}</td>`);
+    expect(approved.text).toContain('<th>المبلغ المعتمد</th><td>1,150.00 ر.س</td>');
+    expect(approved.text).toContain('<th>حالة الدفع</th><td>غير مدفوع</td>');
+    const paid = await payFull(fx.t.shahad, 'fin_request', r._id, 115_000, 'TRF-PRINT-1');
+    expect(paid.status, JSON.stringify(paid.body)).toBe(201);
+    const done = await sheet(fx.t.ceo, 'fin_request', r._id);
+    expect(done.status, done.text).toBe(200);
+    expect(done.text).not.toContain('class="ribbon"');
+    expect(done.text).toContain(`<td>${paid.body.payment.number}</td><td>1,150.00 ر.س</td>`);
+    expect(done.text).toContain('TRF-PRINT-1');
+    expect(done.text).toContain('<th>حالة الدفع</th><td>مدفوع</td>');
+  });
+
+  it("a Marketing expense at its Finance stage: its own number and Marketing's amount; Marketing's own people get the page's 403; approved → paid", async () => {
+    const fx = await finSetup();
+    const project = await api(fx.t.lama).post('/marketing/projects', {
+      nameAr: 'مشروع تجريبي للطباعة',
+      platforms: ['Instagram'],
+      segments: ['families'],
+      ownerUserId: String(fx.u.dana._id),
+      startDate: '2026-01-01',
+      plannedBudgetHalalas: 50_000_00,
+    });
+    expect(project.status, JSON.stringify(project.body)).toBe(201);
+    const exp = await api(fx.t.dana).post('/marketing/expenses', {
+      projectId: project.body._id,
+      requestType: 'إعلانات ممولة',
+      purpose: 'حملة إعلانية ممولة',
+      amountHalalas: 8_000_00,
+    });
+    expect(exp.status, JSON.stringify(exp.body)).toBe(201);
+    const id = String(exp.body._id);
+    expect(
+      (await api(fx.t.lama).post(`/marketing/expenses/${id}/actions`, { action: 'submit' })).status,
+    ).toBe(200);
+    for (const who of ['shahad', 'aziz', 'ceo'] as const) {
+      expect((await reviewPage(fx.t[who], 'mkt_expense', id)).status, who).toBe(200);
+      const res = await sheet(fx.t[who], 'mkt_expense', id);
+      expect(res.status, `${who}: ${res.text}`).toBe(200);
+      expect(res.text).toContain(`<p class="code">${exp.body.number}</p>`);
+      expect(res.text).toContain('<td>مصروف تسويقي</td>');
+      expect(res.text).toContain('<td>التسويق</td>');
+      expect(res.text).toContain('<td>حملة إعلانية ممولة</td>');
+      expect(res.text).toContain('<th>الإجمالي حسب القسم</th><td>8,000.00 ر.س</td>');
+      expect(res.text).toContain('<div class="ribbon">تحت المراجعة</div>');
+    }
+    for (const who of ['lama', 'dana', 'khalid', 'admin'] as const) {
+      const page = await reviewPage(fx.t[who], 'mkt_expense', id);
+      expect(page.status, who).toBe(403);
+      expect((await sheet(fx.t[who], 'mkt_expense', id)).status, who).toBe(page.status);
+    }
+    const approved = await step(fx.t.aziz, 'mkt_expense', id, 'finance_approve', {
+      values: { approvedAmountHalalas: 7_500_00 },
+    });
+    expect(approved.status, JSON.stringify(approved.body)).toBe(200);
+    const due = await sheet(fx.t.ceo, 'mkt_expense', id);
+    expect(due.text).toContain('<div class="ribbon">بانتظار السداد</div>');
+    expect(due.text).toContain('<th>المبلغ المعتمد</th><td>7,500.00 ر.س</td>');
+    expect(due.text).toContain(`<td>اعتماد</td><td>${fx.u.aziz.displayNameAr}</td>`);
+    const paid = await payFull(fx.t.shahad, 'mkt_expense', id, 7_500_00, 'TRF-PRINT-2');
+    expect(paid.status, JSON.stringify(paid.body)).toBe(201);
+    const done = await sheet(fx.t.ceo, 'mkt_expense', id);
+    expect(done.text).not.toContain('class="ribbon"');
+    expect(done.text).toContain('TRF-PRINT-2');
+  });
+
+  it("a payroll run prints for the Finance roles only: the executive gets the page's own 404 and none of its amounts", async () => {
+    const fx = await finSetup();
+    const now = new Date();
+    const run = await PayrollRun.create({
+      number: 'PAY-2026-00001',
+      period: '2026-11',
+      state: 'at_finance',
+      stateEnteredAt: now,
+      preparedBy: fx.u.huda._id,
+      submittedBy: fx.u.huda._id,
+      approvedBy: fx.u.huda._id,
+      approvedAt: now,
+      totals: {
+        employeeCount: 12,
+        grossHalalas: 9_000_000,
+        deductionsHalalas: 1_000_000,
+        netHalalas: 8_000_000,
+      },
+    });
+    const rid = String(run._id);
+    const ok = await sheet(fx.t.shahad, 'hr_payroll_run', rid);
+    expect(ok.status, ok.text).toBe(200);
+    expect(ok.text).toContain('<p class="code">PAY-2026-00001</p>');
+    expect(ok.text).toContain('<td>مسير رواتب</td>');
+    expect(ok.text).toContain('80000.00 ريال');
+    expect(ok.text).toContain('أرقام هذا السجل من القسم المصدر ولا تُدخلها المالية.');
+    expect(ok.text).toContain('80,000.00 ر.س');
+    const page = await reviewPage(fx.t.ceo, 'hr_payroll_run', rid);
+    expect(page.status).toBe(404);
+    const refused = await sheet(fx.t.ceo, 'hr_payroll_run', rid);
+    expect(refused.status).toBe(page.status);
+    for (const hidden of ['PAY-2026-00001', '80000.00', '80,000.00', '90000.00'])
+      expect(refused.text).not.toContain(hidden);
+    for (const who of ['khalid', 'huda', 'admin'] as const) {
+      const p = await reviewPage(fx.t[who], 'hr_payroll_run', rid);
+      expect(p.status, who).toBe(403);
+      expect((await sheet(fx.t[who], 'hr_payroll_run', rid)).status, who).toBe(p.status);
+    }
+    const audit = await AuditLog.findOne({
+      action: 'download',
+      resource: 'finance.cases',
+      'meta.print': 'finance.case',
+    }).lean();
+    expect(audit?.sensitive).toBe(true);
+  });
+
+  it('the ribbon: the open states, «معتمد» on a payable file, a rejection and a cancellation say their state; «مدفوع», «مغلق» and an approval-only file approved are final', () => {
+    const ribbon = (finState: FinRequestState, kind: 'payable' | 'approval_only') =>
+      reviewSheetRibbon({ finState, finStateAr: FIN_REQUEST_STATE_AR[finState], kind });
+    for (const s of [
+      'sent',
+      'under_review',
+      'needs_completion',
+      'awaiting_approval',
+      'awaiting_payment',
+      'rejected',
+      'cancelled',
+    ] as const) {
+      expect(ribbon(s, 'payable'), s).toBe(FIN_REQUEST_STATE_AR[s]);
+      expect(ribbon(s, 'approval_only'), s).toBe(FIN_REQUEST_STATE_AR[s]);
+    }
+    expect(ribbon('approved', 'payable')).toBe('معتمد');
+    expect(ribbon('approved', 'approval_only')).toBeNull();
+    for (const s of ['paid', 'closed'] as const) {
+      expect(ribbon(s, 'payable'), s).toBeNull();
+      expect(ribbon(s, 'approval_only'), s).toBeNull();
+    }
   });
 });

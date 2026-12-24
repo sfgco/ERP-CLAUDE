@@ -6,6 +6,7 @@ import { ApiError, get, post, put } from '@/lib/api';
 import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Card, Dialog, Field, Input, PageHeader, QueryError, Select, Spinner, Textarea, FormActions, cx } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
+import { PdfButton } from '@/shared/ui/PdfButton';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { STATE_TONE, finError, sar, type FinCaseAction, type FinCaseFile, type FinCaseLine } from './_data';
 import { Money, MoneyInput, Row, TAP, TAP_ROW } from './_ui';
@@ -60,6 +61,8 @@ export function FinReviewPage() {
         subtitle={`${c.title} — ${c.departmentAr}`}
         actions={
           <div className="flex flex-wrap gap-2">
+            {/* «ورقة مراجعة المالية» [DECISIONS §52 ط]: the same file, for the same readers, under the source's number. */}
+            <PdfButton kind="finance.case" id={`${c.sourceType}:${c.sourceId}`} />
             <Link to="/finance/inbox">
               <Button variant="secondary">{t('fin.inbox.title')}</Button>
             </Link>
