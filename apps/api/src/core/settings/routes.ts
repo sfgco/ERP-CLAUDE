@@ -42,7 +42,7 @@ settingsRouter.put(
   requireAuth(),
   authorize('settings', 'edit'),
   validate(z.object({ key: z.enum(SETTING_KEYS as [SettingKey, ...SettingKey[]]) }), 'params'),
-  validate(z.object({ value: z.unknown() })),
+  validate(z.object({ value: z.unknown().optional() })),
   asyncHandler(async (req: AuthedRequest, res) => {
     const key = req.params.key as SettingKey;
     assertNotFinance(key);

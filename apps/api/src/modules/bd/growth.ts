@@ -9,6 +9,7 @@ import {
   normalizeArabic,
   type CreateLeadInput,
   type LeadState,
+  zodIssues,
 } from '@eayni/shared';
 import type { Model } from 'mongoose';
 import type { AuthedRequest } from '../../core/http/context';
@@ -39,7 +40,7 @@ const RECORD = 'bd_growth';
 async function deptExists(id: unknown, path = 'departmentId') {
   if (id && !(await Department.exists({ _id: id, deletedAt: null }))) throw refuse([{ path, message: 'الإدارة غير موجودة' }]);
 }
-const issues = (e: { issues: { path: (string | number)[]; message: string }[] }) => e.issues.map((i) => ({ path: i.path.join('.'), message: i.message }));
+const issues = (e: { issues: { code?: string; path: PropertyKey[]; message: string }[] }) => zodIssues(e.issues).map((i) => ({ path: i.path.join('.'), message: i.message }));
 
 /** The owner's record of a handed-over opportunity, read live from the owning module. */
 async function ownerState(d: Record<string, unknown>) {

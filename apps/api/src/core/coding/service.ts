@@ -1,5 +1,5 @@
 import type { ClientSession } from 'mongoose';
-import type { ZodType, ZodTypeDef } from 'zod';
+import type { z } from 'zod';
 import {
   CODE_STATE_AR,
   CODING_INCOMING_CLASSIFICATION,
@@ -16,6 +16,7 @@ import {
   type CodingSeedRow,
   type IssueCodeInput,
   type RegisterIncomingInput,
+  zodIssues,
 } from '@eayni/shared';
 import { nextSequence } from '../numbering/service';
 import { recordAudit } from '../audit/service';
@@ -39,10 +40,10 @@ export const riyadhYear = (now: Date) =>
 const inSession = (s?: ClientSession | null) => (s ? { session: s } : {});
 
 /** A refused input says why, in the schema's own Arabic words, with every message on its field. */
-function parse<T>(schema: ZodType<T, ZodTypeDef, unknown>, raw: unknown): T {
+function parse<S extends z.ZodType>(schema: S, raw: unknown): z.output<S> {
   const r = schema.safeParse(raw);
-  if (r.success) return r.data;
-  const details = r.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message }));
+  if (r.success) return r.data as z.output<S>;
+  const details = zodIssues(r.error.issues).map((i) => ({ path: i.path.join('.'), message: i.message }));
   throw badRequest(details[0]?.message ?? 'بيانات غير صالحة', details);
 }
 

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { objectIdSchema, riyadhDaySchema, strictDateSchema } from './common';
+import { objectIdSchema, riyadhDaySchema, strictDateSchema, partialAr } from './common';
 import { CONTRACT_TYPES, EMPLOYMENT_TYPES } from './hr';
 
 /**
@@ -183,7 +183,7 @@ export const createRequisitionSchema = z.object({
   draft: z.boolean().default(true),
 });
 export type CreateRequisitionInput = z.infer<typeof createRequisitionSchema>;
-export const updateRequisitionSchema = createRequisitionSchema.omit({ draft: true }).partial();
+export const updateRequisitionSchema = createRequisitionSchema.omit({ draft: true }).apply(partialAr);
 
 /** The transitions of the `hr_requisition` workflow [HR §3.2] — what its stage log records (`recruitment.requisitionTransitions`, QA-b HR-3). */
 export const REQUISITION_TRANSITIONS = ['submit', 'return', 'approve', 'reject', 'post', 'close', 'cancel'] as const;
@@ -282,7 +282,7 @@ export const createOfferSchema = z.object({
   notes: z.string().trim().max(2000).optional(),
 });
 export type CreateOfferInput = z.infer<typeof createOfferSchema>;
-export const updateOfferSchema = createOfferSchema.omit({ applicantId: true }).partial();
+export const updateOfferSchema = createOfferSchema.omit({ applicantId: true }).apply(partialAr);
 /**
  * The transitions of the `hr_offer` workflow [HR §3.2.7–3.2.9] — what its stage log records (`recruitment.offerTransitions`,
  * QA-b HR-3). `expire` is the system's; `record_gov_registration` of the request body is no transition (no stage row).

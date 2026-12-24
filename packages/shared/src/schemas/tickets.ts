@@ -71,7 +71,7 @@ export const ticketFieldDefSchema = z.object({
 export type TicketFieldDef = z.infer<typeof ticketFieldDefSchema>;
 export const ticketDepartmentConfigSchema = z.object({
   fields: z.array(ticketFieldDefSchema).default([]),
-  priorityLabelsAr: z.record(z.enum(PRIORITIES), z.string()).optional(),
+  priorityLabelsAr: z.partialRecord(z.enum(PRIORITIES), z.string()).optional(),
 });
 export type TicketDepartmentConfig = z.infer<typeof ticketDepartmentConfigSchema>;
 export const ticketDepartmentFieldsSchema = z.record(z.string(), ticketDepartmentConfigSchema);

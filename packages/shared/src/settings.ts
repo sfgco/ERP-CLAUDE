@@ -1,5 +1,6 @@
 import { DEFAULT_PRC_EVALUATION_CRITERIA } from './schemas/procurementInvoices';
 import { z } from 'zod';
+import { zodMessages } from './schemas/common';
 import { sellerProfileSchema, type SellerProfile } from './schemas/financeRevenue';
 import { DEFAULT_HR_REQUEST_ROUTES, hrRequestRoutesSchema } from './schemas/hrRequests';
 import { DEFAULT_TICKET_DEPARTMENT_FIELDS, ticketDepartmentFieldsSchema } from './schemas/tickets';
@@ -151,7 +152,7 @@ export const SETTING_DEFINITIONS = {
     descriptionAr:
       'تبدأ فارغة قابلة للتعديل حتى يرسلها المالك؛ النماذج تقبل نصًا حرًا عندما تكون القائمة فارغة',
     group: 'sales',
-    schema: z.record(z.enum(SALES_LIST_KEYS), z.array(z.string().trim().min(1).max(120)).max(100)),
+    schema: z.partialRecord(z.enum(SALES_LIST_KEYS), z.array(z.string().trim().min(1).max(120)).max(100)),
     default: Object.fromEntries(SALES_LIST_KEYS.map((k) => [k, [] as string[]])) as Record<
       (typeof SALES_LIST_KEYS)[number],
       string[]
@@ -1436,7 +1437,7 @@ export const SETTING_DEFINITIONS = {
     // [DECISIONS §31 Q6]
     descriptionAr: 'ما دونه يكفي عرض واحد دون مقارنة؛ فارغ حتى يحدده المالك',
     group: 'procurement',
-    schema: z.number({ invalid_type_error: 'المبلغ بالهللات رقم' }).int('هللات كاملة').min(1, 'هللة واحدة على الأقل').nullable(),
+    schema: z.number(zodMessages(undefined, 'المبلغ بالهللات رقم')).int('هللات كاملة').min(1, 'هللة واحدة على الأقل').nullable(),
     default: null as number | null,
     provisional: true,
   }),
@@ -1447,7 +1448,7 @@ export const SETTING_DEFINITIONS = {
     // [DECISIONS §31 Q17]
     descriptionAr: 'فارغ حتى يحدده المالك: لا تنبيه قبل الموعد؛ تنبيه التأخر بعد التاريخ المتوقع لا يحتاج قيمة',
     group: 'procurement',
-    schema: z.number({ invalid_type_error: 'عدد الأيام رقم' }).int('أيام كاملة').min(1, 'يوم واحد على الأقل').max(90, 'لا يتجاوز 90 يوماً').nullable(),
+    schema: z.number(zodMessages(undefined, 'عدد الأيام رقم')).int('أيام كاملة').min(1, 'يوم واحد على الأقل').max(90, 'لا يتجاوز 90 يوماً').nullable(),
     default: null as number | null,
     provisional: true,
   }),
@@ -1457,7 +1458,7 @@ export const SETTING_DEFINITIONS = {
     // [DECISIONS §31 Q17]
     descriptionAr: 'فارغ حتى يحدده المالك',
     group: 'procurement',
-    schema: z.number({ invalid_type_error: 'عدد الأيام رقم' }).int('أيام كاملة').min(1, 'يوم واحد على الأقل').max(90, 'لا يتجاوز 90 يوماً').nullable(),
+    schema: z.number(zodMessages(undefined, 'عدد الأيام رقم')).int('أيام كاملة').min(1, 'يوم واحد على الأقل').max(90, 'لا يتجاوز 90 يوماً').nullable(),
     default: null as number | null,
     provisional: true,
   }),
@@ -1467,7 +1468,7 @@ export const SETTING_DEFINITIONS = {
     // [DECISIONS §31 Q11]
     descriptionAr: 'فارغة = لا يُقبل أكثر من كمية أمر الشراء',
     group: 'procurement',
-    schema: z.number({ invalid_type_error: 'النسبة رقم' }).min(0, 'النسبة لا تكون سالبة').max(50, 'النسبة لا تتجاوز 50٪').nullable(),
+    schema: z.number(zodMessages(undefined, 'النسبة رقم')).min(0, 'النسبة لا تكون سالبة').max(50, 'النسبة لا تتجاوز 50٪').nullable(),
     default: null as number | null,
     provisional: true,
   }),
@@ -1488,7 +1489,7 @@ export const SETTING_DEFINITIONS = {
     // [DECISIONS §31 Q13]
     descriptionAr: 'فارغ = مطابقة تامة بين قيمة الفواتير وقيمة المقبول',
     group: 'procurement',
-    schema: z.number({ invalid_type_error: 'الفرق بالهللات رقم' }).int('هللات كاملة').min(0, 'الفرق لا يكون سالباً').nullable(),
+    schema: z.number(zodMessages(undefined, 'الفرق بالهللات رقم')).int('هللات كاملة').min(0, 'الفرق لا يكون سالباً').nullable(),
     default: null as number | null,
     provisional: true,
   }),
@@ -1498,7 +1499,7 @@ export const SETTING_DEFINITIONS = {
     // [DECISIONS §31 Q24]
     descriptionAr: 'فارغ حتى يحدده المالك: لا تُعلَّم فاتورة',
     group: 'procurement',
-    schema: z.number({ invalid_type_error: 'المبلغ بالهللات رقم' }).int('هللات كاملة').min(1, 'هللة واحدة على الأقل').nullable(),
+    schema: z.number(zodMessages(undefined, 'المبلغ بالهللات رقم')).int('هللات كاملة').min(1, 'هللة واحدة على الأقل').nullable(),
     default: null as number | null,
     provisional: true,
   }),

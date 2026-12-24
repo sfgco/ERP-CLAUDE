@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isoDateSchema, objectIdSchema, paginationSchema } from './common';
+import { isoDateSchema, objectIdSchema, paginationSchema, zodMessages } from './common';
 import type { FinRequestState } from './finance';
 
 /**
@@ -9,7 +9,7 @@ import type { FinRequestState } from './finance';
  * supplier evaluation (computed facts plus an optional rating — no score, ranking or block).
  */
 const text = (max: number) => z.string().trim().max(max, `النص لا يتجاوز ${max} حرف`);
-const halalas = z.number({ invalid_type_error: 'المبلغ رقم' }).int('المبلغ بالهللات عدد صحيح').min(0, 'المبلغ لا يكون سالباً').max(1_000_000_000_000, 'المبلغ كبير جداً');
+const halalas = z.number(zodMessages(undefined, 'المبلغ رقم')).int('المبلغ بالهللات عدد صحيح').min(0, 'المبلغ لا يكون سالباً').max(1_000_000_000_000, 'المبلغ كبير جداً');
 
 // ---- PRC §6 «حالة المعاملة» over Finance's FIN §5 states (plan §4.3; DECISIONS §25 Q3) ---------------------------
 export const PRC_INVOICE_STATES = ['new', 'under_review', 'approved', 'rejected', 'paid', 'needs_completion', 'cancelled'] as const;
@@ -78,7 +78,7 @@ export const prcInvoiceInputSchema = z
     invoiceDate: isoDateSchema,
     dueDate: isoDateSchema,
     netHalalas: halalas,
-    vatRateBp: z.number({ invalid_type_error: 'نسبة الضريبة رقم' }).int('نسبة الضريبة غير صالحة').min(0, 'نسبة الضريبة لا تكون سالبة').max(10_000, 'نسبة الضريبة لا تتجاوز 100٪'),
+    vatRateBp: z.number(zodMessages(undefined, 'نسبة الضريبة رقم')).int('نسبة الضريبة غير صالحة').min(0, 'نسبة الضريبة لا تكون سالبة').max(10_000, 'نسبة الضريبة لا تتجاوز 100٪'),
     vatHalalas: halalas,
     totalHalalas: halalas.refine((v) => v > 0, 'قيمة الفاتورة مطلوبة'),
     invoiceAttachmentId: objectIdSchema,

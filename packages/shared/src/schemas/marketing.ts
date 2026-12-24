@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isoDateSchema, objectIdSchema, requiredAr, strictDateSchema } from './common';
+import { isoDateSchema, objectIdSchema, requiredAr, strictDateSchema, strictAr } from './common';
 
 /**
  * Marketing module [MKT] — slice M1 (MKT §16 «المرحلة الأولى»: المشاريع، الخطط التشغيلية، المهام، التقويم المشترك،
@@ -553,7 +553,7 @@ export const setMktTargetSchema = z
         .string(requiredAr('اختر الشهر', 'الشهر بصيغة YYYY-MM'))
         .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'الشهر بصيغة YYYY-MM'),
       scope: z.enum(MKT_TARGET_SCOPES, {
-        errorMap: () => ({ message: 'اختر المستهدف: للقسم أو لمشروع أو لحملة' }),
+        error: 'اختر المستهدف: للقسم أو لمشروع أو لحملة',
       }),
       scopeId: z
         .string(requiredAr('حدّد المشروع أو الحملة'))
@@ -569,7 +569,7 @@ export const setMktTargetSchema = z
     },
     requiredAr('بيانات المستهدف مطلوبة'),
   )
-  .strict('حقل غير معروف في المستهدف')
+  .apply(strictAr, 'حقل غير معروف في المستهدف')
   .refine((t) => t.scope === 'department' || !!t.scopeId, {
     message: 'حدّد المشروع أو الحملة',
     path: ['scopeId'],
@@ -586,7 +586,7 @@ export const withdrawMktTargetSchema = z
     },
     requiredAr('اذكر سبب السحب'),
   )
-  .strict('حقل غير معروف');
+  .apply(strictAr, 'حقل غير معروف');
 export const listMktTargetsQuerySchema = z.object({
   period: periodSchema.optional(),
   scope: z.enum(MKT_TARGET_SCOPES).optional(),
