@@ -7,3 +7,4 @@ import './core/calendar/minutes.print';
 import './modules/governance/print';
 import './modules/legal/print';
 import './modules/bd/print';
+import './modules/finance/print';
