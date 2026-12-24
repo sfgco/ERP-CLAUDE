@@ -27,7 +27,7 @@ import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { AppError, badRequest, conflict, forbidden } from '../../core/http/errors';
 import { recordAudit } from '../../core/audit/service';
 import { claimAttachments } from '../../core/files/service';
-import { toLayoutXlsx } from '../../core/export/service';
+import { toLayoutXlsx, type LayoutBlock } from '../../core/export/service';
 import { riyadhPeriod } from '../../core/kpi/service';
 import { getSetting } from '../../core/settings/service';
 import { moduleTarget, moduleValue } from '../../core/targets/modules';
@@ -763,8 +763,11 @@ export type MonthlyReportMark =
       cancelReason?: string;
     };
 
-/** The workbook of a report — live or issued — the head and the three sections in the template's order. */
-export async function monthlyReportWorkbook(r: MonthlyReportData, mark: MonthlyReportMark): Promise<Buffer> {
+/**
+ * The blocks of a report — live or issued — the head and the three sections in the template's order: the Excel file's
+ * sheet, and its «تنزيل PDF» page (`print.ts`, DECISIONS §52 ط).
+ */
+export function monthlyReportBlocks(r: MonthlyReportData, mark: MonthlyReportMark): LayoutBlock[] {
   const standing: [string, string][] = mark.draft
     ? [
         ['حالة التقرير', 'مسودة حية — ليس تقريراً رسمياً صادراً'],
@@ -802,7 +805,7 @@ export async function monthlyReportWorkbook(r: MonthlyReportData, mark: MonthlyR
   ];
   const evidenceText = (e: EntryCell, links: string[]) =>
     [...links, e.current?.text].filter(Boolean).join('، ') || '—';
-  const file = await toLayoutXlsx('التقرير الشهري', [
+  return [
     {
       title: 'التقرير الشهري — التشغيل',
       head: [
@@ -899,8 +902,12 @@ export async function monthlyReportWorkbook(r: MonthlyReportData, mark: MonthlyR
       ],
       totals: [['ملاحظات', r.sales.note.current?.text ?? '', ...cols.map(() => ''), '', '']],
     },
-  ]);
-  return file;
+  ];
+}
+
+/** The workbook of a report — live or issued — from its blocks. */
+export async function monthlyReportWorkbook(r: MonthlyReportData, mark: MonthlyReportMark): Promise<Buffer> {
+  return toLayoutXlsx('التقرير الشهري', monthlyReportBlocks(r, mark));
 }
 
 /** «تصدير Excel» of the live «التقرير الشهري» — marked as the live draft, not the official report. */

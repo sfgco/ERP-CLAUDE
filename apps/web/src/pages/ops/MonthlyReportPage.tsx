@@ -30,6 +30,7 @@ import {
   Textarea,
   cx,
 } from '@/shared/ui';
+import { PdfButton } from '@/shared/ui/PdfButton';
 import { useToast } from '@/shared/ui/Toast';
 import { num } from './_data';
 import { Attachments, FilesInput, TAP, type Picked } from './_ui';
@@ -257,6 +258,7 @@ function LiveReportPage() {
                 {t('ops.monthly.excel')}
               </Button>
             )}
+            {d && <PdfButton kind="ops.monthly" id={period} />}
             {d?.issue?.canIssue && (
               <Button onClick={() => setIssuing(true)}>{t('ops.monthly.issue.issue')}</Button>
             )}
@@ -455,6 +457,7 @@ function IssuedReportPage({ id }: { id: string }) {
                   {t('ops.monthly.excel')}
                 </Button>
               )}
+              <PdfButton kind="ops.monthly-issued" id={r._id} />
               {r.canAct && (
                 <>
                   <Button variant="secondary" onClick={() => setActing('amend')}>

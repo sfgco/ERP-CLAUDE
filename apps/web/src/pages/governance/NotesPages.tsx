@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { govActionInputSchema, govActionReplySchema, govNoteInputSchema, govReturnSchema } from '@eayni/shared';
 import { get, post } from '@/lib/api';
 import { Alert, Badge, Button, Card, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, activeFilterCount } from '@/shared/ui';
+import { PdfButton } from '@/shared/ui/PdfButton';
 import { FilterBar } from '@/shared/ui/FilterBar';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { useGovMeta, type GovFile, type Paged } from './_data';
@@ -466,7 +467,12 @@ export function GovNotePage() {
       <PageHeader
         title={n.title}
         subtitle={`${n.departmentNameAr} · ${n.kindAr}`}
-        actions={<Badge tone={n.state === 'open' ? 'amber' : 'green'}>{n.stateAr}</Badge>}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone={n.state === 'open' ? 'amber' : 'green'}>{n.stateAr}</Badge>
+            <PdfButton kind="governance.note" id={n._id} />
+          </div>
+        }
       />
       <Card title={<GovNumber value={n.number} />}>
         <p className="mb-2 text-sm text-slate-500">

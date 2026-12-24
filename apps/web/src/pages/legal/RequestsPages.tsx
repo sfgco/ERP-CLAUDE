@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { legalRequestInputSchema } from '@eayni/shared';
 import { get, post } from '@/lib/api';
 import { Alert, Badge, Button, Card, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Td, Textarea, activeFilterCount } from '@/shared/ui';
+import { PdfButton } from '@/shared/ui/PdfButton';
 import { FilterBar } from '@/shared/ui/FilterBar';
 import { FILTER_CARD } from '../_phone';
 import { useToast } from '@/shared/ui/Toast';
@@ -291,7 +292,7 @@ export function LegalRequestPage() {
   const replies = r.messages.filter((x) => x.kind === 'representative_reply' || x.kind === 'officer_reply');
   return (
     <>
-      <PageHeader title={`${unbrokenNumber(r.number)} — ${r.title}`} subtitle={t('legal.request.subtitle', { department: r.departmentNameAr })} />
+      <PageHeader title={`${unbrokenNumber(r.number)} — ${r.title}`} subtitle={t('legal.request.subtitle', { department: r.departmentNameAr })} actions={<PdfButton kind="legal.request" id={r._id} />} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
           <Card title={t('legal.request.sendFields')}>

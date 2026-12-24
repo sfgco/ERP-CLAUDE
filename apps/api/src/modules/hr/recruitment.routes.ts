@@ -238,7 +238,8 @@ recruitmentRouter.post(
 );
 
 // ---------- offers ----------
-async function offerDetail(req: AuthedRequest, o: InstanceType<typeof Offer>) {
+/** The offer as its page shows it (salary for HR only) — also its «تنزيل PDF» page (`print.ts`). */
+export async function offerDetail(req: AuthedRequest, o: InstanceType<typeof Offer>) {
   const [applicant, stages, dept, pos] = await Promise.all([
     Applicant.findById(o.applicantId).lean(),
     StageLog.find({ recordType: 'hr_offer', recordId: String(o._id) }).sort({ at: 1 }).lean(),
