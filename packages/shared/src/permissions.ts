@@ -187,6 +187,8 @@ export const SENSITIVE_FIELDS_BY_RESOURCE: Record<string, readonly string[]> = {
   'hr.offboarding': ['settlement'],
   // M1 [MKT §7.1, §15.11; MARKETING_PLAN §5]: where a platform login is kept and who holds its second factor.
   'marketing.accounts': ['credentialLocation', 'twoFactorHolderUserId', 'recoveryOwner'],
+  // [DECISIONS §51 (ب)] «سعر التكلفة»: Procurement, Finance and the executive only; everyone else reads the minimum price.
+  'procurement.prices': ['costHalalas'],
 };
 
 export const TEAM_LEAD_GRANTS: PermissionGrant[] = [

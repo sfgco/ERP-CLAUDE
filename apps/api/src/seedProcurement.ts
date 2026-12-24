@@ -22,6 +22,7 @@ import { evaluateOrder } from './modules/procurement/evaluations.service';
 import { FinRequest } from './modules/finance/requests.model';
 import { actRequest as actFinRequest, createRequest as createFinRequest } from './modules/finance/requests.service';
 import { recordPayment } from './modules/finance/payments.service';
+import { seedPriceList } from './seedPrices';
 
 /**
  * Procurement sample data, slice P1 [PRC §2–§4, §9, §10.1; DECISIONS §31]. Every item, need and reason here is
@@ -60,7 +61,10 @@ export async function seedProcurement(): Promise<Record<string, number>> {
     const p2 = await seedProcurementP2();
     const p3 = await seedProcurementP3();
     const p4 = await seedProcurementP4();
-    return { ...p1, ...p2, ...p3, ...p4, cases: await rebuildCases() };
+    // «قائمة أسعار الحاويات والتوصيل» [DECISIONS §51].
+    const nasser = await User.findOne({ email: 'nasser@eayni.local', status: 'active' });
+    const prices = nasser ? await seedPriceList(await reqOf(nasser)) : { prices: 0 };
+    return { ...p1, ...p2, ...p3, ...p4, ...prices, cases: await rebuildCases() };
   } finally {
     if (stored) await Setting.updateOne({ key }, { $set: { value: stored.value } });
     else await Setting.deleteOne({ key });

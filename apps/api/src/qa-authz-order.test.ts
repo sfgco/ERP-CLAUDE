@@ -85,6 +85,14 @@ const API2: Row[] = [
   ['post', '/procurement/requests'],
   ['patch', `/procurement/inbox/prc_request/${UNKNOWN}`],
   ['post', `/procurement/inbox/prc_request/${UNKNOWN}/actions`],
+  // «قائمة أسعار الحاويات والتوصيل» [DECISIONS §51]
+  ['post', '/procurement/prices/items'],
+  ['patch', `/procurement/prices/items/${UNKNOWN}`],
+  ['post', `/procurement/prices/items/${UNKNOWN}/status`],
+  ['post', `/procurement/prices/items/${UNKNOWN}/prices`],
+  ['post', '/procurement/prices/reviews'],
+  ['post', '/procurement/prices/import/preview'],
+  ['post', '/procurement/prices/import/apply'],
   // Marketing [MKT §4, §14]
   ['post', '/marketing/campaign-files'],
   ['post', `/marketing/campaign-files/${UNKNOWN}/versions`],
@@ -245,6 +253,10 @@ describe('QA API-2, API-3 — a write checks the caller before the body and the 
       [t.finance, ['post', `/finance/custodies/${UNKNOWN}/return`], 400],
       [t.delegate, ['post', '/finance/statements'], 400],
       [t.procurement, ['post', `/procurement/inbox/prc_request/${UNKNOWN}/actions`], 400],
+      [t.procurement, ['post', '/procurement/prices/items'], 400],
+      [t.procurement, ['post', `/procurement/prices/items/${UNKNOWN}/prices`], 400],
+      [t.procurement, ['post', '/procurement/prices/import/apply'], 400],
+      [t.opsManager, ['post', '/procurement/prices/reviews'], 400],
     ];
     const wrong: string[] = [];
     for (const [token, row, status] of cases) {

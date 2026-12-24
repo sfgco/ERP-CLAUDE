@@ -145,6 +145,7 @@ const GROUPS: Record<string, string[]> = {
     'procurement.receipt.returned',
     'procurement.quote.expiring',
     'procurement.supplier.stop_recommended',
+    'procurement.prices.review_noted',
   ],
   // Marketing [MKT §15.2]: approvals, assignments, campaign reports and the shared calendar.
   marketing: [

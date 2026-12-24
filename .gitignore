@@ -20,6 +20,8 @@ npm-debug.log*
 pnpm-debug.log*
 # local data (dev Mongo, uploaded files)
 .data/
+# the owner's own values for the local seed (DECISIONS §51): the repository is public
+seed-private/
 # vite
 apps/web/dist/
 # test artifacts

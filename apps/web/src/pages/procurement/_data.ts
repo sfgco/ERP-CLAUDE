@@ -136,6 +136,9 @@ export interface PrcSettingRow {
     | 'procurement.quoteExpiryAlertDays'
     | 'procurement.receiptTolerancePercent'
     | 'procurement.buyerMayReceive'
+    | 'procurement.prices.markupPercent'
+    | 'procurement.prices.deliveryIncludesVat'
+    | 'procurement.prices.indoorNote'
     | 'procurement.matchToleranceHalalas'
     | 'procurement.orderRequiredAboveHalalas'
     | 'procurement.evaluationCriteria';

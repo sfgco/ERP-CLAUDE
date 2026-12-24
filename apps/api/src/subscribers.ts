@@ -2,6 +2,7 @@ import { registerHrSubscribers } from './modules/hr/events';
 import { registerTicketSubscribers } from './modules/tickets';
 import { registerItSubscribers } from './modules/it';
 import { registerCrmSubscribers } from './modules/crm/events';
+import { registerProcurementSubscribers } from './modules/procurement';
 
 let registered = false;
 /**
@@ -16,4 +17,5 @@ export function registerSubscribers(): void {
   registerTicketSubscribers();
   registerItSubscribers();
   registerCrmSubscribers();
+  registerProcurementSubscribers();
 }

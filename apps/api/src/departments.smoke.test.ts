@@ -60,8 +60,9 @@ const DEPARTMENTS: { code: string; roles: string[]; endpoints: string[]; permiss
     // P1 [DECISIONS §31]: the department manager of «المشتريات» is «مدير المشتريات» by implication (Q4).
     code: 'procurement',
     roles: ['employee', 'department_manager'],
-    endpoints: ['/procurement/meta', '/procurement/requests', '/procurement/inbox', '/procurement/settings'],
-    permissions: ['procurement.cases', 'procurement.requests', 'procurement.settings'],
+    // DECISIONS §51: «قائمة أسعار الحاويات والتوصيل».
+    endpoints: ['/procurement/meta', '/procurement/requests', '/procurement/inbox', '/procurement/settings', '/procurement/prices', '/procurement/prices/log', '/procurement/prices/reviews'],
+    permissions: ['procurement.cases', 'procurement.requests', 'procurement.settings', 'procurement.prices', 'procurement.deliveryPrices', 'procurement.priceReviews'],
   },
   {
     // it1 [DECISIONS §32]: the department manager of «التقنية» is «مدير التقنية» by implication; members are «موظف التقنية».

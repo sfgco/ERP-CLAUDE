@@ -282,6 +282,7 @@ import {
 } from './pages/procurement/RequestsPages';
 import { PrcCasePage, PrcInboxPage } from './pages/procurement/InboxPages';
 import { PrcSettingsPage } from './pages/procurement/SettingsPage';
+import { PrcPricesPage } from './pages/procurement/PricesPage';
 import {
   PrcSupplierPage,
   PrcSupplierRequestsPage,
@@ -579,6 +580,11 @@ export const routes: RouteObject[] = [
                 children: [{ path: '/procurement/suppliers', element: <PrcSuppliersPage /> }],
               },
               { path: '/procurement/suppliers/:id', element: <PrcSupplierPage /> },
+              // «قائمة الأسعار» [DECISIONS §51]: Operations opens it on the delivery and crane rates only.
+              {
+                element: <RequireGate gate="procurementPrices" />,
+                children: [{ path: '/procurement/prices', element: <PrcPricesPage /> }],
+              },
               { path: '/procurement/supplier-requests', element: <PrcSupplierRequestsPage /> },
               // P3 [PRC §5, §10.4]: supply follow-up and the order page (also opened by the requesting side).
               { path: '/procurement/supply', element: <PrcSupplyPage /> },

@@ -7,6 +7,7 @@ import { errorMessage } from '@/lib/errors';
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Spinner, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { sar, type PrcSettingRow, type PrcSettings } from './_data';
+import { PRICES_KEY } from './_prices';
 import { MoneyInput } from '../finance/_ui';
 
 /**
@@ -32,6 +33,7 @@ export function PrcSettingsPage() {
         <QuoteRulesCard row={row('procurement.quoteRules')} ceiling={row('procurement.directPurchaseCeilingHalalas')} canEdit={s.canEdit} />
         <SupplyCard rows={[row('procurement.deliveryAlertDays'), row('procurement.quoteExpiryAlertDays'), row('procurement.receiptTolerancePercent')]} buyer={row('procurement.buyerMayReceive')} canEdit={s.canEdit} />
         <InvoicingCard rows={[row('procurement.matchToleranceHalalas'), row('procurement.orderRequiredAboveHalalas')]} criteria={row('procurement.evaluationCriteria')} canEdit={s.canEdit} />
+        <PricesCard markup={row('procurement.prices.markupPercent')} vat={row('procurement.prices.deliveryIncludesVat')} note={row('procurement.prices.indoorNote')} canEdit={s.canEdit} />
       </div>
     </>
   );
@@ -46,6 +48,7 @@ function useSave(key: string) {
     onSuccess: (next) => {
       qc.setQueryData(['procurement', 'settings'], next);
       qc.invalidateQueries({ queryKey: ['procurement', 'meta'] });
+      qc.invalidateQueries({ queryKey: PRICES_KEY });
       toast(t('prc.settings.saved'));
     },
   });
@@ -324,6 +327,34 @@ function InvoicingCard({ rows, criteria, canEdit }: { rows: PrcSettingRow[]; cri
                   )
                 }
               >
+                {t('actions.save')}
+              </Button>
+            </div>
+          )}
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+/** DECISIONS §51: the markup of the minimum selling price, whether the delivery rates include VAT, the indoor list's note. */
+function PricesCard({ markup, vat, note, canEdit }: { markup: PrcSettingRow; vat: PrcSettingRow; note: PrcSettingRow; canEdit: boolean }) {
+  const { t } = useTranslation();
+  const [text, setText] = useState(String(note.value ?? ''));
+  const save = useSave(note.key);
+  return (
+    <Card title={t('prc.settings.prices')}>
+      <div className="space-y-3">
+        <NumberSetting row={markup} canEdit={canEdit} />
+        <BuyerSetting row={vat} canEdit={canEdit} />
+        <div className="border-t border-slate-100 pt-3">
+          <Field label={note.labelAr} hint={note.descriptionAr}>
+            <Textarea rows={3} value={text} disabled={!canEdit} placeholder={t('prc.settings.indoorNoteEmpty')} onChange={(e) => setText(e.target.value)} />
+          </Field>
+          {save.isError && <Alert kind="error">{errorMessage(save.error)}</Alert>}
+          {canEdit && (
+            <div className="mt-2 flex justify-end">
+              <Button loading={save.isPending} onClick={() => save.mutate(text)}>
                 {t('actions.save')}
               </Button>
             </div>

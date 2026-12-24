@@ -409,9 +409,17 @@ const DEPARTMENTS: {
       '/procurement/requests',
       '/procurement/requests/:type/:id',
       '/procurement/settings',
+      // DECISIONS §51: «قائمة أسعار الحاويات والتوصيل».
+      '/procurement/prices',
       '/insights/weekly',
     ],
-    nav: ['/procurement/requests', '/purchase-requests', '/procurement/settings', '/insights/weekly'],
+    nav: [
+      '/procurement/requests',
+      '/purchase-requests',
+      '/procurement/settings',
+      '/procurement/prices',
+      '/insights/weekly',
+    ],
     apiMounts: ['/procurement'],
     modules: ['registerProcurementModule'],
   },

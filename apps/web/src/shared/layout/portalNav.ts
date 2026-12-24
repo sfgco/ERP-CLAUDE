@@ -71,6 +71,7 @@ import {
   ShieldCheck,
   ShoppingCart,
   Sprout,
+  Tag,
   Tags,
   Target,
   Truck,
@@ -724,6 +725,13 @@ export const GROUPS: NavGroup[] = [
         icon: MapPin,
         show: (c) => !!c.meta.ops?.reader,
       },
+      // DECISIONS §51: Operations reviews the delivery and crane rates on Procurement's page (its two service lists only).
+      {
+        to: '/procurement/prices',
+        label: 'nav.opsDeliveryPrices',
+        icon: Tag,
+        show: (c) => c.can('procurement.deliveryPrices', 'view') && !c.can('procurement.prices', 'view'),
+      },
       { to: '/ops/scan', label: 'nav.opsScan', icon: ScanLine, show: (c) => !!c.meta.ops?.member },
       {
         to: '/ops/reports',
@@ -907,6 +915,13 @@ export const GROUPS: NavGroup[] = [
         label: 'nav.prcSupplierRequests',
         icon: UserPlus,
         show: (c) => !!c.meta.procurement?.reader || isFinance(c),
+      },
+      // «قائمة أسعار الحاويات والتوصيل» [DECISIONS §51]: Procurement, Finance and the executive.
+      {
+        to: '/procurement/prices',
+        label: 'nav.prcPrices',
+        icon: Tag,
+        show: (c) => c.can('procurement.prices', 'view'),
       },
       {
         to: '/procurement/reports',

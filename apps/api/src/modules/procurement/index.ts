@@ -5,6 +5,8 @@ import { registerNumberLookup, singleHit } from '../../core/records/numberSearch
 import { prcReach } from './access';
 import { PrcCase } from './model';
 import { registerJob } from '../../core/jobs/registry';
+import { subscribe } from '../../core/outbox/service';
+import { notifyReview } from './prices.service';
 import { registerKpiDefinitions } from '../../core/kpi/registry';
 import { registerSummarySource } from '../../core/insights/weeklySummary';
 import { weeklyFigures } from './dashboard.service';
@@ -16,6 +18,7 @@ import { canAccessPrcRequest, prcRequestLabel } from './requests.service';
 import { SUPPLIER_REQUEST_OWNER, canAccessSupplierRequest } from './suppliers.service';
 
 export { PROCUREMENT_DEPARTMENT_MANAGER_GRANTS, PROCUREMENT_EXECUTIVE_GRANTS, PROCUREMENT_ROLES } from './roles';
+export { withPriceListGrants } from './prices.roles';
 export { PROCUREMENT_WORKFLOWS } from './workflows';
 
 let registered = false;
@@ -61,4 +64,14 @@ export function registerProcurementModule(): void {
   // I9 part 2 [INSIGHTS_PLAN §3.6; DECISIONS §45 Q30]: «الملخص الأسبوعي» reads the five KPIs of «مؤشرات الأداء» that
   // happened in the week; the dashboard counts now and has no period card (I4).
   registerSummarySource({ department: 'procurement', figures: (week) => weeklyFigures(week) });
+}
+
+/** Outbox subscribers of Procurement (called once from `subscribers.ts`). */
+export function registerProcurementSubscribers(): void {
+  // The price list [DECISIONS §51]: Operations' review note reaches everyone in Procurement.
+  subscribe(
+    'procurement.prices.review_noted',
+    (e) => notifyReview(String((e.payload as { reviewId?: string }).reviewId ?? '')),
+    'procurement.prices.review_noted',
+  );
 }

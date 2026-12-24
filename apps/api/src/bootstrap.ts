@@ -74,6 +74,7 @@ import {
   PROCUREMENT_ROLES,
   PROCUREMENT_WORKFLOWS,
   registerProcurementModule,
+  withPriceListGrants,
 } from './modules/procurement';
 import { IT_EXECUTIVE_GRANTS, IT_ROLES, IT_STAFF_GRANTS, registerItModule } from './modules/it';
 import { LEGAL_ROLES, registerLegalModule } from './modules/legal';
@@ -212,7 +213,8 @@ export function baselineDefinitions() {
     logicVersion: BASELINE_LOGIC_VERSION,
     // NUM1 [DECISIONS §47 C10]: «سجل الترميز» for Governance, the executive and every department manager (his department).
     // NUM2 [DECISIONS §47 NUM2 M8]: «محاضر الاجتماعات» — every employee on his own, managers approve, Governance and the executive read.
-    roles: withMinutesGrants(withCodingGrants([...coreWithFinance, ...SALES_ROLES, ...MARKETING_ROLES, ...SUSTAINABILITY_ROLES, ...CS_ROLES, ...OPS_ROLES, ...PROCUREMENT_ROLES, ...IT_ROLES, ...LEGAL_ROLES, ...GOV_ROLES, ...BD_ROLES])),
+    // §51: «قائمة أسعار الحاويات والتوصيل» — Procurement edits, Finance and the executive read, Operations reviews the delivery rates.
+    roles: withPriceListGrants(withMinutesGrants(withCodingGrants([...coreWithFinance, ...SALES_ROLES, ...MARKETING_ROLES, ...SUSTAINABILITY_ROLES, ...CS_ROLES, ...OPS_ROLES, ...PROCUREMENT_ROLES, ...IT_ROLES, ...LEGAL_ROLES, ...GOV_ROLES, ...BD_ROLES]))),
     workflows: [...DEFAULT_WORKFLOWS, ...SALES_WORKFLOWS, ...HR_WORKFLOWS, ...MARKETING_WORKFLOWS, ...SUSTAINABILITY_WORKFLOWS, ...CS_WORKFLOWS, ...FINANCE_WORKFLOWS, ...PROCUREMENT_WORKFLOWS],
     // The official departments (DECISIONS §3): a department added to DEPARTMENT_CODES after the first bootstrap
     // (legal, governance, …) changes the hash, so it appears on a deployed stage with the next deploy.

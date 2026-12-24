@@ -32,6 +32,14 @@ import {
   prcSupplyListQuerySchema,
   prcKpiQuerySchema,
   setPrcTargetSchema,
+  addPrcPriceSchema,
+  createPrcPriceItemSchema,
+  prcPriceImportApplySchema,
+  prcPriceImportPreviewSchema,
+  prcPriceItemStatusSchema,
+  prcPriceLogQuerySchema,
+  prcPriceReviewSchema,
+  updatePrcPriceItemSchema,
 } from '@eayni/shared';
 import { z } from 'zod';
 import { asyncHandler } from '../../core/http/async';
@@ -51,6 +59,8 @@ import * as orders from './orders.service';
 import * as dash from './dashboard.service';
 import * as invoices from './invoices.service';
 import * as evaluations from './evaluations.service';
+import * as prices from './prices.service';
+import * as priceFile from './prices.import';
 import { sendHtml } from '../../core/templates/render';
 import { noStore } from '../../core/http/cache';
 
@@ -99,6 +109,19 @@ const invoiceSender = gate(async (req) => {
   if (!r.staff) throw forbidden('فواتير الموردين يرفعها قسم المشتريات');
   if (!r.manager) throw forbidden('يرسل الفواتير إلى المالية مدير المشتريات');
 });
+/** «قائمة الأسعار» [DECISIONS §51]: the rights are grants (prices.roles.ts), read once for the gate and the service. */
+const priceRight = (allowed: (r: prices.PriceReach) => boolean, message: string) =>
+  gate(async (req) => {
+    if (!allowed(await prices.priceReach(req))) throw forbidden(message);
+  });
+const priceReader = priceRight((p) => p.containers.view || p.services.view, 'قائمة الأسعار لقسم المشتريات ومن أُذن له بالاطلاع عليها');
+const priceEditor = priceRight((p) => prices.mayEditKind(p, 'container') || prices.mayEditKind(p, 'delivery'), 'يعدّل قائمة الأسعار قسم المشتريات');
+const priceStopper = priceRight((p) => p.containers.approve || p.services.approve, 'يوقف الصنف أو يعيد تفعيله مدير المشتريات');
+const priceImporter = priceRight(prices.mayImport, 'يستورد ملف الأسعار قسم المشتريات');
+const priceImportSaver = priceRight(prices.maySaveImport, 'يحفظ ملف الأسعار مدير المشتريات');
+const priceExporter = priceRight(prices.mayExport, 'يصدّر قائمة الأسعار مدير المشتريات');
+const reviewReader = priceRight((p) => p.reviews.view, 'ملاحظات المراجعة للمشتريات والتشغيل');
+const reviewWriter = priceRight((p) => p.reviews.create, 'يرسل ملاحظة المراجعة قسم التشغيل');
 const r = procurementRouter;
 
 // ---- P1: meta and settings ---------------------------------------------------------------------------------
@@ -178,3 +201,28 @@ r.post('/invoices/:requestId/send', ...authed, invoiceSender, validate(prcInvoic
 r.post('/invoices/:requestId/answer', ...authed, invoiceWorker, validate(finCompletionAnswerSchema), json((req) => invoices.answerInvoice(req, req.params.requestId, req.body)));
 r.delete('/invoices/:requestId', ...authed, invoiceWorker, json((req) => invoices.removeInvoice(req, req.params.requestId)));
 r.post('/orders/:id/evaluation', ...authed, validate(prcEvaluationInputSchema), json((req) => evaluations.evaluateOrder(req, req.params.id, req.body), 201));
+
+// ---- «قائمة أسعار الحاويات والتوصيل» [DECISIONS §51] ----------------------------------------------------------------
+// Append-only prices: there is no PATCH or DELETE of an entry; a correction is the next entry.
+r.get('/prices', ...authed, noStore, priceReader, json((req) => prices.priceList(req)));
+r.get('/prices/log', ...authed, noStore, priceReader, validate(prcPriceLogQuerySchema, 'query'), json((req) => prices.priceLog(req, req.query as never)));
+r.get('/prices/reviews', ...authed, noStore, reviewReader, validate(prcPriceLogQuerySchema, 'query'), json((req) => prices.listReviews(req, req.query as never)));
+r.post('/prices/reviews', ...authed, reviewWriter, validate(prcPriceReviewSchema), json((req) => prices.addReview(req, req.body), 201));
+r.get(
+  '/prices/export',
+  ...authed,
+  noStore,
+  priceExporter,
+  asyncHandler(async (req, res) => {
+    const file = await priceFile.exportPrices(req as AuthedRequest);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', 'attachment; filename="container-prices.xlsx"');
+    res.send(file);
+  }),
+);
+r.post('/prices/import/preview', ...authed, priceImporter, validate(prcPriceImportPreviewSchema), json((req) => priceFile.previewImport(req, req.body)));
+r.post('/prices/import/apply', ...authed, priceImportSaver, validate(prcPriceImportApplySchema), json((req) => priceFile.applyImport(req, req.body)));
+r.post('/prices/items', ...authed, priceEditor, validate(createPrcPriceItemSchema), json((req) => prices.createItem(req, req.body), 201));
+r.patch('/prices/items/:id', ...authed, priceEditor, validate(updatePrcPriceItemSchema), json((req) => prices.updateItem(req, req.params.id, req.body)));
+r.post('/prices/items/:id/status', ...authed, priceStopper, validate(prcPriceItemStatusSchema), json((req) => prices.setItemStatus(req, req.params.id, req.body)));
+r.post('/prices/items/:id/prices', ...authed, priceEditor, validate(addPrcPriceSchema), json((req) => prices.addPrice(req, req.params.id, req.body), 201));

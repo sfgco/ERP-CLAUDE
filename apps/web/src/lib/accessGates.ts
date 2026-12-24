@@ -6,6 +6,7 @@
  * - financeReader — `/finance/meta` reader = Finance staff or manager, or the executive (finance/access.ts)
  * - procurementReader — `/procurement/meta` reader = Procurement staff or manager, or the executive
  * - procurementSuppliers — that reader, or whoever edits the party master (`parties:edit`, Finance) (suppliers.service)
+ * - procurementPrices — either list of «قائمة الأسعار»: the containers, or the delivery and crane rates (prices.service)
  * - itReader — `/it/meta` reader = IT staff or manager, or the executive
  * - itSecurity — that reader, or the system admin (security.service)
  * - governanceReader, bdReader — the department's members or the executive
@@ -38,6 +39,11 @@ const GATES = {
   procurementSuppliers: {
     metas: [PROCUREMENT],
     allow: ([m]: Meta[], can: Can) => !!m.reader || can('parties', 'edit'),
+  },
+  procurementPrices: {
+    metas: [],
+    allow: (_metas: Meta[], can: Can) =>
+      can('procurement.prices', 'view') || can('procurement.deliveryPrices', 'view'),
   },
   itReader: { metas: [IT], allow: ([m]: Meta[]) => !!m.reader },
   itSecurity: { metas: [IT], allow: ([m]: Meta[]) => !!m.reader || !!m.admin },

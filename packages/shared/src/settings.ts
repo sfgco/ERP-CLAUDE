@@ -8,6 +8,7 @@ import { DEFAULT_REPORT_TYPES, reportTypesSchema } from './schemas/hrReports';
 import { DEFAULT_ORGANIZATION_TYPES } from './schemas/crm';
 import { DEFAULT_PRC_REQUEST_TYPES, DEFAULT_PRC_UNITS, prcDepartmentRequestTypesSchema, prcRequestTypesSchema, prcStageTargetsSchema, type PrcDepartmentRequestTypes, type PrcStageTargets } from './schemas/procurement';
 import { prcQuoteRulesSchema, type PrcQuoteRule } from './schemas/procurementQuotes';
+import { prcIndoorNoteSchema, prcMarkupPercentSchema } from './schemas/procurementPrices';
 import { DEFAULT_IT_OFFBOARDING_CHECKLIST, itChecklistSchema, itTargetHoursSchema, type ItTargetHours } from './schemas/it';
 import { DEFAULT_IT_ASSET_TYPES, DEFAULT_IT_SUBSCRIPTION_KINDS, itAlertDaysSchema, itAssetTypesSchema, itDeviceRequestTypesSchema, itPreventiveDaysSchema, itSubscriptionKindsSchema } from './schemas/itAssets';
 import { DEFAULT_IT_CONTRACT_SERVICES, DEFAULT_IT_OUTAGE_KINDS, DEFAULT_IT_SYSTEM_KINDS, itCodeListSchema } from './schemas/itInfra';
@@ -1501,6 +1502,35 @@ export const SETTING_DEFINITIONS = {
     schema: z.array(z.string().trim().min(1, 'اسم المعيار مطلوب').max(80, 'اسم المعيار لا يتجاوز 80 حرفاً')).max(20, 'عشرون معياراً على الأكثر'),
     default: DEFAULT_PRC_EVALUATION_CRITERIA,
     provisional: true,
+  }),
+  // «قائمة أسعار الحاويات والتوصيل» [DECISIONS §51]: the owner's three provisional rulings on how a price is computed.
+  'procurement.prices.markupPercent': def({
+    key: 'procurement.prices.markupPercent',
+    labelAr: 'النسبة المضافة على سعر الحاوية %',
+    // [DECISIONS §51 (أ)]
+    descriptionAr: '«السعر + النسبة» هو أقل سعر بيع قبل الضريبة؛ المندوب يزيد فوقه ولا ينزل عنه — مؤقت حتى اعتماد المالك',
+    group: 'procurement',
+    schema: prcMarkupPercentSchema,
+    default: 35,
+    provisional: true,
+  }),
+  'procurement.prices.deliveryIncludesVat': def({
+    key: 'procurement.prices.deliveryIncludesVat',
+    labelAr: 'أسعار التوصيل والرافعات شاملة الضريبة',
+    // [DECISIONS §51 (ج)]
+    descriptionAr: 'غير مفعّل = الأسعار قبل الضريبة وتُضاف عليها 15٪ — مؤقت حتى اعتماد المالك',
+    group: 'procurement',
+    schema: z.boolean(),
+    default: false,
+    provisional: true,
+  }),
+  'procurement.prices.indoorNote': def({
+    key: 'procurement.prices.indoorNote',
+    labelAr: 'ملاحظة عامة على قائمة الحاويات الداخلية',
+    descriptionAr: 'تظهر فوق قائمة الحاويات الداخلية لمن يراها',
+    group: 'procurement',
+    schema: prcIndoorNoteSchema,
+    default: '',
   }),
   // ---- IT [IT §7.1; DECISIONS §32] — owner values ship empty; nothing is late on an empty rule.
   'it.support.targetHours': def({

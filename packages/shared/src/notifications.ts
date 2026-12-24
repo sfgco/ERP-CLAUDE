@@ -248,6 +248,7 @@ export const NOTIFICATION_TYPES = [
   'procurement.receipt.returned', // DECISIONS §31 Q12 — goods returned to the supplier; Finance is told
   'procurement.quote.expiring', // «صلاحية العرض» ends within `procurement.quoteExpiryAlertDays` (empty: none)
   'procurement.supplier.stop_recommended', // P4 DECISIONS §31 Q16 «توصية بإيقاف التعامل» — the Finance manager owns the party's status
+  'procurement.prices.review_noted', // DECISIONS §51 — Operations' note on a delivery or crane rate, for Procurement
   'it.asset.assigned', // IT it2 [IT §7.3; DECISIONS §32 Q14] — a device handed over (to the employee)
   'it.asset.returned', // the device taken back (to the employee)
   'it.asset.received', // [Q13] a device line received through Procurement waits for registration (IT manager)
@@ -544,6 +545,7 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'procurement.receipt.returned': 'إرجاع مواد إلى المورد',
   'procurement.quote.expiring': 'قرب انتهاء صلاحية عرض سعر',
   'procurement.supplier.stop_recommended': 'توصية بإيقاف التعامل مع مورد',
+  'procurement.prices.review_noted': 'ملاحظة من التشغيل على أسعار التوصيل',
   'it.asset.assigned': 'تسليم جهاز تقني في عهدتك',
   'it.asset.returned': 'استرداد جهاز تقني من عهدتك',
   'it.asset.received': 'أجهزة مستلمة بانتظار التسجيل في سجل التقنية',
