@@ -29,6 +29,8 @@ import {
   type Preview,
 } from './pricing/QuotesPage';
 import { QuoteLinesTable } from './pricing/QuoteLinesTable';
+import { DiscountReasonField } from './pricing/DiscountApprovalBlock';
+import { needsDiscountReason } from './pricing/_discount';
 import { TAP_BLOCK } from './_mobile';
 
 type Billing = { at: string; byName: string; note: string } | null;
@@ -287,6 +289,8 @@ export function BillingDialog({
   const q = useCustomerDocuments(customerId);
   const [note, setNote] = useState('');
   const [lines, setLines] = useState<LineDraft[]>([emptyLine()]);
+  // DECISIONS §52 أ: a discount carries its reason and waits for the executive.
+  const [discountReason, setDiscountReason] = useState('');
   const [preview, setPreview] = useState<Preview | null>(null);
   const [error, setError] = useState<string>();
   const refresh = () => {
@@ -319,7 +323,11 @@ export function BillingDialog({
     mutationFn: () =>
       post<{ completed: boolean; quote: { _id: string; number: string } }>(
         `/sales/customers/${customerId}/direct-sale`,
-        { lines: linesPayload(lines), ...(note.trim() ? { note: note.trim() } : {}) },
+        {
+          lines: linesPayload(lines),
+          ...(note.trim() ? { note: note.trim() } : {}),
+          ...(discountReason.trim() ? { discountReason: discountReason.trim() } : {}),
+        },
       ),
     onSuccess: (r) => {
       refresh();
@@ -407,6 +415,7 @@ export function BillingDialog({
                   setPreview(null);
                 }}
               />
+              <DiscountReasonField lines={lines} value={discountReason} onChange={setDiscountReason} />
               <div className="flex flex-wrap items-center gap-2">
                 <Button
                   type="button"
@@ -432,7 +441,9 @@ export function BillingDialog({
                 className="w-full"
                 onClick={() => sell.mutate()}
                 loading={sell.isPending}
-                disabled={!preview || !linesPayload(lines).length}
+                disabled={
+                  !preview || !linesPayload(lines).length || needsDiscountReason(lines, discountReason)
+                }
               >
                 {t('sales.customers.billing.directSubmit')}
               </Button>

@@ -25,7 +25,9 @@ import { useToast } from '@/shared/ui/Toast';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { openSignedUrl } from '@/lib/download';
 import { sar } from '../../hr/_data';
+import { DiscountApprovalBlock } from './DiscountApprovalBlock';
 import { CONTAINER_SPEC_FIELDS, quoteTone, useQuote } from './_data';
+import { quoteLacksReason } from './_discount';
 import { QuoteLinesTable } from './QuoteLinesTable';
 import { TAP } from '../_mobile';
 
@@ -53,6 +55,9 @@ export function QuotePage() {
     mailto: '',
   });
   const [error, setError] = useState<string>();
+  // DECISIONS §52 أ: the reason of a discount priced before the rule, asked at «إرسال للاعتماد» or «نسخة جديدة»;
+  // on a draft it may also be changed there (after a refusal). `null` until the user types.
+  const [reasonDraft, setReasonDraft] = useState<string | null>(null);
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ['sales'] });
     qc.invalidateQueries({ queryKey: ['finance'] });
@@ -83,7 +88,8 @@ export function QuotePage() {
     onError: (e) => setError(errorMessage(e)),
   });
   const revise = useMutation({
-    mutationFn: () => post<{ _id: string }>(`/sales/quotes/${id}/revise`),
+    mutationFn: (body?: { discountReason: string }) =>
+      post<{ _id: string }>(`/sales/quotes/${id}/revise`, body),
     onSuccess: (r) => {
       refresh();
       nav(`/sales/quotes/${r._id}`);
@@ -94,6 +100,12 @@ export function QuotePage() {
   if (q.isLoading || !q.data) return <Spinner />;
   const d = q.data;
   const internal = d.maxDiscountBp !== undefined;
+  const hasDiscount = !!d.discountApproval?.hasDiscount;
+  const reasonValue = reasonDraft ?? d.discountApproval?.reason ?? '';
+  const lacksReason = quoteLacksReason(d.discountApproval);
+  // The draft's reason is asked with the submit (and may be changed there); a new version's only when it has none.
+  const askReason = (d.canSubmit && hasDiscount) || (d.canRevise && lacksReason);
+  const reasonBody = hasDiscount && reasonValue.trim() ? { discountReason: reasonValue.trim() } : undefined;
   return (
     <>
       <PageHeader
@@ -113,8 +125,8 @@ export function QuotePage() {
           <>
             <Badge tone={quoteTone[d.state]}>{d.stateAr}</Badge>
             {d.directSale && <Badge tone="brand">{t('sales.quotes.directSaleBadge')}</Badge>}
-            {d.approval?.limitsUnset && ['draft', 'pending_approval'].includes(d.state) && (
-              <Badge tone="amber">{t('sales.quotes.limitsUnset')}</Badge>
+            {d.discountApproval?.state === 'awaiting_executive' && (
+              <Badge tone="amber">{t('sales.discountApproval.awaitingShort')}</Badge>
             )}
           </>
         }
@@ -159,9 +171,31 @@ export function QuotePage() {
           })}
         </Alert>
       )}
+      {askReason && (
+        <div className="mt-3 max-w-xl">
+          {error && !mode && <Alert kind="error">{error}</Alert>}
+          {lacksReason && <Alert kind="warning">{t('sales.discountApproval.reasonMissing')}</Alert>}
+          <Field
+            label={t('sales.discountApproval.reason')}
+            required
+            hint={t('sales.discountApproval.reasonHint')}
+          >
+            <Textarea
+              rows={2}
+              maxLength={500}
+              value={reasonValue}
+              onChange={(e) => setReasonDraft(e.target.value)}
+            />
+          </Field>
+        </div>
+      )}
       <div className="mt-3 flex flex-wrap gap-2">
         {d.canSubmit && (
-          <Button onClick={() => act.mutate({ path: 'submit' })} loading={act.isPending}>
+          <Button
+            onClick={() => act.mutate({ path: 'submit', body: reasonBody })}
+            loading={act.isPending}
+            disabled={hasDiscount && !reasonValue.trim()}
+          >
             {t('sales.quotes.submit')}
           </Button>
         )}
@@ -180,7 +214,12 @@ export function QuotePage() {
           <Button onClick={() => setMode('respond')}>{t('sales.quotes.recordResponse')}</Button>
         )}
         {d.canRevise && (
-          <Button variant="secondary" onClick={() => revise.mutate()} loading={revise.isPending}>
+          <Button
+            variant="secondary"
+            onClick={() => revise.mutate(lacksReason ? reasonBody : undefined)}
+            loading={revise.isPending}
+            disabled={lacksReason && !reasonValue.trim()}
+          >
             {t('sales.quotes.revise')}
           </Button>
         )}
@@ -215,6 +254,8 @@ export function QuotePage() {
         )}
         <p className="mt-2 text-xs text-slate-500">{t('sales.quotes.netOnlyHint')}</p>
       </Card>
+      {/* The discount-and-approval block [DECISIONS §52 a]: the discount, its reason, who approved it and when. */}
+      <DiscountApprovalBlock approval={d.discountApproval} />
       <div className="mt-3 grid gap-3 lg:grid-cols-2">
         <Card title={t('sales.quotes.details')}>
           <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
@@ -329,8 +370,14 @@ export function QuotePage() {
         {error && <Alert kind="error">{error}</Alert>}
         {internal && (
           <p className="text-sm text-slate-700">
-            {t('sales.quotes.maxDiscount', { pct: ((d.maxDiscountBp ?? 0) / 100).toFixed(1) })}
-            {d.approval?.limitsUnset && ` — ${t('sales.quotes.limitsUnset')}`}
+            {/* Two digits, so a 0.01% discount never reads 0.0% where the executive decides (DECISIONS §52 a). */}
+            {t('sales.quotes.maxDiscount', {
+              pct: ((d.maxDiscountBp ?? 0) / 100).toLocaleString('ar-SA-u-nu-latn', {
+                maximumFractionDigits: 2,
+              }),
+            })}
+            {d.discountApproval?.reason &&
+              ` — ${t('sales.discountApproval.reason')}: ${d.discountApproval.reason}`}
           </p>
         )}
         <Field label={t('sales.requests.note')}>
