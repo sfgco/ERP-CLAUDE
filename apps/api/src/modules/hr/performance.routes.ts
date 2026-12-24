@@ -30,6 +30,7 @@ import { employeeOfUser } from './service';
 import { allInScope, scopedEmployeeIds } from './scope';
 import { Appraisal, AppraisalCycle, AppraisalTemplate, DisciplinaryAction, Goal, ImprovementPlan, PerformanceEvent } from './performance.model';
 import * as perf from './performance.service';
+import { appraisalHrIndicators, indicatorReaderOf } from './appraisalIndicators';
 
 export const performanceRouter = Router();
 export const disciplineRouter = Router();
@@ -270,7 +271,29 @@ performanceRouter.get(
     ]);
     const rel = await perf.relationsForAppraisal(req.auth.user, a);
     if (!rel.includes('subject') && !rel.includes('direct_manager')) await recordAudit(actorFrom(req), { action: 'view', resource: 'hr.appraisals', resourceId: String(a._id), sensitive: true });
-    res.json({ ...a.toObject(), employee, cycle: cycle ? { _id: cycle._id, nameAr: cycle.nameAr, from: cycle.from, to: cycle.to, dueAt: cycle.dueAt, template: cycle.templateSnapshot } : null, events, stages, plan, actions: await perf.availableAppraisalActions(req.auth.user, a), canScore: rel.includes('direct_manager') && ['open', 'returned'].includes(a.state) });
+    res.json({ ...a.toObject(), employee, cycle: cycle ? { _id: cycle._id, nameAr: cycle.nameAr, from: cycle.from, to: cycle.to, dueAt: cycle.dueAt, template: cycle.templateSnapshot } : null, events, stages, plan, actions: await perf.availableAppraisalActions(req.auth.user, a), canScore: rel.includes('direct_manager') && ['open', 'returned'].includes(a.state), canReadHrIndicators: !!(await indicatorReaderOf(req.auth.user, a)) });
+  }),
+);
+/**
+ * «مؤشرات الموارد البشرية» [HR §3.7, §3.4; DECISIONS §52 ي]: the period's attendance, requests, actions and trainings,
+ * read now from HR's records and never stored on the appraisal. Read only — there is no write route for the section.
+ * HR, the direct manager by the org chart and the employee (once approved) read it; anyone else gets 404.
+ */
+performanceRouter.get(
+  '/appraisals/:id/hr-indicators',
+  requireAuth(),
+  authorize('hr.appraisals', 'view'),
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const a = await Appraisal.findById(req.params.id);
+    if (!a) throw notFound('التقييم غير موجود');
+    const reader = await indicatorReaderOf(req.auth.user, a);
+    if (!reader) throw notFound('التقييم غير موجود');
+    const cycle = await AppraisalCycle.findById(a.cycleId).select('from to').lean();
+    if (!cycle) throw notFound('الدورة غير موجودة');
+    const body = await appraisalHrIndicators(a, { from: cycle.from, to: cycle.to }, req.auth.user, reader);
+    // Another employee's attendance and actions are sensitive (HR §6, EP §5.2): the view is audited; the employee's own is not.
+    if (reader !== 'subject') await recordAudit(actorFrom(req), { action: 'view', resource: 'hr.appraisals', resourceId: String(a._id), sensitive: true, meta: { section: 'hr_indicators', reader } });
+    res.json(body);
   }),
 );
 performanceRouter.post(
