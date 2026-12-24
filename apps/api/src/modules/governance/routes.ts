@@ -1,6 +1,6 @@
 import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
-import { govAcknowledgeSchema, govActionInputSchema, govActionReplySchema, govApproveSchema, govComplianceQuerySchema, govDashboardQuerySchema, govEmployeesQuerySchema, govHubReportSchema, govLogQuerySchema, govNoteCloseSchema, govNoteInputSchema, govNoteListQuerySchema, govNoticeInputSchema, govNoticeListQuerySchema, govReplySchema, govReturnSchema, govTaskInputSchema, govTaskListQuerySchema, staleQuerySchema, targetChangeSchema, targetInputSchema, targetListQuerySchema } from '@eayni/shared';
+import { govAcknowledgeSchema, govActionInputSchema, govActionReplySchema, govApproveSchema, govComplianceQuerySchema, govDashboardQuerySchema, govEmployeesQuerySchema, govHubReportSchema, govLogQuerySchema, govNoteCloseSchema, govNoteInputSchema, govNoteListQuerySchema, govNoticeInputSchema, govNoticeListQuerySchema, govReplySchema, govReturnSchema, govTaskInputSchema, govTaskListQuerySchema, staleQuerySchema, targetChangeSchema, targetInputSchema, targetListQuerySchema, zodMessages } from '@eayni/shared';
 import { asyncHandler } from '../../core/http/async';
 import { validate } from '../../core/http/validate';
 import type { AuthedRequest } from '../../core/http/context';
@@ -70,7 +70,7 @@ r.post('/tasks/:id/assignees/:userId/return', ...authed, decider, validate(govRe
 
 // ---- Settings «إعدادات الحوكمة والرقابة» [GOV §1.9; Q27] ----------------------------------------------------------
 r.get('/settings', ...authed, reader('إعدادات الحوكمة والرقابة'), json((req) => meta.listGovSettings(req)));
-r.put('/settings/:key', ...authed, manager('تعديل إعدادات الحوكمة والرقابة'), validate(z.object({ value: z.unknown() }, { required_error: 'القيمة مطلوبة', invalid_type_error: 'القيمة مطلوبة' })), json((req) => meta.setGovSetting(req, req.params.key, (req.body as { value: unknown }).value)));
+r.put('/settings/:key', ...authed, manager('تعديل إعدادات الحوكمة والرقابة'), validate(z.object({ value: z.unknown().optional() }, zodMessages('القيمة مطلوبة', 'القيمة مطلوبة'))), json((req) => meta.setGovSetting(req, req.params.key, (req.body as { value: unknown }).value)));
 
 // ---- Notices and circulars [GOV §1.7, §4] ------------------------------------------------------------------------
 r.get('/notices', ...authed, reader('سجل الإشعارات والتعاميم'), validate(govNoticeListQuerySchema, 'query'), json((req) => notices.listNotices(req, req.query as never)));

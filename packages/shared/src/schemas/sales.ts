@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { objectIdSchema, paginationSchema, riyadhDaySchema } from './common';
+import { objectIdSchema, paginationSchema, riyadhDaySchema, dateTimeAr } from './common';
 
 /** Opportunity stages [SAL §4.1 رابعاً] — verbatim labels; a lost opportunity needs a reason. */
 export const OPPORTUNITY_STAGES = [
@@ -67,7 +67,7 @@ export const createOpportunitySchema = z.object({
   title: z.string().trim().min(2).max(200),
   serviceType: z.enum(SALES_SERVICE_TYPES).optional(),
   expectedValueHalalas: z.number().int().min(0).optional(),
-  nextFollowUpAt: z.string().datetime({ offset: true }).optional(),
+  nextFollowUpAt: z.string().apply(dateTimeAr).optional(),
   attachmentIds: z.array(objectIdSchema).max(10).default([]),
   tags: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
   /** Manager only: create for a rep. */
@@ -80,7 +80,7 @@ export const updateOpportunitySchema = z.object({
   title: z.string().trim().min(2).max(200).optional(),
   serviceType: z.enum(SALES_SERVICE_TYPES).nullable().optional(),
   expectedValueHalalas: z.number().int().min(0).nullable().optional(),
-  nextFollowUpAt: z.string().datetime({ offset: true }).nullable().optional(),
+  nextFollowUpAt: z.string().apply(dateTimeAr).nullable().optional(),
   attachmentIds: z.array(objectIdSchema).max(10).optional(),
   tags: z.array(z.string().trim().min(1).max(60)).max(20).optional(),
 });

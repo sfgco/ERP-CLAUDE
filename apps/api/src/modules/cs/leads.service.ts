@@ -1,4 +1,4 @@
-import { CS_CHANNEL_AR, createLeadSchema, type CreateCsLeadInput, type CsChannel, type ListCsLeadsQuery } from '@eayni/shared';
+import { CS_CHANNEL_AR, createLeadSchema, type CreateCsLeadInput, type CsChannel, type ListCsLeadsQuery, zodIssues } from '@eayni/shared';
 import { badRequest, conflict, forbidden, notFound } from '../../core/http/errors';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { recordAudit } from '../../core/audit/service';
@@ -27,7 +27,7 @@ export async function createLeadFromConversation(req: AuthedRequest, conversatio
   // «تحديد مصدر العميل» [CS §6.8]: the channel the customer came through, as the conversation recorded it.
   const channel = [CS_CHANNEL_AR[c.channel as CsChannel], c.platform].filter(Boolean).join(' — ');
   const parsed = createLeadSchema.safeParse({ ...input, channel, attachmentIds: [], customerId: c.customerId ? String(c.customerId) : undefined, conversationId: String(c._id), conversationNumber: c.number });
-  if (!parsed.success) throw badRequest('بيانات العميل المحتمل غير صحيحة', parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })));
+  if (!parsed.success) throw badRequest('بيانات العميل المحتمل غير صحيحة', zodIssues(parsed.error.issues).map((i) => ({ path: i.path.join('.'), message: i.message })));
   const lead = await createLead(req, parsed.data);
   await CsConversation.updateOne({ _id: c._id }, { $set: { leadId: lead._id, ...(c.assigneeUserId ? {} : { assigneeUserId: req.auth.user._id }) } });
   await logEvent(req, { recordType: 'conversation', recordId: c._id, type: 'lead_referred', note: `${lead.number} — ${input.targetDepartment === 'sales' ? 'المبيعات' : 'التنمية المستدامة والشراكات'}` });

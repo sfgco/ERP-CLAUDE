@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { EMPLOYEE_STATUSES } from '../enums';
-import { emailSchema, objectIdSchema, phoneSchema, strictDateSchema } from './common';
+import { emailSchema, objectIdSchema, phoneSchema, strictDateSchema, partialAr } from './common';
 
 /** Employee file [HR §3.3, EP §5–8]. HR owns it; the portal displays it (EP §20.1). */
 export const EMPLOYMENT_TYPES = ['full_time', 'part_time', 'contractor', 'intern', 'other'] as const;
@@ -143,7 +143,7 @@ export const updateEmployeeSchema = createEmployeeSchema
     employeeNumber: true,
     hireDate: true,
   })
-  .partial();
+  .apply(partialAr);
 export type UpdateEmployeeInput = z.infer<typeof updateEmployeeSchema>;
 
 /** A transfer always names the new direct manager (slice 1 review); pending approvals move with it. */

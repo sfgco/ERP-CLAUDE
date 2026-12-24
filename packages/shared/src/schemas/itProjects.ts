@@ -94,7 +94,7 @@ export const itProjectUpdateSchema = z
 export type ItProjectUpdateInput = z.infer<typeof itProjectUpdateSchema>;
 
 export const itProjectStateSchema = z
-  .object({ state: z.enum(IT_PROJECT_STATES, { errorMap: () => ({ message: 'اختر الحالة: مخطط أو قيد التنفيذ أو متوقف أو مكتمل أو ملغي' }) }), reason: text(1000, 'السبب').optional() })
+  .object({ state: z.enum(IT_PROJECT_STATES, { error: 'اختر الحالة: مخطط أو قيد التنفيذ أو متوقف أو مكتمل أو ملغي' }), reason: text(1000, 'السبب').optional() })
   .strict()
   .refine((s) => s.state !== 'cancelled' || (s.reason ?? '').length >= 3, { message: 'سبب الإلغاء مطلوب', path: ['reason'] });
 export type ItProjectStateInput = z.infer<typeof itProjectStateSchema>;
@@ -110,7 +110,7 @@ export type ItProjectProgressInput = z.infer<typeof itProjectProgressSchema>;
 
 export const itProjectItemInputSchema = z
   .object({
-    kind: z.enum(IT_PROJECT_ITEM_KINDS, { errorMap: () => ({ message: 'النوع: معوق أو خطر أو متطلب' }) }),
+    kind: z.enum(IT_PROJECT_ITEM_KINDS, { error: 'النوع: معوق أو خطر أو متطلب' }),
     title: itText('الوصف مطلوب', 3, 300, 'الوصف لا يتجاوز 300 حرف'),
     /** For a risk: the likelihood and what would follow; for a blocker: its effect; for a requirement: from whom. */
     details: text(2000, 'التفاصيل').optional(),
@@ -125,7 +125,7 @@ export const itProjectTestSchema = z
   .object({
     day: itDay('تاريخ الاختبار مطلوب'),
     scope: itText('ما الذي اختُبر؟', 3, 500, 'النطاق لا يتجاوز 500 حرف'),
-    result: z.enum(IT_TEST_RESULTS, { errorMap: () => ({ message: 'النتيجة: ناجح أو لم ينجح' }) }),
+    result: z.enum(IT_TEST_RESULTS, { error: 'النتيجة: ناجح أو لم ينجح' }),
     notes: text(2000, 'الملاحظات').optional(),
     attachmentIds: ids(10, 'المرفقات'),
   })

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { TAG_SCOPES, tagSchema } from '@eayni/shared';
+import { TAG_SCOPES, tagSchema, partialAr } from '@eayni/shared';
 import { asyncHandler } from '../http/async';
 import { validate } from '../http/validate';
 import { actorFrom, type AuthedRequest } from '../http/context';
@@ -51,7 +51,7 @@ tagsRouter.patch(
   '/:id',
   requireAuth(),
   authorize('tags', 'edit'),
-  validate(tagSchema.partial()),
+  validate(tagSchema.apply(partialAr)),
   asyncHandler(async (req: AuthedRequest, res) => {
     const before = await Tag.findById(req.params.id).lean();
     if (!before) throw notFound();

@@ -17,6 +17,7 @@ import {
   type SusRequestState,
   type UpdateSusDestructionInput,
   type UpdateSusInitiativeInput,
+  zodIssues,
 } from '@eayni/shared';
 import { badRequest, conflict, forbidden, notFound } from '../../core/http/errors';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
@@ -463,7 +464,7 @@ export async function requestContainer(req: AuthedRequest, id: string, input: Su
     targetDepartment: 'sales',
     attachmentIds: [],
   });
-  if (!parsed.success) throw badRequest('بيانات طلب الحاوية غير صحيحة', parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })));
+  if (!parsed.success) throw badRequest('بيانات طلب الحاوية غير صحيحة', zodIssues(parsed.error.issues).map((i) => ({ path: i.path.join('.'), message: i.message })));
   const lead = await createLead(req, parsed.data, { label: `${r.number} — ${r.nameAr}`, record: { type: RECORD.initiative, id: String(r._id) } });
   await M('initiative').updateOne({ _id: r._id }, { $set: { containerRequest: { ...input, leadId: lead._id, leadNumber: lead.number, byUserId: req.auth.user._id, at: new Date() } } });
   await logEvent(req, { recordType: 'initiative', recordId: r._id, type: 'container_request', note: `${lead.number}${what ? ` — ${what}` : ''}` });

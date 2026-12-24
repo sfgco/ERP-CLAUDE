@@ -53,7 +53,7 @@ const devOnly: RequestHandler = (_req, _res, next) => {
     next(e);
   }
 };
-const inboundQuery = z.object({ match: z.enum(['unmatched', 'all'], { errorMap: () => ({ message: 'القائمة: غير المطابقة أو الكل' }) }).default('unmatched') });
+const inboundQuery = z.object({ match: z.enum(['unmatched', 'all'], { error: 'القائمة: غير المطابقة أو الكل' }).default('unmatched') });
 const r = legalRouter;
 
 // ---- l1: meta, «الطلبات القانونية», «طلب قانوني جديد», the request page, «البريد الصادر», settings ---------------
@@ -65,7 +65,7 @@ r.post('/requests/:id/send-again', ...authed, officer('إعادة إرسال ا�
 r.get('/outbox', ...authed, officer('البريد الصادر'), json((req) => svc.listOutbox(req)));
 r.get('/outbox/:id', ...authed, officer('البريد الصادر'), json((req) => svc.getOutboxMessage(req, req.params.id)));
 r.get('/settings', ...authed, officer('إعدادات الشؤون القانونية'), json((req) => svc.listLegalSettings(req)));
-r.put('/settings/:key', ...authed, manager(), validate(z.object({ value: z.unknown() })), json((req) => svc.setLegalSetting(req, req.params.key, (req.body as { value: unknown }).value)));
+r.put('/settings/:key', ...authed, manager(), validate(z.object({ value: z.unknown().optional() })), json((req) => svc.setLegalSetting(req, req.params.key, (req.body as { value: unknown }).value)));
 
 // ---- l2: the officer's steps, the inbound port and «ردود غير مطابقة» [LEG §1.2, §1.7, §3; answer c] --------------
 r.post('/requests/:id/start-review', ...authed, officer('بدء المراجعة'), json((req) => states.startReview(req, req.params.id)));
