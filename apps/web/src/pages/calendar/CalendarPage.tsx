@@ -42,6 +42,13 @@ import { EventDialog, statusTone, typeColor, type Ev } from './EventDialog';
 import { eventStatusLabel } from './eventStatus';
 import { PeriodNav } from './PeriodNav';
 import { LINK_TYPES, eventLineParts, joinLine } from './eventLine';
+import {
+  VISIT_TYPE_OPTIONS,
+  audienceBody,
+  audienceOptions,
+  visitTypeBody,
+  type MeetingAudience,
+} from './eventForm';
 
 interface Person {
   userId: string;
@@ -190,6 +197,7 @@ export function CalendarPage() {
             <span className="mt-0.5 flex flex-wrap gap-1">
               <Badge tone={statusTone[e.status]}>{eventStatusLabel(e)}</Badge>
               {e.departmentMeeting && <Badge tone="brand">{t('calendar.departmentMeetingBadge')}</Badge>}
+              {e.allStaffMeeting && <Badge tone="brand">{t('calendar.allStaffBadge')}</Badge>}
               {!!e.ruleDepartmentIds?.length && <Badge>{t('calendar.sharedBadge')}</Badge>}
             </span>
           )}
@@ -352,7 +360,10 @@ interface NewEventForm {
   organizer?: string;
   locationUrl?: string;
   needsMarketing?: boolean;
-  departmentMeeting?: boolean;
+  /** «المدعوون» of a meeting [DECISIONS §40 Q22 (b), §52 ج]. */
+  audience?: MeetingAudience;
+  /** «نوع الزيارة» of a «زيارة» [DECISIONS §52 هـ]. */
+  visitType?: string;
 }
 
 /** New meeting / visit / training with participants (name search) and an optional linked record [EP §13.8, §13.12]. */
@@ -379,11 +390,26 @@ function NewEventDialog({
     queryFn: () => get<{ items: Person[] }>(`/calendar/people?q=${encodeURIComponent(pq)}`),
     enabled: open && pq.trim().length >= 2,
   });
-  const form = useForm<NewEventForm>({ defaultValues: { type: 'meeting' } });
+  const form = useForm<NewEventForm>({ defaultValues: { type: 'meeting', audience: 'invited' } });
   const meetingTypes = useRequestsMeta().data?.lists.meetingTypes ?? [];
+  // «اجتماع للجميع» [DECISIONS §52 ج]: the server says whether the caller may hold one; it checks it again on save.
+  const calendarMeta = useQuery({
+    queryKey: ['calendar', 'meta'],
+    queryFn: () => get<{ allStaffMeeting: boolean }>('/calendar/meta'),
+    enabled: open,
+    staleTime: 60_000,
+  });
   const needsMarketing = form.watch('needsMarketing');
   const type = form.watch('type');
-  const departmentMeeting = form.watch('departmentMeeting');
+  const audiences = audienceOptions({
+    hasDepartment: !!user?.departmentId,
+    mayAllStaff: !!calendarMeta.data?.allStaffMeeting,
+  });
+  const watchedAudience = form.watch('audience');
+  const audience =
+    type === 'meeting' && watchedAudience && audiences.includes(watchedAudience)
+      ? watchedAudience
+      : 'invited';
   useEffect(() => {
     if (open && preset) {
       form.setValue('linkType', preset.linkType);
@@ -410,7 +436,8 @@ function NewEventDialog({
         meetingType: v.meetingType || undefined,
         organizer: v.organizer || undefined,
         needsMarketing: !!v.needsMarketing,
-        departmentMeeting: v.type === 'meeting' && !!v.departmentMeeting,
+        ...audienceBody(v.type, audiences.includes(v.audience ?? 'invited') ? v.audience : 'invited'),
+        ...visitTypeBody(v.type, v.visitType),
       });
       // The server decides who else sees it; the organizer is told which departments the rules added (Q23).
       const sharedWith = (r.ruleDepartmentIds ?? [])
@@ -428,7 +455,7 @@ function NewEventDialog({
         r.marketingNotice === 'no_department' ? 'error' : undefined,
       );
       onCreated();
-      form.reset({ type: 'meeting' });
+      form.reset({ type: 'meeting', audience: 'invited' });
       setParticipants([]);
       onClose();
     } catch (e) {
@@ -466,22 +493,53 @@ function NewEventDialog({
             <DateInput type="datetime-local" {...form.register('endAt', { required })} />
           </Field>
         </div>
-        {type === 'meeting' && user?.departmentId && (
-          <label className="flex items-start gap-2 rounded-lg border border-slate-200 p-3 text-sm">
-            <input type="checkbox" className="mt-1" {...form.register('departmentMeeting')} />
-            <span>
-              <span className="font-medium">{t('calendar.departmentMeeting')}</span>
-              <span className="block text-xs text-slate-500">
-                {t('calendar.departmentMeetingHint', {
-                  name: lookupName(depts.data?.items, user.departmentId) || t('calendar.yourDepartment'),
-                })}
-              </span>
-            </span>
-          </label>
+        {type === 'meeting' && audiences.length > 1 && (
+          <Field
+            label={t('calendar.audience')}
+            hint={
+              audience === 'all_staff'
+                ? t('calendar.audienceAllStaffHint')
+                : audience === 'department'
+                  ? t('calendar.departmentMeetingHint', {
+                      name: lookupName(depts.data?.items, user?.departmentId) || t('calendar.yourDepartment'),
+                    })
+                  : t('calendar.audienceInvitedHint')
+            }
+          >
+            <Select {...form.register('audience')}>
+              {audiences.map((a) => (
+                <option key={a} value={a}>
+                  {t(`calendar.audiences.${a}`)}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
+        {type === 'visit' && (
+          <Field
+            label={t('calendar.visitType')}
+            hint={t('calendar.visitTypeHint')}
+            error={form.formState.errors.visitType?.message}
+          >
+            <Select {...form.register('visitType')}>
+              <option value="">—</option>
+              {VISIT_TYPE_OPTIONS.map((o) => (
+                <option key={o.code} value={o.code}>
+                  {o.labelAr}
+                </option>
+              ))}
+            </Select>
+          </Field>
         )}
         <Field
           label={t('calendar.participants')}
-          hint={departmentMeeting ? t('calendar.participantsMeetingHint') : t('calendar.participantsHint')}
+          hint={
+            audience === 'all_staff'
+              ? t('calendar.participantsAllStaffHint')
+              : audience === 'department'
+                ? t('calendar.participantsMeetingHint')
+                : t('calendar.participantsHint')
+          }
         >
           <div className="space-y-2">
             <Input value={pq} onChange={(e) => setPq(e.target.value)} placeholder={t('actions.search')} />
@@ -568,7 +626,7 @@ function NewEventDialog({
           </Field>
           <Field
             label={t('tasks.sourceId')}
-            hint={departmentMeeting ? t('tasks.sourceHint') : t('calendar.linkSharedHint')}
+            hint={audience !== 'invited' ? t('tasks.sourceHint') : t('calendar.linkSharedHint')}
           >
             <Input dir="ltr" {...form.register('linkId')} />
           </Field>
