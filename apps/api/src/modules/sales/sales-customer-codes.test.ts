@@ -13,6 +13,7 @@ import type { User } from '../../core/auth/model';
 import { Customer } from '../crm/model';
 import { SusCertificate, SusEntity } from '../sustainability/model';
 import { customerDocumentCodes, documentsAwaitingCode } from './coding';
+import { SalesContract } from './contracts.model';
 import { createContract } from './contracts.service';
 import { Quote } from './quotes.model';
 
@@ -274,6 +275,15 @@ describe('§52 ح — the customer’s documents carry their codes [POL-ADM-001;
   it('a list the caller may not see adds no code; neither list: null', async () => {
     expect(await customerDocumentCodes({ quotes: null, contracts: null, certificates: null })).toBeNull();
     expect(await customerDocumentCodes({ quotes: [], contracts: null, certificates: null })).toEqual([]);
+    // A reader Sustainability lets see its certificates, with no quote or contract scope: an entity with none is an
+    // empty file («لا توجد مستندات برمز رسمي بعد»), not «لا تملك صلاحية»; without that access it stays null.
+    expect(
+      await customerDocumentCodes({ quotes: null, contracts: null, certificates: null, susCertificates: [] }),
+    ).toEqual([]);
+    for (const susCertificates of [null, undefined])
+      expect(
+        await customerDocumentCodes({ quotes: null, contracts: null, certificates: null, susCertificates }),
+      ).toBeNull();
     const { t, customerId, visitId } = await setup();
     const c = await newContract(t.reem, { customerId, contractType: 'عقد نظافة' });
     const q = await request(app())
@@ -437,6 +447,46 @@ describe('§52 ح — documents before their approval, the reader’s scope, no 
       ])
         expect(text, leak).not.toContain(leak);
     }
+  });
+
+  it('a representative sees the codes of his own contracts and their certificates only; a colleague’s contract and its certificate are the manager’s to see', async () => {
+    const { u, t, customerId } = await setup();
+    const certified = async () => {
+      const c = await newContract(t.reem, { customerId, contractType: 'عقد نظافة' });
+      expect(c.status, JSON.stringify(c.body)).toBe(201);
+      const issued = await request(app())
+        .post(`/api/v1/sales/contracts/${c.body._id}/certificates`)
+        .set(auth(t.reem));
+      expect(issued.status, JSON.stringify(issued.body)).toBe(201);
+      return {
+        id: c.body._id as string,
+        code: c.body.code as string,
+        certCode: issued.body.certificates[0].code as string,
+      };
+    };
+    const mine = await certified();
+    const colleagues = await certified();
+    expect([mine.code, mine.certCode]).toEqual([`CTR-CLN-${YEAR}-001`, `CRT-CMP-${YEAR}-001`]);
+    expect([colleagues.code, colleagues.certCode]).toEqual([`CTR-CLN-${YEAR}-002`, `CRT-CMP-${YEAR}-002`]);
+    // The second contract is a colleague's (the manager handed it over): out of the representative's own scope.
+    await SalesContract.updateOne({ _id: colleagues.id }, { $set: { ownerUserId: u.nora._id } });
+
+    const rep = await docsOf(t.reem, customerId);
+    expect(rep.status, JSON.stringify(rep.body)).toBe(200);
+    expect((rep.body.codes as CodeRow[]).map((c) => c.code).sort()).toEqual(
+      [mine.code, mine.certCode].sort(),
+    );
+    for (const c of rep.body.codes as CodeRow[]) expect(c.link, c.code).toBe(`/sales/contracts/${mine.id}`);
+    expect(rep.body.contracts.map((c: { _id: string }) => c._id)).toEqual([mine.id]);
+    const mgr = await docsOf(t.mgr, customerId);
+    expect(mgr.status, JSON.stringify(mgr.body)).toBe(200);
+    expect((mgr.body.codes as CodeRow[]).map((c) => c.code).sort()).toEqual(
+      [mine.code, mine.certCode, colleagues.code, colleagues.certCode].sort(),
+    );
+    expect((mgr.body.codes as CodeRow[]).find((c) => c.code === colleagues.certCode)).toMatchObject({
+      kind: 'certificate',
+      link: `/sales/contracts/${colleagues.id}`,
+    });
   });
 
   it('Sustainability’s certificates to the entity of the customer’s party: listed for a reader its module lets see them, never for a Sales representative', async () => {

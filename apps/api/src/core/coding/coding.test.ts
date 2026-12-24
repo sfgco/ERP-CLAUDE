@@ -10,6 +10,7 @@ import { CodingClassification, DocumentCode, DocumentCodeEvent } from './model';
 import {
   cancelCode,
   codesOf,
+  codesOfMany,
   ensureCodingRegistry,
   eventsOf,
   getCode,
@@ -421,5 +422,38 @@ describe('NUM1 — the model refuses a change to a number and any delete [POL-AD
     const kept = (await DocumentCode.findOne({ code: c.code }).lean())!;
     expect(kept).toMatchObject({ code: c.code, seq: 1, title: c.title, link: c.link, state: 'approved' });
     expect(await DocumentCode.countDocuments()).toBe(1);
+  });
+});
+
+describe('NUM1 — codesOfMany, every number of many documents at once [DECISIONS §52 ح]', () => {
+  it('reads the numbers of the documents named, by type, newest first, up to the limit; nothing for no document', async () => {
+    const { actor, doc } = await setup();
+    const a = doc();
+    const b = doc({ documentType: 'test.quote', classification: 'QTN-GEN' });
+    const other = doc();
+    const first = await issueCode(a, actor, null, AT);
+    const second = await issueCode(b, actor, null, new Date(AT.getTime() + 60_000));
+    await issueCode(other, actor, null, new Date(AT.getTime() + 120_000));
+    const amended = await issueAmendedCode(
+      first,
+      { reason: 'تعديل جوهري تجريبي' },
+      actor,
+      null,
+      new Date(AT.getTime() + 180_000),
+    );
+    const refs = [
+      { documentType: a.documentType, documentIds: [a.documentId] },
+      { documentType: b.documentType, documentIds: [b.documentId, other.documentId] },
+      { documentType: 'test.none', documentIds: [] },
+    ];
+    // `other` is a test.contract: named under test.quote it is not read.
+    expect((await codesOfMany(refs)).map((c) => [c.code, c.state])).toEqual([
+      [amended.code, 'approved'],
+      [second.code, 'approved'],
+      [first.code, 'superseded'],
+    ]);
+    expect((await codesOfMany(refs, 2)).map((c) => c.code)).toEqual([amended.code, second.code]);
+    expect(await codesOfMany([])).toEqual([]);
+    expect(await codesOfMany([{ documentType: a.documentType, documentIds: [] }])).toEqual([]);
   });
 });

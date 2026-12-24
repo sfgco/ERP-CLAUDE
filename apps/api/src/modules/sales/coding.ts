@@ -8,12 +8,12 @@ import {
   SALES_QUOTE_CLASSIFICATION,
   SUS_CODING_DOCUMENT_TYPES,
   defaultContractClassification,
+  type CustomerCodeKind,
   type QuoteState,
   type SalesServiceType,
 } from '@eayni/shared';
-import { cancelCode, issueAmendedCode, issueCode, liveCodeOf } from '../../core/coding';
-import { CodingClassification, DocumentCode } from '../../core/coding/model';
-import { viewsOf } from '../../core/coding/service';
+import { cancelCode, codesOfMany, issueAmendedCode, issueCode, liveCodeOf } from '../../core/coding';
+import { CodingClassification } from '../../core/coding/model';
 import type { Actor } from '../../core/http/context';
 import { badRequest } from '../../core/http/errors';
 import { SalesRequest } from './requests.model';
@@ -181,12 +181,6 @@ export async function cancelDocumentCode(
   return live.code;
 }
 
-/**
- * What «مستندات العميل» lists, by the document the code belongs to: Sales' quotes, contracts and cooperation
- * certificates, and the certificates Sustainability issued to the entity of the customer's party (SUS §6.2).
- */
-export const CUSTOMER_CODE_KINDS = ['quote', 'contract', 'certificate', 'sus_certificate'] as const;
-export type CustomerCodeKind = (typeof CUSTOMER_CODE_KINDS)[number];
 /** At most this many codes in the file, the newest first (a customer of many years keeps them all in «سجل الترميز»). */
 export const CUSTOMER_CODES_LIMIT = 200;
 
@@ -210,7 +204,8 @@ export async function customerDocumentCodes(docs: {
   /** Read by Sustainability for a reader who may see its certificates (null otherwise); the link is its own page. */
   susCertificates?: (DocRef & { link: string })[] | null;
 }) {
-  if (docs.quotes === null && docs.contracts === null && !docs.susCertificates) return null;
+  // Null only when the reader may see none of the lists; an empty list he may see is an empty file, not «no access».
+  if (docs.quotes === null && docs.contracts === null && docs.susCertificates == null) return null;
   const T = SALES_CODING_DOCUMENT_TYPES;
   const source = (kind: CustomerCodeKind, rows: [string, { number: string; link: string }][]) => ({
     kind,
@@ -237,15 +232,11 @@ export async function customerDocumentCodes(docs: {
       (docs.susCertificates ?? []).map((c) => [c.id, { number: c.number, link: c.link }]),
     ),
   };
-  const or = Object.entries(byType)
-    .filter(([, v]) => v.rows.size)
-    .map(([documentType, v]) => ({ documentType, documentId: { $in: [...v.rows.keys()] } }));
-  if (!or.length) return [];
-  const rows = await DocumentCode.find({ $or: or })
-    .sort({ issuedAt: -1, code: -1 })
-    .limit(CUSTOMER_CODES_LIMIT)
-    .lean();
-  return (await viewsOf(rows)).flatMap((v) => {
+  const views = await codesOfMany(
+    Object.entries(byType).map(([documentType, v]) => ({ documentType, documentIds: [...v.rows.keys()] })),
+    CUSTOMER_CODES_LIMIT,
+  );
+  return views.flatMap((v) => {
     const own = byType[v.documentType];
     const doc = own?.rows.get(v.documentId);
     if (!own || !doc) return [];

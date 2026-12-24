@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import type { CustomerCodeKind } from '@eayni/shared';
 import { usePrefs } from '@/lib/preferences';
 import { Badge, Card, EmptyState } from '@/shared/ui';
 import { STATE_TONE, type CodeState } from '../coding/_data';
@@ -23,12 +24,6 @@ export interface CustomerCode {
   cancelledAt: string | null;
   cancelReason: string;
 }
-/**
- * The kinds the API lists: Sales' quote, contract and cooperation certificate, and the certificate Sustainability issued
- * to the entity of the customer's party (for a reader its module lets see it).
- */
-export const CUSTOMER_CODE_KINDS = ['quote', 'contract', 'certificate', 'sus_certificate'] as const;
-export type CustomerCodeKind = (typeof CUSTOMER_CODE_KINDS)[number];
 /** A customer's document still before its final approval: its own state, and no code until then. */
 export interface CustomerCodePending {
   kind: 'quote' | 'contract';

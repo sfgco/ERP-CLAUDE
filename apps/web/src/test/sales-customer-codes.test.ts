@@ -5,11 +5,11 @@ import { createElement as h, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { CUSTOMER_CODE_KINDS } from '@eayni/shared';
 import '../i18n';
 import ar from '../locales/ar/common.json';
 import { PreferencesProvider } from '@/lib/preferences';
 import {
-  CUSTOMER_CODE_KINDS,
   CustomerCodesCard,
   codeNote,
   type CustomerCode,
@@ -24,16 +24,14 @@ import { STATE_TONE } from '../pages/coding/_data';
  * The rows are the API's; the page only names them. Every name and number here is invented.
  */
 const web = join(__dirname, '..');
-const repo = join(web, '..', '..', '..');
 const read = (p: string) => readFileSync(join(web, p), 'utf8');
 const docs = ar.sales.customers.docs as unknown as Record<string, unknown>;
 
 describe('§52 ح — «مستندات العميل»', () => {
-  it('names every kind the API returns, and every state of «سجل الترميز» has its tone', () => {
-    const api = readFileSync(join(repo, 'apps/api/src/modules/sales/coding.ts'), 'utf8');
-    const apiKinds = api.match(/CUSTOMER_CODE_KINDS = \[([^\]]+)\]/)![1]!.match(/'[a-z_]+'/g)!;
-    expect(apiKinds.map((k) => k.slice(1, -1))).toEqual([...CUSTOMER_CODE_KINDS]);
+  it('names every kind the API returns (one shared list), and every state of «سجل الترميز» has its tone', () => {
+    expect([...CUSTOMER_CODE_KINDS]).toEqual(['quote', 'contract', 'certificate', 'sus_certificate']);
     const kinds = docs.codeKinds as Record<string, string>;
+    expect(Object.keys(kinds).sort()).toEqual([...CUSTOMER_CODE_KINDS].sort());
     for (const k of CUSTOMER_CODE_KINDS) expect(kinds[k], k).toMatch(/\p{Script=Arabic}/u);
     expect(Object.keys(STATE_TONE).sort()).toEqual(['approved', 'cancelled', 'superseded']);
     for (const key of [
