@@ -1,6 +1,6 @@
 import { Types } from 'mongoose';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_APPRAISAL_TEMPLATE, type DisciplinaryState } from '@eayni/shared';
+import { DEFAULT_APPRAISAL_TEMPLATE, DEFAULT_DISCIPLINE_POLICY, type DisciplinaryState } from '@eayni/shared';
 import { AuditLog } from '../../core/audit/model';
 import { SYSTEM_ACTOR } from '../../core/http/context';
 import { setSetting } from '../../core/settings/service';
@@ -12,7 +12,8 @@ import { Offboarding } from './offboarding.model';
 import { Offer } from './recruitment.model';
 import { AttendanceDay } from './attendance.model';
 import { addDays } from './attendance.service';
-import { Appraisal, DisciplinaryAction } from './performance.model';
+import { Appraisal, DisciplinaryAction, ImprovementPlan } from './performance.model';
+import { appraisalRibbon, disciplineRibbon, disciplineTitle, disciplineTypeAr } from './print';
 
 /**
  * «تنزيل PDF» for HR's documents [HR §3.2, §3.7, §3.10, §6; DECISIONS §52 ط, ي]: «عرض العمل» — HR with the salary,
@@ -250,14 +251,26 @@ const ATTENDANCE_ROWS = [
 
 describe('«نموذج تقييم الأداء» as a PDF [HR §3.7; DECISIONS §52 ط, ي]', () => {
   async function scored(fx: PerfFx) {
+    const plan = await ImprovementPlan.create({
+      employeeId: fx.a.employeeId,
+      appraisalId: fx.appraisalId,
+      from: '2026-04-01',
+      to: '2026-06-30',
+      objectives: [{ text: 'الالتزام بمواعيد الحضور', measure: 'لا تأخير في شهر', done: true }],
+    });
     await Appraisal.updateOne(
       { _id: fx.appraisalId },
       {
         $set: {
+          goalsSnapshot: [
+            { _id: 'g1', title: 'هدف تجريبي أول', weightBp: 6_000, percent: 50 },
+            { _id: 'g2', title: 'هدف تجريبي ثانٍ', weightBp: 4_000, percent: 100 },
+          ],
           scores: [{ key: 'quality', value: 4, note: '<script>alert(1)</script>' }],
           overallScoreBp: 7_500,
           overallRatingLabel: 'جيد جداً',
           managerNotes: 'ملاحظة <b>تجريبية</b> من المدير',
+          improvementPlanId: plan._id,
         },
       },
     );
@@ -294,6 +307,12 @@ describe('«نموذج تقييم الأداء» as a PDF [HR §3.7; DECISIONS �
     expect(res.text).toContain('جودة العمل');
     expect(res.text).toContain('4 — جيد جداً');
     expect(res.text).toContain('75% · جيد جداً');
+    // The goals with their weighted completion (50 % × 60 % + 100 % × 40 % = 70 %), and the plan with its objective.
+    expect(res.text).toContain('<td>هدف تجريبي أول</td><td>60%</td><td>50%</td>');
+    expect(res.text).toContain('<tr class="total"><td>الإنجاز الموزون</td><td></td><td>70%</td></tr>');
+    expect(res.text).toContain('<h3>خطة تحسين الأداء</h3>');
+    expect(res.text).toContain('<th>الحالة</th><td>قائمة</td>');
+    expect(res.text).toContain('<li>✓ الالتزام بمواعيد الحضور — المقياس: لا تأخير في شهر</li>');
     expect(res.text).toContain(ribbon('مفتوح — غير معتمد'));
     for (const s of ['الموظف', 'المدير المباشر', 'الموارد البشرية']) expect(res.text).toContain(sign(s));
     // Every value is escaped.
@@ -314,6 +333,16 @@ describe('«نموذج تقييم الأداء» as a PDF [HR §3.7; DECISIONS �
     expect(audits.every((x) => x.sensitive && (x.meta as { print?: string }).print === 'hr.appraisal')).toBe(
       true,
     );
+    // The page's own view audits after its GET moved into `appraisalDetail`: HR, the department manager and the
+    // executive — never the direct manager (nor the employee, nor a refused reader).
+    const views = await AuditLog.find({ action: 'view', resource: 'hr.appraisals', resourceId: id }).lean();
+    expect(views.map((v) => v.actorEmail).sort()).toEqual([
+      'ceo@eayni.local',
+      'dm@eayni.local',
+      'hr@eayni.local',
+      'hro@eayni.local',
+    ]);
+    expect(views.every((v) => v.sensitive)).toBe(true);
   });
 
   it('«مؤشرات الموارد البشرية» as each reader’s card shows them: HR and the direct manager with attendance and no score while the weights are empty; none for the department manager or the executive', async () => {
@@ -348,7 +377,7 @@ describe('«نموذج تقييم الأداء» as a PDF [HR §3.7; DECISIONS �
     );
     const mine = await pageAndPrint(fx.a.token, `/hr/performance/appraisals/${id}`, 'hr.appraisal', id);
     expect(mine.status).toBe(200);
-    expect(mine.text).toContain('معتمد');
+    expect(mine.text).toContain('<th>الحالة</th><td>معتمد</td>');
     expect(mine.text).toContain('اعتماد تجريبي');
     expect(mine.text).not.toContain('class="ribbon"');
     expect(mine.text).toContain('مؤشرات الموارد البشرية');
@@ -406,6 +435,9 @@ describe('«نموذج تقييم الأداء» as a PDF [HR §3.7; DECISIONS �
     expect(scoredG.text).not.toContain('أيام التأخير');
     const full = await print(fx.hr, 'hr.appraisal', id);
     expect(full.text).toContain('<th>الدرجة</th><td>96%</td>');
+    // A signed impact is isolated left-to-right inside the RTL cell (U+2066 … U+2069).
+    expect(full.text).toContain('<td>\u2066-1.00%\u2069</td>');
+    expect(scoredG.text).toContain('<td>\u2066-3.00%\u2069</td>');
     expect(full.text).toContain('أيام التأخير');
   });
 });
@@ -419,6 +451,7 @@ describe('«خطاب الإنذار أو الجزاء» as a PDF [HR §3.7; DECI
       departmentId: fx.ops._id,
       kind: 'fine',
       kindLabelAr: 'خصم من الأجر (تجريبي)',
+      articleAr: 'المادتان 66 و70',
       payrollEffect: 'fine',
       fineDays: 2,
       fineHalalas: 33_333,
@@ -452,7 +485,7 @@ describe('«خطاب الإنذار أو الجزاء» as a PDF [HR §3.7; DECI
     expect(res.text).toContain('خصم من الأجر (تجريبي)');
     expect(res.text).toContain('333.33 ر.س (أجر 2 يوم)');
     expect(res.text).toContain('المادتان 66 و70');
-    expect(res.text).toContain('معتمد');
+    expect(res.text).toContain('<th>الحالة</th><td>معتمد</td>');
     expect(res.text).not.toContain('class="ribbon"');
     for (const s of ['الموارد البشرية', 'الموظف (بالاستلام)']) expect(res.text).toContain(sign(s));
     expect(res.text).not.toContain('<script>alert(1)</script>');
@@ -477,6 +510,14 @@ describe('«خطاب الإنذار أو الجزاء» as a PDF [HR §3.7; DECI
       resourceId: id,
     }).lean();
     expect(audits).toHaveLength(4);
+    // The page's own view audits after its GET moved into `disciplineDetail`: every reader but the employee.
+    const views = await AuditLog.find({ action: 'view', resource: 'hr.discipline', resourceId: id }).lean();
+    expect(views.map((v) => v.actorEmail).sort()).toEqual([
+      'dm@eayni.local',
+      'hr@eayni.local',
+      'hro@eayni.local',
+      'mgr@eayni.local',
+    ]);
     expect(audits.every((x) => x.sensitive && (x.meta as { print?: string }).print === 'hr.discipline')).toBe(
       true,
     );
@@ -533,6 +574,7 @@ describe('«خطاب الإنذار أو الجزاء» as a PDF [HR §3.7; DECI
       departmentId: fx.ops._id,
       kind: 'warning_1',
       kindLabelAr: 'إنذار أول',
+      articleAr: 'المادة 66',
       payrollEffect: 'none',
       violationDate: '2026-03-10',
       description: 'غياب تجريبي',
@@ -548,5 +590,65 @@ describe('«خطاب الإنذار أو الجزاء» as a PDF [HR §3.7; DECI
     expect(res.text).toContain('المادة 66');
     expect(res.text).not.toContain('<th>الخصم</th>');
     expect(res.text).not.toContain('ر.س');
+  });
+
+  it('«السند النظامي» is the snapshot taken when the step was decided: a later ladder edit leaves the letter as issued; an older action without one prints none', async () => {
+    const fx = await perfSetup();
+    const made = await api(fx.mgr.token).post('/hr/discipline', {
+      employeeId: fx.a.employeeId,
+      kind: 'warning_1',
+      violationDate: today(),
+      discoveryDate: today(),
+      investigationEndDate: today(),
+      investigationRecordText: 'محضر تجريبي: استُمع إلى الموظف وأقرّ بالواقعة',
+      description: 'تأخر متكرر تجريبي',
+    });
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    const id = String(made.body._id);
+    expect((await DisciplinaryAction.findById(id).lean())!.articleAr).toBe('المادة 66');
+    await setSetting(
+      'hr.discipline',
+      {
+        ...DEFAULT_DISCIPLINE_POLICY,
+        ladder: DEFAULT_DISCIPLINE_POLICY.ladder.map((st) =>
+          st.code === 'warning_1' ? { ...st, articleAr: 'مادة معدّلة تجريبية' } : st,
+        ),
+      },
+      SYSTEM_ACTOR,
+    );
+    const issued = await print(fx.hr, 'hr.discipline', id);
+    expect(issued.status).toBe(200);
+    expect(issued.text).toContain('<th>السند النظامي</th><td>المادة 66</td>');
+    expect(issued.text).not.toContain('مادة معدّلة تجريبية');
+    await DisciplinaryAction.updateOne({ _id: id }, { $unset: { articleAr: 1 } });
+    expect((await print(fx.hr, 'hr.discipline', id)).text).not.toContain('<th>السند النظامي</th>');
+  });
+});
+
+describe('the ribbons and titles of the appraisal form and the letter [DECISIONS §52 ط]', () => {
+  it('an appraisal is final once approved or acknowledged; before, «… — غير معتمد»; cancelled, «ملغي»', () => {
+    expect(appraisalRibbon('open')).toBe('مفتوح — غير معتمد');
+    expect(appraisalRibbon('manager_submitted')).toBe('بانتظار مراجعة الموارد البشرية — غير معتمد');
+    expect(appraisalRibbon('returned')).toBe('أُعيد للمدير — غير معتمد');
+    expect(appraisalRibbon('approved')).toBeNull();
+    expect(appraisalRibbon('acknowledged')).toBeNull();
+    expect(appraisalRibbon('cancelled')).toBe('ملغي');
+  });
+
+  it('a letter is final once approved; an appeal or a court objection leaves the action not final', () => {
+    for (const st of ['approved', 'delivered', 'upheld']) expect(disciplineRibbon(st), st).toBeNull();
+    expect(disciplineRibbon('objection_window')).toBe('مهلة الاعتراض أمام المحكمة — الإجراء غير نهائي');
+    expect(disciplineRibbon('court_objection')).toBe('اعتراض أمام المحكمة — الإجراء غير نهائي');
+    expect(disciplineRibbon('appealed')).toBe('قيد التظلم — الإجراء غير نهائي');
+    expect(disciplineRibbon('draft')).toBe('مسودة — غير معتمد');
+  });
+
+  it('«خطاب إنذار» for a step with no effect on pay; «خطاب جزاء» for a deduction, a suspension or a dismissal', () => {
+    expect(disciplineTitle('none')).toBe('خطاب إنذار');
+    expect(disciplineTypeAr('none')).toBe('إنذار');
+    for (const effect of ['fine', 'suspension', 'termination'])
+      expect(disciplineTitle(effect), effect).toBe('خطاب جزاء');
+    expect(disciplineTypeAr('suspension')).toBe('جزاء — إيقاف عن العمل مع الحرمان من الأجر');
+    expect(disciplineTypeAr('termination')).toBe('جزاء — فصل من الخدمة');
   });
 });

@@ -257,17 +257,23 @@ export async function visibleAppraisal(req: AuthedRequest, id: string) {
   if (!rel.includes('subject') && !rel.includes('direct_manager') && !(await allInScope(req, [String(a.employeeId)]))) throw notFound('التقييم غير موجود');
   return a;
 }
-/** What the appraisal's page reads (`GET /appraisals/:id`), shared with its PDF «نموذج تقييم الأداء» [DECISIONS §52 ط]; the caller audits. */
+/**
+ * What the appraisal's page reads (`GET /appraisals/:id`), shared with its PDF «نموذج تقييم الأداء» [DECISIONS §52 ط]:
+ * the page's `body`, with the reader's relations and HR-indicators reader resolved once for the caller (the GET audits by
+ * `rel`, the PDF reads the card by `reader`).
+ */
 export async function appraisalDetail(req: AuthedRequest, a: AppraisalDoc) {
-  const [cycle, employee, events, stages, plan] = await Promise.all([
+  const [cycle, employee, events, stages, plan, rel, reader] = await Promise.all([
     AppraisalCycle.findById(a.cycleId).lean(),
     Employee.findById(a.employeeId).select('fullNameAr employeeNumber departmentId positionId').lean(),
     PerformanceEvent.find({ recordType: 'appraisal', recordId: a._id }).sort({ at: 1 }).lean(),
     StageLog.find({ recordType: 'hr_appraisal', recordId: String(a._id) }).sort({ at: 1 }).lean(),
     a.improvementPlanId ? ImprovementPlan.findById(a.improvementPlanId).lean() : null,
+    perf.relationsForAppraisal(req.auth.user, a),
+    indicatorReaderOf(req.auth.user, a),
   ]);
-  const rel = await perf.relationsForAppraisal(req.auth.user, a);
-  return { ...a.toObject(), employee, cycle: cycle ? { _id: cycle._id, nameAr: cycle.nameAr, kind: cycle.kind, year: cycle.year, from: cycle.from, to: cycle.to, dueAt: cycle.dueAt, template: cycle.templateSnapshot } : null, events, stages, plan, actions: await perf.availableAppraisalActions(req.auth.user, a), canScore: rel.includes('direct_manager') && ['open', 'returned'].includes(a.state), canReadHrIndicators: !!(await indicatorReaderOf(req.auth.user, a)) };
+  const body = { ...a.toObject(), employee, cycle: cycle ? { _id: cycle._id, nameAr: cycle.nameAr, kind: cycle.kind, from: cycle.from, to: cycle.to, dueAt: cycle.dueAt, template: cycle.templateSnapshot } : null, events, stages, plan, actions: await perf.availableAppraisalActions(req.auth.user, a), canScore: rel.includes('direct_manager') && ['open', 'returned'].includes(a.state), canReadHrIndicators: !!reader };
+  return { body, rel, reader };
 }
 performanceRouter.get(
   '/appraisals/:id',
@@ -275,8 +281,7 @@ performanceRouter.get(
   authorize('hr.appraisals', 'view'),
   asyncHandler(async (req: AuthedRequest, res) => {
     const a = await visibleAppraisal(req, req.params.id);
-    const body = await appraisalDetail(req, a);
-    const rel = await perf.relationsForAppraisal(req.auth.user, a);
+    const { body, rel } = await appraisalDetail(req, a);
     if (!rel.includes('subject') && !rel.includes('direct_manager')) await recordAudit(actorFrom(req), { action: 'view', resource: 'hr.appraisals', resourceId: String(a._id), sensitive: true });
     res.json(body);
   }),

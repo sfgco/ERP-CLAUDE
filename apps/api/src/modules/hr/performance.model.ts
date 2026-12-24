@@ -168,6 +168,11 @@ const disciplinaryActionSchema = new Schema(
     departmentId: { type: Schema.Types.ObjectId, ref: 'Department' },
     kind: { type: String, required: true },
     kindLabelAr: { type: String, required: true },
+    /**
+     * The ladder step's legal basis when the step was decided (DECISIONS §52 ط, «مؤقت حتى اعتماد المالك»): a snapshot, so
+     * a later edit of the ladder never changes a letter already issued. Absent on actions recorded before it.
+     */
+    articleAr: { type: String },
     payrollEffect: { type: String, default: 'none' },
     fineDays: { type: Number },
     fineHalalas: { type: Number },

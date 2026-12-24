@@ -461,6 +461,7 @@ export async function createDisciplinary(input: CreateDisciplinaryInput, user: U
     departmentId: employee.departmentId,
     kind: step.code,
     kindLabelAr: step.labelAr,
+    articleAr: step.articleAr,
     payrollEffect: step.payrollEffect,
     fineDays: step.payrollEffect === 'fine' ? input.fineDays : undefined,
     fineHalalas: step.payrollEffect === 'fine' ? Math.round(((input.fineDays ?? 0) * total) / 30) : undefined,

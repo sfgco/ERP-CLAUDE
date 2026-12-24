@@ -28,8 +28,7 @@ import { Offer } from './recruitment.model';
 import { offerDetail } from './recruitment.routes';
 import { detail, offboardingOrThrow } from './offboarding.routes';
 import { appraisalDetail, disciplineDetail, visibleAction, visibleAppraisal } from './performance.routes';
-import { disciplinePolicy } from './performance.service';
-import { appraisalHrIndicators, indicatorReaderOf } from './appraisalIndicators';
+import { appraisalHrIndicators } from './appraisalIndicators';
 
 /**
  * HR's documents as PDF [HR §3.2, §3.7, §3.10; DECISIONS §22, §52 ط], read as their pages read them and audited as
@@ -270,6 +269,16 @@ type TemplateShape = {
 };
 type GoalShape = { title: string; weightBp: number; percent: number };
 
+/**
+ * The appraisal form's ribbon («مؤقت حتى اعتماد المالك»): none once approved or acknowledged (final), «ملغي» when
+ * cancelled, «<الحالة> — غير معتمد» before the approval.
+ */
+export function appraisalRibbon(state: string): string | null {
+  if (state === 'approved' || state === 'acknowledged') return null;
+  if (state === 'cancelled') return APPRAISAL_STATE_AR.cancelled;
+  return `${label(APPRAISAL_STATE_AR, state)} — غير معتمد`;
+}
+
 registerPrintable({
   kind: 'hr.appraisal',
   resource: 'hr.appraisals',
@@ -278,14 +287,13 @@ registerPrintable({
   async build(req, id) {
     // The page's own check and read: the same readers, and what each of them sees there (DECISIONS §52 ط ruling 2).
     const a = await visibleAppraisal(req, id);
-    const d = await appraisalDetail(req, a);
+    const { body: d, reader } = await appraisalDetail(req, a);
     const [dept, pos] = await Promise.all([
       d.employee?.departmentId ? Department.findById(d.employee.departmentId).select('nameAr').lean() : null,
       d.employee?.positionId ? Position.findById(d.employee.positionId).select('titleAr').lean() : null,
     ]);
     const cycle = d.cycle;
     // «مؤشرات الموارد البشرية» only for a reader the page shows the card to, through the card's own read (§52 ي).
-    const reader = d.canReadHrIndicators ? await indicatorReaderOf(req.auth.user, a) : null;
     const hr =
       reader && cycle
         ? await appraisalHrIndicators(a, { from: cycle.from, to: cycle.to }, req.auth.user, reader)
@@ -299,7 +307,6 @@ registerPrintable({
       ? Math.round(goals.reduce((s, g) => s + g.percent * g.weightBp, 0) / goalWeights)
       : null;
     const tasks = d.tasksCompletion;
-    const final = ['approved', 'acknowledged'].includes(a.state);
     const sections: PrintSection[] = [
       {
         title: 'الأهداف الوظيفية',
@@ -376,7 +383,8 @@ registerPrintable({
                 head: ['المؤشر (العدد)', 'الأثر'],
                 rows: hr.score.lines.map((l) => [
                   `${WEIGHT_AR[l.key] ?? l.key} (${l.units})`,
-                  `${l.pointsBp > 0 ? '+' : ''}${(l.pointsBp / 100).toFixed(2)}%`,
+                  // Isolated left-to-right inside the RTL cell, as the card shows it (`dir="ltr"`).
+                  `\u2066${l.pointsBp > 0 ? '+' : ''}${(l.pointsBp / 100).toFixed(2)}%\u2069`,
                 ]),
               },
               text: 'الصيغة مؤقتة حتى اعتماد المالك: تبدأ من 100% ويُخصم الوزن × العدد لكل مؤشر ويُضاف للدورات المكتملة، بين 0 و100%',
@@ -403,11 +411,7 @@ registerPrintable({
       title: 'نموذج تقييم الأداء',
       // The appraisal has no number of its own: the employee and the cycle name it.
       code: null,
-      ribbon: final
-        ? null
-        : a.state === 'cancelled'
-          ? APPRAISAL_STATE_AR.cancelled
-          : `${label(APPRAISAL_STATE_AR, a.state)} — غير معتمد`,
+      ribbon: appraisalRibbon(a.state),
       pairs: [
         ['الموظف', d.employee?.fullNameAr],
         ['الرقم الوظيفي', d.employee?.employeeNumber],
@@ -465,7 +469,7 @@ const EFFECT_AR: Record<string, string> = {
  * before the approval it is not issued, during an appeal or a court objection the action is not final yet, and a
  * withdrawn action is not applied.
  */
-const DISCIPLINE_RIBBON: Partial<Record<DisciplinaryState, string>> = {
+const DISCIPLINE_RIBBON: Partial<Record<string, string>> = {
   draft: `${DISCIPLINARY_STATE_AR.draft} — غير معتمد`,
   pending_approval: `${DISCIPLINARY_STATE_AR.pending_approval} — غير معتمد`,
   appealed: `${DISCIPLINARY_STATE_AR.appealed} — الإجراء غير نهائي`,
@@ -473,6 +477,10 @@ const DISCIPLINE_RIBBON: Partial<Record<DisciplinaryState, string>> = {
   court_objection: `${DISCIPLINARY_STATE_AR.court_objection} — الإجراء غير نهائي`,
   withdrawn: `${DISCIPLINARY_STATE_AR.withdrawn} — لا يُعمل به`,
 };
+export const disciplineRibbon = (state: string): string | null => DISCIPLINE_RIBBON[state] ?? null;
+/** «خطاب إنذار» for a step with no effect on pay, «خطاب جزاء» for a deduction, a suspension or a dismissal. */
+export const disciplineTitle = (effect: string): string => (effect === 'none' ? 'خطاب إنذار' : 'خطاب جزاء');
+export const disciplineTypeAr = (effect: string): string => EFFECT_AR[effect] ?? effect;
 
 registerPrintable({
   kind: 'hr.discipline',
@@ -483,22 +491,19 @@ registerPrintable({
     // The page's own check and read: the same readers, and what each of them sees there (DECISIONS §52 ط ruling 2).
     const { d: doc } = await visibleAction(req, id);
     const d = await disciplineDetail(req, doc);
-    const [dept, { policy }] = await Promise.all([
-      d.employee?.departmentId ? Department.findById(d.employee.departmentId).select('nameAr').lean() : null,
-      disciplinePolicy(),
-    ]);
-    const step = policy.ladder.find((s) => s.code === d.kind);
-    const effect = d.payrollEffect || step?.payrollEffect || 'none';
+    const dept = d.employee?.departmentId
+      ? await Department.findById(d.employee.departmentId).select('nameAr').lean()
+      : null;
     const state = d.state as DisciplinaryState;
     const html = await printDocument(req, {
-      title: effect === 'none' ? 'خطاب إنذار' : 'خطاب جزاء',
+      title: disciplineTitle(d.payrollEffect),
       code: d.number,
-      ribbon: DISCIPLINE_RIBBON[state] ?? null,
+      ribbon: disciplineRibbon(state),
       pairs: [
         ['الموظف', d.employee?.fullNameAr],
         ['الرقم الوظيفي', d.employee?.employeeNumber],
         ['الإدارة', dept?.nameAr],
-        ['النوع', EFFECT_AR[effect] ?? effect],
+        ['النوع', disciplineTypeAr(d.payrollEffect)],
         ['تاريخ المخالفة', printDate(d.violationDate)],
         ['الحالة', label(DISCIPLINARY_STATE_AR, d.state)],
       ],
@@ -518,7 +523,8 @@ registerPrintable({
           title: 'القرار',
           pairs: [
             ['الإجراء المتخذ', d.kindLabelAr],
-            ['السند النظامي', step?.articleAr],
+            // The snapshot taken when the step was decided — never today's ladder; none on older actions.
+            ['السند النظامي', d.articleAr],
             // The deduction as the page shows it to every one of its readers: the amount and its days of wage.
             ['الخصم', d.fineHalalas ? `${printSar(d.fineHalalas)} (أجر ${d.fineDays ?? 0} يوم)` : null],
             ['أيام الإيقاف', d.suspensionDays || null],
