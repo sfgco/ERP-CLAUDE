@@ -39,9 +39,45 @@ export function CodeNumber({ value }: { value: string }) {
 }
 
 /**
- * «سجل الترميز» [the owner's request for NUM1; POL-ADM-001 control 7; DECISIONS §47]: every number issued at a final
- * approval, with its document's type and classification, issue date, responsible department, state and page; search
- * and export. Governance and the executive read every number, a department manager his department's — the API decides.
+ * A number's way to its document [DECISIONS §52 ز]: the API sends the link only to one who may open the document itself;
+ * without it the number stays plain text — the document's own page refuses anyone else anyway.
+ */
+export function DocumentCell({ code, link }: { code: string; link: string | null }) {
+  const { t } = useTranslation();
+  if (!link)
+    return (
+      <span className="inline-flex flex-col text-sm text-slate-500">
+        <CodeNumber value={code} />
+        <span className="text-xs">{t('coding.register.notOpenable')}</span>
+      </span>
+    );
+  return (
+    <Link
+      className="inline-flex min-h-11 items-center whitespace-nowrap text-brand-700 hover:underline"
+      to={link}
+      aria-label={t('coding.register.openCode', { code })}
+    >
+      {t('coding.register.open')}
+    </Link>
+  );
+}
+
+/** A row's title, or why it is not shown: the caller may not open its document (§52 ز). */
+export function TitleCell({ row }: { row: Pick<CodeRow, 'title' | 'restricted'> }) {
+  const { t } = useTranslation();
+  return row.restricted ? (
+    <span className="text-sm text-slate-500">{t('coding.register.restricted')}</span>
+  ) : (
+    <>{row.title}</>
+  );
+}
+
+/**
+ * «سجل الترميز» [the owner's request for NUM1; POL-ADM-001 control 7; DECISIONS §47, §52 ز]: every number issued at a
+ * final approval, with its document's type and classification, issue date, responsible department, state and page;
+ * search and export. Every department reads the whole register, read only; a row's title and link come only for one who
+ * may open its document (Governance, the executive and a department manager in his department read the titles as
+ * before) — the API decides, the page shows its answer.
  */
 export function CodingRegisterPage() {
   const { t } = useTranslation();
@@ -108,7 +144,7 @@ export function CodingRegisterPage() {
   if (meta.isLoading) return <Spinner />;
   if (meta.isError) return <QueryError error={meta.error} onRetry={() => meta.refetch()} />;
   if (!meta.data?.register) return <Alert kind="warning">{t('coding.register.noPlace')}</Alert>;
-  const all = meta.data.scope === 'all';
+  const details = meta.data.details;
   const open = sp.get('open');
   const exportable = !!resources.data?.items.some((r) => r.resource === 'coding.register');
 
@@ -116,7 +152,13 @@ export function CodingRegisterPage() {
     <div className="space-y-4">
       <PageHeader
         title={t('coding.register.title')}
-        subtitle={all ? t('coding.register.subtitle') : t('coding.register.subtitleDepartment')}
+        subtitle={
+          details === 'all'
+            ? t('coding.register.subtitle')
+            : details
+              ? t('coding.register.subtitleDepartment')
+              : t('coding.register.subtitleReader')
+        }
         actions={
           exportable ? (
             <>
@@ -149,7 +191,7 @@ export function CodingRegisterPage() {
           <Field label={t('actions.search')}>
             <Input
               value={text}
-              placeholder={t('coding.register.searchHint')}
+              placeholder={details ? t('coding.register.searchHint') : t('coding.register.searchHintCode')}
               onChange={(e) => setText(e.target.value)}
               onBlur={() => set('q', text.trim())}
             />
@@ -243,7 +285,9 @@ export function CodingRegisterPage() {
                     <CodeNumber value={r.code} />
                   </button>
                 </Td>
-                <Td className="min-w-48">{r.title}</Td>
+                <Td className="min-w-48">
+                  <TitleCell row={r} />
+                </Td>
                 <Td>
                   <Badge tone={STATE_TONE[r.state]}>{r.stateAr}</Badge>
                 </Td>
@@ -254,12 +298,7 @@ export function CodingRegisterPage() {
                 <Td>{r.classificationAr}</Td>
                 <Td>{r.departmentNameAr || '—'}</Td>
                 <Td>
-                  <Link
-                    className="inline-flex min-h-11 items-center whitespace-nowrap text-brand-700 hover:underline"
-                    to={r.link}
-                  >
-                    {t('coding.register.open')}
-                  </Link>
+                  <DocumentCell code={r.code} link={r.link} />
                 </Td>
               </tr>
             ))}
@@ -323,14 +362,15 @@ function CodeDialog({
         <Alert kind="error">{reasonOf(q.error)}</Alert>
       ) : r ? (
         <div className="space-y-4 pb-4">
+          {r.restricted && <Alert kind="info">{t('coding.register.restrictedNote')}</Alert>}
           <dl className="divide-y divide-slate-100">
             {row(t('coding.register.code'), <CodeNumber value={r.code} />)}
-            {row(t('coding.register.titleCol'), r.title)}
+            {row(t('coding.register.titleCol'), <TitleCell row={r} />)}
             {row(t('coding.register.state'), <Badge tone={STATE_TONE[r.state]}>{r.stateAr}</Badge>)}
             {row(t('coding.register.type'), `${r.typeAr} (${r.type})`)}
             {row(t('coding.register.classification'), `${r.classificationAr} (${r.classification})`)}
             {row(t('coding.register.issuedAt'), <bdi>{formatDate(r.issuedAt)}</bdi>)}
-            {row(t('coding.register.issuedBy'), r.issuedBy.nameAr || '—')}
+            {!r.restricted && row(t('coding.register.issuedBy'), r.issuedBy.nameAr || '—')}
             {row(t('coding.register.department'), r.departmentNameAr || '—')}
             {r.incoming &&
               row(t('coding.register.originalNumber'), <bdi dir="auto">{r.incoming.originalNumber}</bdi>)}
@@ -340,19 +380,13 @@ function CodeDialog({
               r.amendmentReason &&
               row(t('coding.register.amendmentReason'), r.amendmentReason)}
             {r.amendedBy && row(t('coding.register.amendedBy'), linkTo(r.amendedBy))}
-            {r.state === 'cancelled' && row(t('coding.register.cancelReason'), r.cancelReason)}
+            {r.state === 'cancelled' &&
+              !r.restricted &&
+              row(t('coding.register.cancelReason'), r.cancelReason)}
             {r.state === 'cancelled' &&
               r.cancelledAt &&
               row(t('coding.register.cancelledAt'), <bdi>{formatDateTime(r.cancelledAt)}</bdi>)}
-            {row(
-              t('coding.register.document'),
-              <Link
-                className="inline-flex min-h-11 items-center whitespace-nowrap text-brand-700 hover:underline"
-                to={r.link}
-              >
-                {t('coding.register.open')}
-              </Link>,
-            )}
+            {row(t('coding.register.document'), <DocumentCell code={r.code} link={r.link} />)}
           </dl>
           <section>
             <h3 className="mb-2 text-sm font-semibold text-slate-800">{t('coding.register.history')}</h3>
@@ -363,7 +397,7 @@ function CodeDialog({
                     <span className="font-medium text-slate-900">{t(`coding.events.${e.type}`)}</span>
                     <bdi className="whitespace-nowrap text-xs text-slate-500">{formatDateTime(e.at)}</bdi>
                   </div>
-                  <div className="text-xs text-slate-600">{e.by?.nameAr}</div>
+                  {e.by?.nameAr && <div className="text-xs text-slate-600">{e.by.nameAr}</div>}
                   {e.reason && <p className="mt-1 text-slate-700">{e.reason}</p>}
                   {e.relatedCode && <div className="mt-1">{linkTo(e.relatedCode)}</div>}
                 </li>

@@ -3,9 +3,11 @@ import { registerJob } from '../../core/jobs/registry';
 import { registerRecordAccess } from '../../core/access/registry';
 import { effectivePermission } from '../../core/rbac/service';
 import { registerNumberLookup } from '../../core/records/numberSearch';
+import { registerPollExtra } from '../../core/notifications/pollExtras';
 import { News } from './model';
 import { visibilityFilter } from './service';
 import { runNewsWindows } from './jobs';
+import { newsNotices } from './notices';
 
 let registered = false;
 export function registerNewsModule(): void {
@@ -33,4 +35,6 @@ export function registerNewsModule(): void {
     return item ? [{ id: String(item._id), label: `${item.number} — ${item.title}` }] : [];
   });
   registerJob('news.windows', (now) => runNewsWindows(now), 'frequent');
+  // DECISIONS §52 ب: the unseen items ride on the page's periodic notifications request (`/notifications?with=news`).
+  registerPollExtra('news', (req) => newsNotices(req.auth.user));
 }

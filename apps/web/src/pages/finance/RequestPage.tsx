@@ -6,6 +6,7 @@ import { FIN_ATTACHMENT_KINDS, type FinAttachmentKind } from '@eayni/shared';
 import { ApiError, del, get, post } from '@/lib/api';
 import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Card, Field, FormActions, PageHeader, QueryError, Select, Spinner, Textarea } from '@/shared/ui';
+import { PdfButton } from '@/shared/ui/PdfButton';
 import { TAP } from '../_phone';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
@@ -93,6 +94,7 @@ export function FinRequestPage() {
         subtitle={`${r.typeAr || t('fin.requests.noType')} — ${r.departmentAr}`}
         actions={
           <div className="flex flex-wrap gap-2">
+            <PdfButton kind="finance.request" id={r._id} />
             {r.can.edit && (
               <Link to={`/financial-requests/${r._id}/edit`}>
                 <Button variant="secondary">{t('actions.edit')}</Button>

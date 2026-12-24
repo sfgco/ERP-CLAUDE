@@ -118,7 +118,7 @@ export interface NavMetas {
     incoming?: boolean;
   };
   bd?: { member: boolean; manager: boolean; executive: boolean; reader: boolean; door: boolean };
-  /** «الترميز» (DECISIONS §47): who reads «سجل الترميز» and who reads the registry screen. */
+  /** «الترميز» (DECISIONS §47, §52 ز): who reads «سجل الترميز» and who reads the registry screen. */
   coding?: { register: boolean; registry: boolean; editor: boolean };
   sharedCalendar?: { member: boolean; reader?: boolean };
   marketingRequests?: { incomingHolders: string[] };
@@ -1196,8 +1196,9 @@ export const GROUPS: NavGroup[] = [
         icon: Inbox,
         show: (c) => !!c.meta.governance?.incoming,
       },
-      // NUM1 «سجل الترميز» [POL-ADM-001; DECISIONS §47 C10]: Governance and the executive (every number) and every
-      // department manager (his department's); «الترميز» for Governance, the executive and the registry's editors.
+      // NUM1 «سجل الترميز» [POL-ADM-001; DECISIONS §47 C10, §52 ز]: every department's staff, Governance and the executive
+      // read the whole register (the API's `/coding/meta`; a row's title and link only for one who may open its document);
+      // «الترميز» for Governance, the executive and the registry's editors.
       {
         to: '/coding/register',
         label: 'nav.codingRegister',

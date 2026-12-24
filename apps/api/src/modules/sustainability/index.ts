@@ -4,7 +4,9 @@ import { registerCalendarSource } from '../../core/calendar/sources';
 import { registerRecordResolver } from '../../core/records/resolvers';
 import { registerNumberLookup, singleHit } from '../../core/records/numberSearch';
 import { registerTaskSourceResolver } from '../../core/tasks/service';
-import { SUS_KPIS } from '@eayni/shared';
+import { SUS_CODING_DOCUMENT_TYPES, SUS_KPIS, SUS_REPORT_DOCUMENT_TYPE } from '@eayni/shared';
+import { objectIdsOf, openOn, registerCodedDocumentAccess } from '../../core/coding';
+import { openableIssuedReportIds } from './issuedReports';
 import { registerKpiDefinitions } from '../../core/kpi/registry';
 import { OID, perm } from './access';
 import { canReadCertificateFile, initiativeRevenueOfMonth } from './outcomes.service';
@@ -15,11 +17,11 @@ import { registerJob } from '../../core/jobs/registry';
 import { periodBounds } from '../../core/kpi/service';
 import { canReadGrant, grantLabel, grantsValue, runGrantDeadlineJob } from './grants.service';
 import { kpiPeriodMonths, registerKpiProvider } from './impact.service';
-import { activePartnershipsOn, canReadAgreement, canReadPartnership, partnershipLabel, runAgreementExpiryJob, runPartnershipReviewJob } from './partnerships.service';
+import { activePartnershipsOn, canReadAgreement, canReadPartnership, openableAgreementIds, partnershipLabel, runAgreementExpiryJob, runPartnershipReviewJob } from './partnerships.service';
 import { riyadhDay } from './access';
 import { awarenessBeneficiaries, canReadPlanFile, canReadVolunteering, volunteeringBetween, volunteeringLabel } from './community.service';
 import { SusAgreement, SusCertificate, SusEntity } from './model';
-import { canReadRequest, requestLabel, scheduledBetween } from './requests.service';
+import { canReadRequest, openableRequestIds, requestLabel, scheduledBetween } from './requests.service';
 import { entityNames } from './service';
 import { registerSummarySource } from '../../core/insights/weeklySummary';
 import { weeklyFigures } from './weekly';
@@ -86,6 +88,18 @@ export function registerSustainabilityModule(): void {
     return a ? [{ id: String(a._id), linkId: String(a.partnershipId), label: `${a.number} — ${a.title}` }] : [];
   });
   registerTaskSourceResolver('sustainability_grant', grantLabel);
+  // «سجل الترميز» [DECISIONS §52 ز]: a number's link opens for whoever opens its document's page — the page's own checks.
+  // An agreement opens on its partnership's page (both checks), a certificate on its initiative's, an issued report on
+  // the report's page for the report's readers (the department and the executive).
+  // One query per type for all the rows.
+  registerCodedDocumentAccess(SUS_CODING_DOCUMENT_TYPES.agreement, async (req, ids) => openOn(await openableAgreementIds(req, ids)));
+  registerCodedDocumentAccess(SUS_CODING_DOCUMENT_TYPES.certificate, async (req, ids) => {
+    const certs = await SusCertificate.find({ _id: { $in: objectIdsOf(ids) } }).select('initiativeId').lean();
+    const open = await openableRequestIds(req, 'initiative', certs.map((c) => String(c.initiativeId)));
+    return openOn(certs.filter((c) => open.has(String(c.initiativeId))).map((c) => String(c._id)));
+  });
+  for (const kind of ['monthly', 'annual'] as const)
+    registerCodedDocumentAccess(SUS_REPORT_DOCUMENT_TYPE[kind], async (req, ids) => openOn(await openableIssuedReportIds(req, kind, ids)));
   registerJob('sustainability.partnerships.reviews', (now) => runPartnershipReviewJob(now), 'daily');
   registerJob('sustainability.agreements.expiry', (now) => runAgreementExpiryJob(now), 'daily');
   registerJob('sustainability.grants.deadlines', (now) => runGrantDeadlineJob(now), 'daily');

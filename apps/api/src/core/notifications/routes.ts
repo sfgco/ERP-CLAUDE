@@ -6,6 +6,7 @@ import type { AuthedRequest } from '../http/context';
 import { requireAuth } from '../auth/middleware';
 import { Notification } from './model';
 import { unreadCount } from './service';
+import { collectPollExtras } from './pollExtras';
 
 export const notificationsRouter = Router();
 
@@ -15,6 +16,8 @@ const listQuery = z.object({
   types: z.string().optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
+  /** Parts a module adds to the periodic request, by name (`news` — DECISIONS §52 ب; pollExtras.ts). */
+  with: z.string().max(200).optional(),
 });
 
 notificationsRouter.get(
@@ -26,7 +29,7 @@ notificationsRouter.get(
     const filter: Record<string, unknown> = { userId: req.auth.user._id };
     if (q.unread) filter.readAt = null;
     if (q.types) filter.type = { $in: q.types.split(',').filter(Boolean) };
-    const [items, total, unread] = await Promise.all([
+    const [items, total, unread, extras] = await Promise.all([
       Notification.find(filter)
         .sort({ createdAt: -1 })
         .skip((q.page - 1) * q.limit)
@@ -34,8 +37,9 @@ notificationsRouter.get(
         .lean(),
       Notification.countDocuments(filter),
       unreadCount(String(req.auth.user._id)),
+      collectPollExtras(req, q.with),
     ]);
-    res.json({ items, total, unread, page: q.page, limit: q.limit });
+    res.json({ items, total, unread, page: q.page, limit: q.limit, ...extras });
   }),
 );
 

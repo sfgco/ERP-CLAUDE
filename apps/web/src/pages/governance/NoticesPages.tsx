@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { govNoticeInputSchema } from '@eayni/shared';
 import { get, post } from '@/lib/api';
 import { Alert, Badge, Button, Card, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, activeFilterCount } from '@/shared/ui';
+import { PdfButton } from '@/shared/ui/PdfButton';
 import { FilterBar } from '@/shared/ui/FilterBar';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { PeoplePicker } from '@/shared/ui/PeoplePicker';
@@ -280,7 +281,7 @@ export function GovNoticePage({ base = '/governance' }: { base?: Base }) {
   const n = q.data;
   return (
     <div className="space-y-4">
-      <PageHeader title={n.title} subtitle={t('gov.notices.sentBy', { name: n.sentByName })} actions={<Badge tone="brand">{n.typeAr}</Badge>} />
+      <PageHeader title={n.title} subtitle={t('gov.notices.sentBy', { name: n.sentByName })} actions={<div className="flex flex-wrap items-center gap-2"><Badge tone="brand">{n.typeAr}</Badge><PdfButton kind={base === '/bd' ? 'bd.notice' : 'governance.notice'} id={n._id} /></div>} />
       <Card title={<GovNumber value={n.code ?? n.number} />}>
         <p className="mb-2 text-sm text-slate-500">
           <When at={n.sentAt} /> · {n.recipientKind === 'department' ? n.recipientDepartmentsAr.join(t('gov.common.sep')) : n.recipientKindAr}
@@ -368,7 +369,7 @@ export function GovMyNoticePage({ base = '/governance' }: { base?: Base }) {
   const n = q.data;
   return (
     <div className="space-y-4">
-      <PageHeader title={n.title} subtitle={t('gov.notices.sentBy', { name: n.sentByName })} actions={<Badge tone="brand">{n.typeAr}</Badge>} />
+      <PageHeader title={n.title} subtitle={t('gov.notices.sentBy', { name: n.sentByName })} actions={<div className="flex flex-wrap items-center gap-2"><Badge tone="brand">{n.typeAr}</Badge><PdfButton kind={base === '/bd' ? 'bd.my-notice' : 'governance.my-notice'} id={n._id} /></div>} />
       <Card title={<GovNumber value={n.code ?? n.number} />}>
         <p className="mb-2 text-sm text-slate-500">
           <When at={n.sentAt} />

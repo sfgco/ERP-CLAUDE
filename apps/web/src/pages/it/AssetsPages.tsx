@@ -6,6 +6,7 @@ import { get, patch, post, put } from '@/lib/api';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, activeFilterCount } from '@/shared/ui';
+import { PdfButton } from '@/shared/ui/PdfButton';
 import { FilterBar } from '@/shared/ui/FilterBar';
 import { Segmented } from '@/shared/ui/Segmented';
 import { useToast } from '@/shared/ui/Toast';
@@ -426,6 +427,7 @@ export function ItAssetFilePage() {
         subtitle={a.retired ? t('it.assets.retiredOn', { reason: a.retiredReason ?? '' }) : undefined}
         actions={
           <div className="flex flex-wrap gap-2">
+            {a.holderEmployeeId && <PdfButton kind="it.asset-custody" id={a._id} />}
             {a.can.move && !a.holderEmployeeId && a.status !== 'damaged' && <Button onClick={() => setOpen('assign')}>{t('it.assets.move.assign')}</Button>}
             {a.can.return && <Button onClick={() => setOpen('return')}>{t('it.assets.move.return')}</Button>}
             {a.can.move && (

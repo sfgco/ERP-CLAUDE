@@ -29,6 +29,42 @@ export const newsDecisionSchema = z.object({
   approve: z.boolean(),
   reason: z.string().trim().max(1000).optional(),
 });
+/**
+ * DECISIONS §52 ب — «خبر لم يطّلع عليه»: the items the server counts as unseen for one viewer ride on the page's
+ * periodic notifications request (`/notifications?with=news`); the page marks what it showed as seen. `ids` are the
+ * items shown in the top notice; `all` closes the first-entry list (every item still unseen for this viewer that was
+ * live at `asOf`, the time of the answer the page last had).
+ */
+export const newsSeenSchema = z
+  .object({
+    ids: z.array(objectIdSchema).max(100).optional(),
+    all: z.boolean().optional(),
+    /** With `all`: the `asOf` of the poll answer the list came from — an item live only after it is left unseen. */
+    asOf: strictDateSchema.optional(),
+  })
+  .refine((v) => v.all === true || (v.ids?.length ?? 0) > 0, { message: 'حدّد الأخبار', path: ['ids'] });
+export type NewsSeenInput = z.infer<typeof newsSeenSchema>;
+/** How many unseen items the first-entry list names (the rest are counted, with a link to the news page). */
+export const NEWS_NOTICE_LIMIT = 10;
+/** One unseen item as the notice shows it: never its body. */
+export interface NewsNotice {
+  _id: string;
+  number: string;
+  title: string;
+  kind?: NewsKind;
+  departmentCode: string;
+  departmentName?: string;
+  publishFrom?: string | null;
+}
+/** The `news` part of the notifications poll: the newest unseen items, how many there are, and the notice's duration. */
+export interface NewsNoticesPoll {
+  items: NewsNotice[];
+  total: number;
+  toastSeconds: number;
+  /** The server's time of this answer (ISO): what «all» marks seen is bounded by it. */
+  asOf: string;
+}
+
 export const listNewsQuerySchema = z.object({
   /** feed = published now for me; archive = past items; manage = my department's items in any state. */
   view: z.enum(['feed', 'archive', 'manage', 'pending']).default('feed'),

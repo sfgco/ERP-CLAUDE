@@ -29,6 +29,7 @@ import { Task } from '../../core/tasks/model';
 import { createSystemTask } from '../../core/tasks/service';
 import { User } from '../../core/auth/model';
 import { withTransaction, type FieldsOf } from '../../db';
+import { objectIdsOf } from '../../core/coding/access';
 import type { ClientSession } from 'mongoose';
 import { liveCodeOf } from '../../core/coding';
 import { agreementClassificationFor, agreementClassifications, cancelDocumentCode, classificationNames, codeStatesOf, issueAgreementCode, readyCodingRegistry } from './coding';
@@ -360,6 +361,18 @@ async function loadAgreement(id: string) {
 }
 export async function canReadAgreement(req: AuthedRequest, id: string): Promise<boolean> {
   return !!(await perm(req, AGR, 'view')) && OID.test(id) && !!(await SusAgreement.exists({ _id: id, deletedAt: null }));
+}
+/**
+ * «سجل الترميز» [DECISIONS §52 ز]: of these agreements, those the caller opens on their partnership's page — both checks
+ * (`canReadAgreement`, `canReadPartnership`), one query each.
+ */
+export async function openableAgreementIds(req: AuthedRequest, ids: readonly string[]): Promise<Set<string>> {
+  const valid = objectIdsOf(ids);
+  if (!valid.length || !(await perm(req, AGR, 'view')) || !(await perm(req, RES, 'view'))) return new Set();
+  const agreements = await SusAgreement.find({ _id: { $in: valid }, deletedAt: null }).select('partnershipId').lean();
+  const partnerships = await SusPartnership.find({ _id: { $in: agreements.map((a) => a.partnershipId) }, deletedAt: null }).select('_id').lean();
+  const live = new Set(partnerships.map((p) => String(p._id)));
+  return new Set(agreements.filter((a) => live.has(String(a.partnershipId))).map((a) => String(a._id)));
 }
 /** A draft (or a returned document) is edited; an approved or signed one is read-only — a change is a new version. */
 export async function updateAgreement(req: AuthedRequest, id: string, input: UpdateSusAgreementInput) {

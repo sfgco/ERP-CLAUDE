@@ -42,7 +42,7 @@ export const financeSettlementsRouter = Router();
 const HR_ROLES = ['hr_officer', 'hr_manager'];
 const isHr = (req: AuthedRequest) => req.auth.user.roles.some((r) => HR_ROLES.includes(r.role));
 
-async function detail(req: AuthedRequest, o: InstanceType<typeof Offboarding>) {
+export async function detail(req: AuthedRequest, o: InstanceType<typeof Offboarding>) {
   const [employee, contract, events, stages, custody, dept] = await Promise.all([
     Employee.findById(o.employeeId).select('fullNameAr employeeNumber departmentId positionId nationality gender hireDate endDate status userId directManagerId').lean(),
     o.contractId ? Contract.findById(o.contractId).select('number type startDate endDate probationEndDate wagePeriod nonCompete awardExcludesVariableWage awardExclusionClauseRef originalStartDate').lean() : null,
@@ -78,7 +78,8 @@ async function paySettlement(req: AuthedRequest, o: InstanceType<typeof Offboard
   await recordSourcePayment(req, 'hr_settlement', String(o._id), { paidAt: body.paidAt, reference: body.paymentRef, proofAttachmentId: body.proofAttachmentId, note: body.note });
   return (await Offboarding.findById(o._id))!;
 }
-async function offboardingOrThrow(req: AuthedRequest, id: string) {
+/** The record its reader may open (404 otherwise) — the page's and the settlement's «تنزيل PDF» (`print.ts`). */
+export async function offboardingOrThrow(req: AuthedRequest, id: string) {
   const o = await Offboarding.findOne({ _id: id, deletedAt: null });
   if (!o) throw notFound('سجل إنهاء الخدمة غير موجود');
   const me = await employeeOfUser(String(req.auth.user._id));

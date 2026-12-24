@@ -29,6 +29,7 @@ import { publish } from '../../core/outbox/service';
 import { applyTransition, availableTransitions, getWorkflow, initWorkflow } from '../../core/workflow/engine';
 import { User } from '../../core/auth/model';
 import { withTransaction } from '../../db';
+import { objectIdsOf } from '../../core/coding/access';
 import { createLead, originLeads } from '../crm/service';
 import { OID, canOn, dayEnd, dayStart, departmentIdOf, isWide, operationsUserIds, perm, stageRelations, sustainabilityDepartmentId, sustainabilityManagerUserIds, userNames } from './access';
 import { SusDestruction, SusInitiative } from './model';
@@ -93,6 +94,14 @@ export async function canReadRequest(req: AuthedRequest, kind: SusRequestKind, i
   if (!OID.test(id)) return false;
   const vis = await visibility(req, kind, 'any');
   return !!vis && !!(await M(kind).exists({ _id: id, deletedAt: null, ...vis }));
+}
+/** «سجل الترميز» [DECISIONS §52 ز]: of these requests, those the caller opens — `canReadRequest` in one query. */
+export async function openableRequestIds(req: AuthedRequest, kind: SusRequestKind, ids: readonly string[]): Promise<Set<string>> {
+  const valid = objectIdsOf(ids);
+  const vis = valid.length ? await visibility(req, kind, 'any') : null;
+  if (!vis) return new Set();
+  const rows: { _id: unknown }[] = await M(kind).find({ _id: { $in: valid }, deletedAt: null, ...vis }).select('_id').lean();
+  return new Set(rows.map((r) => String(r._id)));
 }
 export async function requestLabel(kind: SusRequestKind, idOrNumber: string) {
   const r = await M(kind)

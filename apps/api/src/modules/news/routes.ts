@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { arabicSearchRegex, createNewsSchema, listNewsQuerySchema, newsDecisionSchema, updateNewsSchema, type CreateNewsInput } from '@eayni/shared';
+import { arabicSearchRegex, createNewsSchema, listNewsQuerySchema, newsDecisionSchema, newsSeenSchema, updateNewsSchema, type CreateNewsInput, type NewsSeenInput } from '@eayni/shared';
 import { asyncHandler } from '../../core/http/async';
 import { validate } from '../../core/http/validate';
 import type { AuthedRequest } from '../../core/http/context';
@@ -10,6 +10,7 @@ import { Attachment } from '../../core/files/model';
 import { Department } from '../../core/org/model';
 import { News } from './model';
 import * as svc from './service';
+import { markSeen, recordOpened } from './notices';
 
 export const newsRouter = Router();
 
@@ -51,6 +52,20 @@ newsRouter.get(
   }),
 );
 
+/**
+ * DECISIONS §52 ب: the page marks what it showed as seen — the items of the top notice (`ids`), or every item still
+ * unseen when the first-entry list is closed (`all`). Only the viewer's own live, unseen items are written.
+ */
+newsRouter.post(
+  '/seen',
+  requireAuth(),
+  authorize('news', 'view'),
+  validate(newsSeenSchema),
+  asyncHandler(async (req: AuthedRequest, res) => {
+    res.json(await markSeen(req.auth.user, req.body as NewsSeenInput));
+  }),
+);
+
 newsRouter.post(
   '/',
   requireAuth(),
@@ -67,13 +82,24 @@ newsRouter.get(
   authorize('news', 'view'),
   asyncHandler(async (req: AuthedRequest, res) => {
     const n = await svc.findVisible(req, req.params.id);
-    const [attachments, dept, caps, hist] = await Promise.all([
+    const [attachments, dept, audience, caps, hist] = await Promise.all([
       Attachment.find({ _id: { $in: [...n.attachmentIds, ...(n.coverAttachmentId ? [n.coverAttachmentId] : [])] } }).select('originalName mimeType size').lean(),
       Department.findById(n.departmentId).select('nameAr').lean(),
+      // DECISIONS §52 ب: an item for several departments names them.
+      n.audienceAll ? [] : Department.find({ _id: { $in: n.audienceDepartmentIds } }).select('nameAr').sort({ code: 1 }).lean(),
       svc.viewerCapabilities(req.auth.user, n, req),
       svc.history(String(n._id)),
+      // Opening an item is seeing it (DECISIONS §52 ب).
+      recordOpened(req.auth.user, n),
     ]);
-    res.json({ ...n.toObject(), attachments, departmentName: dept?.nameAr, ...caps, history: hist });
+    res.json({
+      ...n.toObject(),
+      attachments,
+      departmentName: dept?.nameAr,
+      audienceDepartmentNames: audience.map((d) => d.nameAr),
+      ...caps,
+      history: hist,
+    });
   }),
 );
 

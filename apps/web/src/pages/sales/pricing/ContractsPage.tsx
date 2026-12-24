@@ -32,6 +32,7 @@ import {
   activeFilterCount,
 } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
+import { PdfButton } from '@/shared/ui/PdfButton';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { sar } from '../../hr/_data';
 import { useCustomers } from '../_data';
@@ -426,6 +427,7 @@ export function ContractPage() {
           <>
             <Badge tone={contractTone[c.state]}>{c.stateAr}</Badge>
             {c.yearOrMore && <Badge tone="brand">{t('sales.contracts.yearOrMore')}</Badge>}
+            <PdfButton kind="sales.contract" id={c._id} />
             <Link
               to={`/finance/invoices?contractId=${c._id}`}
               className={`text-sm text-brand-700 hover:underline ${TAP}`}
