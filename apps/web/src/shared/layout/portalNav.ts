@@ -137,7 +137,10 @@ export interface NavContext {
   hasRole: (...roles: string[]) => boolean;
   /** The code of the user's own department (DEPARTMENT_CODES); null without one, or until the departments load. */
   department: string | null;
-  /** The user has an employee file; the system admin may have none (DECISIONS §40 Q29). */
+  /**
+   * The user has an employee file (`/auth/me` `hasEmployeeFile`); the system admin may have none (DECISIONS §40 Q29).
+   * Without one, every «ملفي» tab that reads the file leaves the menu and its page asks nothing (QA HR-5, owner 2026-12-24).
+   */
   employee: boolean;
   /** `GET /hr/team` lists someone: direct reports, or a department manager's department (DECISIONS §15, §18). */
   team: boolean;
@@ -256,29 +259,28 @@ export const SECTIONS: NavSection[] = [
     tabs: [
       // A user without an employee file has no data to show (Q29).
       { to: '/me/profile/data', label: 'nav.portal.tabs.data', show: (c) => c.employee },
-      // The financial details and bank-change requests [EP §8], then the payslips [HR §3.6.9] (Q16).
-      {
-        to: '/me/profile/finance',
-        label: 'nav.portal.tabs.finance',
-        show: (c) => c.employee || c.can('hr.payslips', 'view'),
-      },
-      // HR requests, the tickets I opened and the resignation [EP §9, §11; HR §3.10] (Q10–Q12).
+      // The financial details and bank-change requests [EP §8], then the payslips [HR §3.6.9] (Q16) — all of them the
+      // file's: without one the tab leaves the menu, payslip grant or not (QA HR-5).
+      { to: '/me/profile/finance', label: 'nav.portal.tabs.finance', show: (c) => c.employee },
+      // HR requests, the tickets I opened and the resignation [EP §9, §11; HR §3.10] (Q10–Q12). An HR request and a
+      // resignation need the file; the tickets do not (QA HR-5).
       {
         to: '/me/profile/requests',
         label: 'nav.portal.tabs.requests',
         show: (c) =>
-          c.can('hr.requests', 'create') || c.can('tickets', 'view') || c.can('hr.offboarding', 'create'),
+          c.can('tickets', 'view') ||
+          (c.employee && (c.can('hr.requests', 'create') || c.can('hr.offboarding', 'create'))),
       },
       {
         to: '/me/profile/attendance',
         label: 'nav.portal.tabs.attendance',
-        show: (c) => c.can('hr.attendance', 'create'),
+        show: (c) => c.employee && c.can('hr.attendance', 'create'),
       },
-      // Appraisals, courses and certificates [HR §3.7, §3.8] (Q15).
+      // Appraisals, courses and certificates [HR §3.7, §3.8] (Q15), the file's (QA HR-5).
       {
         to: '/me/profile/performance',
         label: 'nav.portal.tabs.performance',
-        show: (c) => c.can('hr.goals', 'view') || c.can('hr.training', 'view'),
+        show: (c) => c.employee && (c.can('hr.goals', 'view') || c.can('hr.training', 'view')),
       },
       // The actions delivered to me, with «إقرار بالاستلام» and «تظلم» inside the legal window [HR §3.7] (Q13).
       {
