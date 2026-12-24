@@ -411,6 +411,8 @@ describe('QA 2026-12-14 — rows a deployed stage holds from before the fixes ar
     const first = await applyBaseline();
     expect(first.repaired).toEqual({
       salesStates: 1,
+      // DECISIONS §52 أ: no quote among these old rows, so nothing to raise to the executive.
+      discountLevels: 0,
       opsMirrorStates: 1,
       settlementBanks: 2,
       financeMirrorStates: 1,
@@ -456,6 +458,7 @@ describe('QA 2026-12-14 — rows a deployed stage holds from before the fixes ar
     const second = await applyBaseline();
     expect(second.repaired).toEqual({
       salesStates: 0,
+      discountLevels: 0,
       opsMirrorStates: 0,
       settlementBanks: 0,
       financeMirrorStates: 0,

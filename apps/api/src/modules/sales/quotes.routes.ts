@@ -4,8 +4,10 @@ import {
   createQuoteSchema,
   listQuotesQuerySchema,
   quoteDecisionSchema,
+  quoteDiscountReasonBodySchema,
   quoteResponseSchema,
   quoteSendSchema,
+  requireDiscountReason,
   riyadhDaySchema,
   updateQuoteSchema,
   type CreateQuoteInput,
@@ -29,7 +31,8 @@ quotesRouter.post(
   '/',
   requireAuth(),
   authorize('sales.quotes', 'create'),
-  validate(createQuoteSchema),
+  // DECISIONS §52 أ: a discount carries its reason (the service asks again, and on an edit or a submit).
+  validate(createQuoteSchema.superRefine(requireDiscountReason)),
   asyncHandler(async (req: AuthedRequest, res) => {
     res.status(201).json(await svc.createQuote(req, req.body as CreateQuoteInput));
   }),
@@ -127,8 +130,11 @@ quotesRouter.post(
   '/:id/submit',
   requireAuth(),
   authorize('sales.quotes', 'edit'),
+  // DECISIONS §52 أ: the reason of a discount priced before the rule may be given at the submit.
+  validate(quoteDiscountReasonBodySchema),
   asyncHandler(async (req: AuthedRequest, res) => {
-    res.json(await svc.submitQuote(req, req.params.id));
+    const body = req.body as z.infer<typeof quoteDiscountReasonBodySchema>;
+    res.json(await svc.submitQuote(req, req.params.id, body.discountReason));
   }),
 );
 quotesRouter.post(
@@ -171,8 +177,11 @@ quotesRouter.post(
   '/:id/revise',
   requireAuth(),
   authorize('sales.quotes', 'create'),
+  // DECISIONS §52 أ: the new version's reason, when the previous version has a discount without one.
+  validate(quoteDiscountReasonBodySchema),
   asyncHandler(async (req: AuthedRequest, res) => {
-    res.status(201).json(await svc.reviseQuote(req, req.params.id));
+    const body = req.body as z.infer<typeof quoteDiscountReasonBodySchema>;
+    res.status(201).json(await svc.reviseQuote(req, req.params.id, body.discountReason));
   }),
 );
 quotesRouter.post(
