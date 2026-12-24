@@ -41,8 +41,10 @@ describe('«التعميم / الإشعار» as a PDF [GOV §1.7; DECISIONS §5
   it('the recipient prints his copy (without the others’ read state); someone it did not reach gets 404', async () => {
     const fx = await govSetup();
     const id = await sentNotice(fx);
-    const unread = { userId: fx.u.reem._id, type: 'gov.notice', 'data.noticeId': id };
-    expect(await Notification.findOne(unread).lean()).toMatchObject({ readAt: null });
+    const unread = { userId: fx.u.reem._id, type: 'gov.notice' as const, 'data.noticeId': id };
+    const before = await Notification.findOne(unread).lean();
+    expect(before, 'the notice reached the recipient').toBeTruthy();
+    expect(before?.readAt ?? null).toBeNull();
     const mine = await print(fx.t.reem, 'governance.my-notice', id);
     expect(mine.status, mine.text).toBe(200);
     // Ruling 3 of §52 ط: printing his copy marks it read, as opening it does.
