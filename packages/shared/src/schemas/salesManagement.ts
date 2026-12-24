@@ -112,12 +112,12 @@ export const setSalesTargetSchema = z
     {
       // Every missing or mistyped field answers in Arabic (the one target store's module door — GOV g6).
       period: z.string(requiredAr('اختر الشهر', 'الفترة بصيغة YYYY-MM')).regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'الفترة بصيغة YYYY-MM'),
-      scope: z.enum(SALES_TARGET_SCOPES, { errorMap: () => ({ message: 'اختر المستهدف: للقسم أو لموظف' }) }),
+      scope: z.enum(SALES_TARGET_SCOPES, { error: 'اختر المستهدف: للقسم أو لموظف' }),
       userId: z.string(requiredAr('اختر الموظف')).regex(/^[a-f\d]{24}$/i, 'معرّف غير صالح').optional(),
-      dimension: z.enum(SALES_TARGET_DIMENSIONS, { errorMap: () => ({ message: 'التوزيع إجمالي أو حسب نوع الخدمة أو المادة' }) }).default('none'),
+      dimension: z.enum(SALES_TARGET_DIMENSIONS, { error: 'التوزيع إجمالي أو حسب نوع الخدمة أو المادة' }).default('none'),
       /** Service type for `service`, price-list item id for `material`. */
       dimensionKey: z.string(requiredAr('اختر نوع الخدمة أو المادة')).trim().max(60, 'اختر نوع الخدمة أو المادة').optional(),
-      metric: z.enum(SALES_TARGET_METRICS, { errorMap: () => ({ message: 'المستهدف مبيعات (ريال) أو كمية (طن)' }) }).default('revenue'),
+      metric: z.enum(SALES_TARGET_METRICS, { error: 'المستهدف مبيعات (ريال) أو كمية (طن)' }).default('revenue'),
       /** Halalas for revenue, kilograms for quantity. */
       value: z.number(requiredAr('القيمة مطلوبة', 'القيمة رقم')).int('القيمة عدد صحيح').min(0, 'القيمة لا تكون سالبة').max(1_000_000_000_000, 'القيمة كبيرة جداً'),
       /** Required by the server when the target already has a version [SAL §11.1 «سبب التعديل»]. */
@@ -241,9 +241,9 @@ export const saveSalesPerformanceNoteSchema = z
   .object(
     {
       ...salesPeriodFields,
-      rowKey: z.enum(SALES_PERFORMANCE_ROW_KEYS, { errorMap: () => ({ message: 'اختر سطراً من التقرير' }) }),
+      rowKey: z.enum(SALES_PERFORMANCE_ROW_KEYS, { error: 'اختر سطراً من التقرير' }),
       kind: z.enum(SALES_PERFORMANCE_NOTE_KINDS, {
-        errorMap: () => ({ message: 'النوع ملاحظة أو موقع شاهد' }),
+        error: 'النوع ملاحظة أو موقع شاهد',
       }),
       text: z.string(requiredAr('النص مطلوب', 'النص نص')).trim().max(2000, 'النص لا يتجاوز 2000 حرف'),
     },

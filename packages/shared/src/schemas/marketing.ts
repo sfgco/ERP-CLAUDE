@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isoDateSchema, objectIdSchema, requiredAr, strictDateSchema } from './common';
+import { isoDateSchema, objectIdSchema, requiredAr, strictDateSchema, strictAr } from './common';
 
 /**
  * Marketing module [MKT] — slice M1 (MKT §16 «المرحلة الأولى»: المشاريع، الخطط التشغيلية، المهام، التقويم المشترك،
@@ -63,8 +63,12 @@ export const DEFAULT_MKT_CONTRACT_KINDS = ['مؤثر', 'مشهور', 'جهة م�
 export const DEFAULT_MKT_EVENT_KINDS = ['معرض', 'مؤتمر', 'فعالية بيئية', 'حملة مشتركة', 'مناسبة'];
 /** Provisional: «حالة التجهيز» has no values in MKT §9. */
 export const DEFAULT_MKT_PREP_STATUSES = ['لم يبدأ', 'قيد التجهيز', 'جاهز'];
-/** Departments that share the calendar [MKT §9]: «التنمية» = sustainability (DECISIONS §25 Q14). */
-export const DEFAULT_MKT_SHARED_CALENDAR_DEPARTMENTS = ['marketing', 'sales', 'sustainability'];
+/**
+ * Departments that share the calendar [MKT §9]: «التنمية» = sustainability (DECISIONS §25 Q14); Operations joins them by
+ * the owner's note «التقويم المشترك» (DECISIONS §52 هـ). A database that stored the list before gets `ops` once, by the
+ * baseline (`addOperationsToSharedCalendar`).
+ */
+export const DEFAULT_MKT_SHARED_CALENDAR_DEPARTMENTS = ['marketing', 'sales', 'sustainability', 'ops'];
 
 // ---- Campaigns [MKT §2.3, §2.6] -------------------------------------------------------------------
 /** Provisional labels (DECISIONS §25 Q10): the spec names no campaign states. */
@@ -553,7 +557,7 @@ export const setMktTargetSchema = z
         .string(requiredAr('اختر الشهر', 'الشهر بصيغة YYYY-MM'))
         .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'الشهر بصيغة YYYY-MM'),
       scope: z.enum(MKT_TARGET_SCOPES, {
-        errorMap: () => ({ message: 'اختر المستهدف: للقسم أو لمشروع أو لحملة' }),
+        error: 'اختر المستهدف: للقسم أو لمشروع أو لحملة',
       }),
       scopeId: z
         .string(requiredAr('حدّد المشروع أو الحملة'))
@@ -569,7 +573,7 @@ export const setMktTargetSchema = z
     },
     requiredAr('بيانات المستهدف مطلوبة'),
   )
-  .strict('حقل غير معروف في المستهدف')
+  .apply(strictAr, 'حقل غير معروف في المستهدف')
   .refine((t) => t.scope === 'department' || !!t.scopeId, {
     message: 'حدّد المشروع أو الحملة',
     path: ['scopeId'],
@@ -586,7 +590,7 @@ export const withdrawMktTargetSchema = z
     },
     requiredAr('اذكر سبب السحب'),
   )
-  .strict('حقل غير معروف');
+  .apply(strictAr, 'حقل غير معروف');
 export const listMktTargetsQuerySchema = z.object({
   period: periodSchema.optional(),
   scope: z.enum(MKT_TARGET_SCOPES).optional(),

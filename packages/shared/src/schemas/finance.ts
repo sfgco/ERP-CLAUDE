@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { calendarDaySchema, emailSchema, isoDateSchema, objectIdSchema, paginationSchema, phoneSchema } from './common';
+import { calendarDaySchema, emailSchema, isoDateSchema, objectIdSchema, paginationSchema, phoneSchema, partialAr } from './common';
 
 /**
  * Finance, phase 1 [FIN §3–§6, §8, §12, §13; DECISIONS §29]. Money is integer halalas; a VAT rate is basis points
@@ -134,7 +134,7 @@ export const finStatementPeriodsSchema = z.record(z.string().regex(/^[a-z_]{2,20
 /** Settings a Finance manager edits, and the ones only the executive edits (Q3: the matrix and the limits). */
 export const FIN_MANAGER_SETTING_KEYS = ['finance.requestTypes', 'finance.expenseTypes', 'finance.taxCategories', 'finance.payingAccounts', 'finance.statementPeriods', 'finance.monthlyCutoffDay', 'finance.dueAlertDaysBefore', 'finance.reviewSlaBusinessDays', 'finance.duplicateWarnDays', 'finance.archiveRetentionYears', 'finance.sellerProfile', 'finance.defaultPaymentTermsDays', 'finance.receiptProofRequired', 'finance.receivableAlertDays', 'finance.ageingBucketsDays', 'finance.creditNoteReasons'] as const;
 export const FIN_EXECUTIVE_SETTING_KEYS = ['finance.authorityMatrix', 'finance.sod', 'finance.custodyCeilingHalalas', 'finance.custodySettleWithinDays', 'finance.invoicePdfRequired'] as const;
-export const setFinSettingSchema = z.object({ value: z.unknown() }).strict();
+export const setFinSettingSchema = z.object({ value: z.unknown().optional() }).strict();
 
 /** «المشروع أو العقد» [FIN §3]: a link to a record of another module, named by its number — never a copy (Q7). */
 export const FIN_PROJECT_REF_TYPES = ['sales_contract', 'marketing_project', 'marketing_campaign', 'sustainability_initiative', 'sustainability_partnership', 'sustainability_grant', 'sustainability_volunteering', 'it_contract', 'it_subscription', 'it_project', 'bd_project'] as const;
@@ -281,7 +281,7 @@ const partyFields = {
 /** `confirmSameName`: the «تحذير تشابه الاسم» was read — another party carries the same name and this is a different one. */
 export const partyCreateSchema = z.object({ ...partyFields, confirmSameName: z.boolean().optional() }).strict();
 export type PartyCreateInput = z.infer<typeof partyCreateSchema>;
-export const partyUpdateSchema = z.object(partyFields).partial().strict();
+export const partyUpdateSchema = z.object(partyFields).apply(partialAr).strict();
 export type PartyUpdateInput = z.infer<typeof partyUpdateSchema>;
 export const partyStatusSchema = z.object({ status: z.enum(['active', 'inactive']), reason: text(500).optional() }).strict();
 /** A bank-data change is proposed by one Finance user and approved by another (Q9; segregation rule 5). */
@@ -370,7 +370,7 @@ export const finCaseFiguresSchema = z
   .strict();
 export type FinCaseFiguresInput = z.infer<typeof finCaseFiguresSchema>;
 export const finCaseActionSchema = z
-  .object({ action: z.string().trim().min(1).max(40), reason: text(1000).optional(), note: text(1000).optional(), values: z.record(z.unknown()).default({}) })
+  .object({ action: z.string().trim().min(1).max(40), reason: text(1000).optional(), note: text(1000).optional(), values: z.record(z.string(), z.unknown()).default({}) })
   .strict();
 export type FinCaseActionInput = z.infer<typeof finCaseActionSchema>;
 export const FIN_INBOX_QUEUES = ['review', 'completion', 'approval', 'approved', 'payment', 'done', 'all'] as const;

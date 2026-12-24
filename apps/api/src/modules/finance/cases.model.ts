@@ -81,6 +81,11 @@ const finCaseSchema = new Schema(
     reviewDueAt: { type: Date, default: null },
     lateNotifiedAt: { type: Date, default: null },
     closedAt: { type: Date, default: null },
+    /**
+     * FLW-3: mirror of the port's `sourceClosed` — the source's own closing (transition, event, time); null while open.
+     * Finance closes its approval-only file from it, and retries from it if a closing failed.
+     */
+    sourceClosed: { type: new Schema({ event: String, transition: String, at: Date }, { _id: false }), default: null },
   },
   { timestamps: true },
 );

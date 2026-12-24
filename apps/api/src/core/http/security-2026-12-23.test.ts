@@ -167,6 +167,13 @@ describe('error answers carry no stack and no file name [DECISIONS §48 «رسا
     probe.get('/many', () =>
       z
         .array(z.string())
+        .max(200)
+        .parse(Array.from({ length: 120 }, () => 0)),
+    );
+    // zod 4.6.6 (GHSA-mrhx-c7xc-m3w5) stops at a list's size limit: it answers the limit alone, not each item.
+    probe.get('/over', () =>
+      z
+        .array(z.string())
         .max(10)
         .parse(Array.from({ length: 120 }, () => 0)),
     );
@@ -175,7 +182,11 @@ describe('error answers carry no stack and no file name [DECISIONS §48 «رسا
     const many = await request(probe).get('/many');
     expect(many.status).toBe(400);
     expect(many.body.error.details).toHaveLength(MAX_DETAILS);
-    expect(many.body.error.detailsTotal).toBe(121); // 120 items and the size limit
+    expect(many.body.error.detailsTotal).toBe(120); // one per item
+    const over = await request(probe).get('/over');
+    expect(over.status).toBe(400);
+    expect(over.body.error.details).toHaveLength(1);
+    expect(over.body.error).not.toHaveProperty('detailsTotal');
     const few = await request(probe).get('/few');
     expect(few.body.error.details).toHaveLength(2);
     expect(few.body.error).not.toHaveProperty('detailsTotal');

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isoDateSchema, objectIdSchema, paginationSchema } from './common';
+import { isoDateSchema, objectIdSchema, paginationSchema, zodMessages } from './common';
 import { PRC_SEND_CHANNELS } from './procurementQuotes';
 
 /**
@@ -8,9 +8,9 @@ import { PRC_SEND_CHANNELS } from './procurementQuotes';
  * send log, «متابعة التوريد» and «محضر الاستلام» with returns. Labels in «…» are the spec's own words.
  */
 const text = (max: number) => z.string().trim().max(max, `النص لا يتجاوز ${max} حرف`);
-const halalas = z.number({ invalid_type_error: 'المبلغ رقم' }).int('المبلغ بالهللات عدد صحيح').min(0, 'المبلغ لا يكون سالباً').max(1_000_000_000_000, 'المبلغ كبير جداً');
-const quantity = z.number({ invalid_type_error: 'الكمية رقم' }).positive('الكمية أكبر من صفر').max(1_000_000, 'الكمية كبيرة جداً');
-const count = z.number({ invalid_type_error: 'الكمية رقم' }).min(0, 'الكمية لا تكون سالبة').max(1_000_000, 'الكمية كبيرة جداً');
+const halalas = z.number(zodMessages(undefined, 'المبلغ رقم')).int('المبلغ بالهللات عدد صحيح').min(0, 'المبلغ لا يكون سالباً').max(1_000_000_000_000, 'المبلغ كبير جداً');
+const quantity = z.number(zodMessages(undefined, 'الكمية رقم')).positive('الكمية أكبر من صفر').max(1_000_000, 'الكمية كبيرة جداً');
+const count = z.number(zodMessages(undefined, 'الكمية رقم')).min(0, 'الكمية لا تكون سالبة').max(1_000_000, 'الكمية كبيرة جداً');
 
 // ---- The order's supply state (plan §4.2) ---------------------------------------------------------------------
 /** «بانتظار التوريد، قيد التوريد، تم الاستلام، استلام جزئي، متأخر، ملغي» [PRC §5] — «متأخر» is computed, never stored. */
@@ -71,7 +71,7 @@ export type PrcOrderLineInput = z.infer<typeof prcOrderLineInputSchema>;
 export const prcOrderInputSchema = z
   .object({
     lines: z.array(prcOrderLineInputSchema).min(1, 'بند واحد على الأقل').max(50, 'خمسون بنداً على الأكثر'),
-    vatRatePercent: z.number({ invalid_type_error: 'نسبة الضريبة رقم' }).min(0, 'النسبة لا تكون سالبة').max(100, 'النسبة لا تزيد على 100').default(15),
+    vatRatePercent: z.number(zodMessages(undefined, 'نسبة الضريبة رقم')).min(0, 'النسبة لا تكون سالبة').max(100, 'النسبة لا تزيد على 100').default(15),
     /** «تاريخ التوريد المتوقع» [PRC §5] — a Riyadh calendar day. */
     expectedDeliveryDate: isoDateSchema,
     deliveryPlace: z.string().trim().min(2, 'مكان التسليم مطلوب').max(300, 'مكان التسليم لا يتجاوز 300 حرف'),
@@ -84,7 +84,7 @@ export type PrcOrderInput = z.infer<typeof prcOrderInputSchema>;
 export const prcOrderAmendSchema = z
   .object({
     lines: z.array(prcOrderLineInputSchema).min(1, 'بند واحد على الأقل').max(50, 'خمسون بنداً على الأكثر'),
-    vatRatePercent: z.number({ invalid_type_error: 'نسبة الضريبة رقم' }).min(0, 'النسبة لا تكون سالبة').max(100, 'النسبة لا تزيد على 100').default(15),
+    vatRatePercent: z.number(zodMessages(undefined, 'نسبة الضريبة رقم')).min(0, 'النسبة لا تكون سالبة').max(100, 'النسبة لا تزيد على 100').default(15),
     expectedDeliveryDate: isoDateSchema,
     deliveryPlace: z.string().trim().min(2, 'مكان التسليم مطلوب').max(300, 'مكان التسليم لا يتجاوز 300 حرف'),
     paymentTerms: text(500).optional(),

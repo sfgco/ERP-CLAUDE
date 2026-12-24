@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { calendarDaySchema, isCalendarDay, objectIdSchema, requiredAr } from './common';
+import { calendarDaySchema, isCalendarDay, objectIdSchema, requiredAr, partialAr, dateTimeAr } from './common';
 import { opsOrderRefSchema } from './procurementOrders';
 import { CUSTOMER_KINDS } from './crm';
 import { scrapTaskSchema, scrapTaskUpdateSchema } from './salesRequests';
@@ -133,7 +133,7 @@ export const updateOpsJobSchema = z
     address: z.string().trim().max(500).optional(),
     lat: z.number().min(-90).max(90).nullable().optional(),
     lng: z.number().min(-180).max(180).nullable().optional(),
-    proposedAt: z.string().datetime({ offset: true }).nullable().optional(),
+    proposedAt: z.string().apply(dateTimeAr).nullable().optional(),
     notes: z.string().trim().max(2000).optional(),
     addAttachmentIds: z.array(objectIdSchema).max(20).optional(),
   })
@@ -168,7 +168,7 @@ export type OpsTeamInput = z.infer<typeof opsTeamSchema>;
 /** Settings the Operations manager edits on `/ops/settings` (the others stay with the system admin). */
 // OR6 [DECISIONS §44 Q25, Q27, Q48; O8]: the monthly report's areas and the items of «الكرتون والورق».
 export const OPS_MANAGER_SETTINGS = ['ops.cities', 'ops.scheduleWithinBusinessDays', 'ops.lateGraceHours', 'ops.visitReminderMinutes', 'ops.requireLocation', 'ops.containerTypes', 'ops.vehicleTypes', 'ops.reportAreas', 'ops.reportPaperItems', 'ops.visitPhotoFields'] as const;
-export const setOpsSettingSchema = z.object({ value: z.unknown() }).strict();
+export const setOpsSettingSchema = z.object({ value: z.unknown().optional() }).strict();
 
 // ---- O2: field visits [OPS §2.4, §2.2, §3; DECISIONS §28 Q6, Q7, Q8, Q12, Q13, Q17] -------------------
 /** «سواء كانت زيارات جمع أو معاينة أو استلام أو تسليم» [OPS §2.4] — the four types, editable, provisional finishing rules. */
@@ -257,7 +257,7 @@ export const OPS_VISIT_FILE_GROUP_AR: Record<OpsVisitFileGroup, string> = {
   proof: 'إثبات الاستلام',
 };
 
-const iso = z.string().datetime({ offset: true });
+const iso = z.string().apply(dateTimeAr);
 const kgInt = z.number().int().min(0).max(10_000_000);
 const geo = z
   .object({
@@ -632,14 +632,14 @@ export const createOpsVehicleSchema = z
   })
   .strict();
 export type CreateOpsVehicleInput = z.infer<typeof createOpsVehicleSchema>;
-export const updateOpsVehicleSchema = createOpsVehicleSchema.partial().extend({ driverUserId: objectIdSchema.nullable().optional() }).strict();
+export const updateOpsVehicleSchema = createOpsVehicleSchema.apply(partialAr).extend({ driverUserId: objectIdSchema.nullable().optional() }).strict();
 export type UpdateOpsVehicleInput = z.infer<typeof updateOpsVehicleSchema>;
 export const opsVehicleStatusSchema = z.object({ status: z.enum(['available', 'maintenance', 'unavailable']), reason: z.string().trim().max(500).optional() }).strict();
 export const opsBookingSchema = z
   .object({
     vehicleId: objectIdSchema,
-    from: z.string().datetime({ offset: true }),
-    to: z.string().datetime({ offset: true }),
+    from: z.string().apply(dateTimeAr),
+    to: z.string().apply(dateTimeAr),
     visitId: objectIdSchema.optional(),
     driverUserId: objectIdSchema.optional(),
     notes: z.string().trim().max(500).optional(),
@@ -656,7 +656,7 @@ export const opsAvailabilityQuerySchema = z
     typeLabel: z.string().trim().max(80).optional(),
     count: z.coerce.number().int().min(1).max(500).default(1),
     vehicleType: z.string().trim().max(80).optional(),
-    at: z.string().datetime({ offset: true }).optional(),
+    at: z.string().apply(dateTimeAr).optional(),
     hours: z.coerce.number().int().min(1).max(72).default(2),
     lat: z.coerce.number().min(-90).max(90).optional(),
     lng: z.coerce.number().min(-180).max(180).optional(),
@@ -738,7 +738,7 @@ export type OpsMonthlyReportQuery = z.infer<typeof opsMonthlyReportQuerySchema>;
 export const saveOpsMonthlyNoteSchema = z
   .object({
     period: opsMonth,
-    section: z.enum(OPS_MONTHLY_NOTE_SECTIONS, { errorMap: () => ({ message: 'اختر قسماً من التقرير' }) }),
+    section: z.enum(OPS_MONTHLY_NOTE_SECTIONS, { error: 'اختر قسماً من التقرير' }),
     text: z.string(requiredAr('النص مطلوب', 'النص نص')).trim().max(2000, 'النص لا يتجاوز 2000 حرف'),
   })
   .strict();
@@ -747,7 +747,7 @@ export type SaveOpsMonthlyNoteInput = z.infer<typeof saveOpsMonthlyNoteSchema>;
 export const saveOpsMonthlyEvidenceSchema = z
   .object({
     period: opsMonth,
-    row: z.enum(OPS_MONTHLY_SALES_ROWS, { errorMap: () => ({ message: 'اختر صفاً من التقرير' }) }),
+    row: z.enum(OPS_MONTHLY_SALES_ROWS, { error: 'اختر صفاً من التقرير' }),
     text: z.string(requiredAr('النص مطلوب', 'النص نص')).trim().max(2000, 'النص لا يتجاوز 2000 حرف'),
     attachmentIds: z.array(objectIdSchema).max(10, 'عشرة ملفات على الأكثر').default([]),
   })
@@ -762,7 +762,7 @@ export const saveOpsAppCountsSchema = z
     total: appCount('إجمالي الطلبات'),
     onTime: appCount('الطلبات المنفذة في الوقت'),
     errors: appCount('عدد الأخطاء التشغيلية'),
-    source: z.enum(OPS_APP_COUNT_SOURCES, { errorMap: () => ({ message: 'اختر مصدر الأعداد' }) }),
+    source: z.enum(OPS_APP_COUNT_SOURCES, { error: 'اختر مصدر الأعداد' }),
     note: z.string().trim().max(1000, 'الملاحظة لا تتجاوز 1000 حرف').default(''),
     attachmentIds: z.array(objectIdSchema).max(10, 'عشرة ملفات على الأكثر').default([]),
   })

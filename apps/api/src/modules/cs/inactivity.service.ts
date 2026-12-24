@@ -19,8 +19,9 @@ import { csCustomerCards, csFollowedCustomers } from '../crm/service';
 import { salesActivity } from '../sales/share';
 import { invoiceActivity } from '../finance/share';
 import { weightsActivity } from '../sustainability/share';
+import { transferActivity } from '../ops/share';
 import { OID, csManagerUserIds, dayEnd, dayStart, departmentCodeOf, logEvent, membersOf, managersOf, userNames, wide } from './access';
-import { CsInactivity, CsReactivation } from './model';
+import { CsInactivity, CsReactivation, CsTransfer } from './model';
 
 /**
  * Inactive customers [CS §6.2 «تنبيه آلي بالعملاء غير النشطين لأكثر من 60 يوماً» and step 7 «إرسال حملات لإعادة تنشيطهم
@@ -30,13 +31,30 @@ import { CsInactivity, CsReactivation } from './model';
  */
 const DAY = 86_400_000;
 
+/**
+ * QA owner FLW-15 [DECISIONS §50]: the activity Operations recorded on the customers' Customer Service transfers to it —
+ * a visit that took place and the weights recorded on the transfer, read from Operations' own read function
+ * (`ops/share.ts`) for these customers' transfers only.
+ */
+async function transferActivityOf(customerIds: readonly string[]): Promise<{ customerId: string; at: Date; kind: 'ops_completed' | 'weights' }[]> {
+  if (!customerIds.length) return [];
+  const transfers = await CsTransfer.find({ customerId: { $in: customerIds }, toDepartmentCode: 'ops', deletedAt: null }).select('customerId').lean();
+  const byTransfer = new Map(transfers.map((t) => [String(t._id), String(t.customerId)]));
+  return (await transferActivity([...byTransfer.keys()])).map((r) => ({ customerId: byTransfer.get(r.transferId) as string, at: r.at, kind: r.kind }));
+}
+
 /** The latest activity of each followed customer among the kinds in `cs.activityKinds`. */
 async function lastActivities(customers: Awaited<ReturnType<typeof csFollowedCustomers>>) {
   const kinds = new Set((await getSetting('cs.activityKinds')) as CsActivityKind[]);
   const ids = customers.map((c) => c._id);
   const byParty = new Map(customers.filter((c) => c.partyId).map((c) => [c.partyId as string, c._id]));
-  const [sales, invoices, weights] = await Promise.all([salesActivity(ids), kinds.has('invoice') ? invoiceActivity(ids) : [], kinds.has('weights') ? weightsActivity([...byParty.keys()]) : []]);
-  const rows = [...sales.filter((s) => kinds.has(s.kind)), ...invoices, ...weights.map((w) => ({ customerId: byParty.get(w.partyId) as string, at: w.at, kind: 'weights' as const }))];
+  const [sales, invoices, weights, transfers] = await Promise.all([
+    salesActivity(ids),
+    kinds.has('invoice') ? invoiceActivity(ids) : [],
+    kinds.has('weights') ? weightsActivity([...byParty.keys()]) : [],
+    kinds.has('ops_completed') || kinds.has('weights') ? transferActivityOf(ids) : [],
+  ]);
+  const rows = [...sales.filter((s) => kinds.has(s.kind)), ...invoices, ...weights.map((w) => ({ customerId: byParty.get(w.partyId) as string, at: w.at, kind: 'weights' as const })), ...transfers.filter((s) => kinds.has(s.kind))];
   const latest = new Map<string, { at: Date; kind: CsActivityKind }>();
   for (const r of rows) {
     const cur = latest.get(r.customerId);
@@ -57,9 +75,12 @@ export async function runInactivityJob(now = new Date()): Promise<{ opened: numb
     const act = latest.get(c._id);
     const spell = open.get(c._id);
     if (spell) {
-      // Activity after the spell began closes it: the customer is reactivated.
-      if (act && act.at > spell.lastActivityAt) {
-        const upd = await CsInactivity.updateOne({ _id: spell._id, reactivatedAt: null }, { $set: { reactivatedAt: act.at, reactivatedBy: act.kind } });
+      // Activity after the spell began closes it: the customer is reactivated — only an activity inside the window, so a
+      // back-dated one (weights entered today for a day long past) never closes a spell the next run would open again
+      // (QA owner FLW-15 review). A reactivation is never dated before the spell was flagged.
+      if (act && act.at > spell.lastActivityAt && now.getTime() - act.at.getTime() <= days * DAY) {
+        const reactivatedAt = act.at > spell.flaggedAt ? act.at : spell.flaggedAt;
+        const upd = await CsInactivity.updateOne({ _id: spell._id, reactivatedAt: null }, { $set: { reactivatedAt, reactivatedBy: act.kind } });
         if (upd.modifiedCount === 1) {
           closed += 1;
           await publish({ type: 'cs.customer.reactivated', aggregateType: 'customer', aggregateId: c._id, payload: { customerId: c._id, kind: act.kind, reactivationRequestId: spell.reactivationRequestId ? String(spell.reactivationRequestId) : null } });

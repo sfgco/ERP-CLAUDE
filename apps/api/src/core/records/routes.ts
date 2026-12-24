@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
+import { zodMessages } from '@eayni/shared';
 import { asyncHandler } from '../http/async';
 import { validate } from '../http/validate';
 import type { AuthedRequest } from '../http/context';
@@ -24,7 +25,7 @@ const searchLimiter = rateLimit({
 });
 
 const byNumberQuerySchema = z.object({
-  n: z.string({ required_error: 'اكتب رقم المستند' }).trim().min(1, 'اكتب رقم المستند').max(64, 'رقم المستند أطول من المعتاد'),
+  n: z.string(zodMessages('اكتب رقم المستند')).trim().min(1, 'اكتب رقم المستند').max(64, 'رقم المستند أطول من المعتاد'),
 });
 
 recordsRouter.get(

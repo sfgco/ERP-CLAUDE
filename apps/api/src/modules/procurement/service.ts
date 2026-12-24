@@ -14,6 +14,7 @@ import {
   type PrcDepartmentRequestTypes,
   type PrcRequestType,
   type SettingKey,
+  zodIssues,
 } from '@eayni/shared';
 import type { AuthedRequest } from '../../core/http/context';
 import { actorFrom } from '../../core/http/context';
@@ -83,7 +84,7 @@ export async function setPrcSetting(req: AuthedRequest, key: string, value: unkn
   if (!r.manager) throw forbidden('إعدادات المشتريات لمدير المشتريات');
   if (!KEYS.includes(key)) throw notFound();
   const parsed = SETTING_DEFINITIONS[key as SettingKey].schema.safeParse(value);
-  if (!parsed.success) throw refuse(parsed.error.issues.map((i) => ({ path: ['value', ...i.path].join('.'), message: i.message })), 'القيمة غير صحيحة');
+  if (!parsed.success) throw refuse(zodIssues(parsed.error.issues).map((i) => ({ path: ['value', ...i.path].join('.'), message: i.message })), 'القيمة غير صحيحة');
   if (key === 'procurement.requestTypes') {
     // A type already used on a request stays in the list (it may be deactivated), so old requests keep their label.
     const used: string[] = await PrcRequest.distinct('typeCode', { typeCode: { $ne: null } });

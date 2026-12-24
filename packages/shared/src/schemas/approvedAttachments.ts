@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { zodMessages } from './common';
 import { govBlank, govFlag, govId, govLimit, govNeed, govOptText, govPage, govText } from './governance';
 
 /**
@@ -72,14 +73,12 @@ export const APPROVED_ATTACHMENT_EVENT_AR: Record<ApprovedAttachmentEvent, strin
 };
 
 const category = z.enum(APPROVED_ATTACHMENT_CATEGORIES, {
-  errorMap: () => ({
-    message:
-      'اختر التصنيف: اللوائح أو السياسات أو اللائحة الأساسية للجمعية أو القوائم المالية أو الاستبيانات أو الإجراءات أو الأدلة',
-  }),
+  error:
+    'اختر التصنيف: اللوائح أو السياسات أو اللائحة الأساسية للجمعية أو القوائم المالية أو الاستبيانات أو الإجراءات أو الأدلة',
 });
 const audienceFields = {
   audience: z.enum(APPROVED_ATTACHMENT_AUDIENCES, {
-    errorMap: () => ({ message: 'اختر الأقسام: قسم أو أكثر، أو جميع الأقسام' }),
+    error: 'اختر الأقسام: قسم أو أكثر، أو جميع الأقسام',
   }),
   departmentIds: z
     .array(govId('إدارة غير صالحة'), govNeed('الأقسام قائمة'))
@@ -125,7 +124,7 @@ export type ApprovedAttachmentInput = z.infer<typeof approvedAttachmentInputSche
  * reason (the note) is required; otherwise — a correction, a clearer copy — the number stays.
  */
 export const approvedAttachmentVersionSchema = z
-  .object({ fileId, note, substantive: z.boolean({ invalid_type_error: 'التعديل الجوهري نعم أو لا' }).default(false) }, govNeed('بيانات الإصدار مطلوبة'))
+  .object({ fileId, note, substantive: z.boolean(zodMessages(undefined, 'التعديل الجوهري نعم أو لا')).default(false) }, govNeed('بيانات الإصدار مطلوبة'))
   .superRefine((v, ctx) => {
     if (v.substantive && (v.note ?? '').trim().length < 3)
       ctx.addIssue({ code: 'custom', path: ['note'], message: 'اذكر سبب التعديل الجوهري في الملاحظة' });
