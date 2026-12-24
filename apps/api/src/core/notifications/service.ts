@@ -34,6 +34,8 @@ export async function notify(args: NotifyArgs): Promise<void> {
     : [];
   const emailByUser = new Map(users.map((u) => [String(u._id), u.email]));
 
+  // The in-app rows are written in one insert, so a notice to every employee (DECISIONS §52 ج) costs one round trip.
+  const rows: Record<string, unknown>[] = [];
   for (const userId of ids) {
     let emailStatus: 'skipped' | 'sent' | 'failed' = 'skipped';
     if (args.email && emailEnabled) {
@@ -53,8 +55,8 @@ export async function notify(args: NotifyArgs): Promise<void> {
         }
       }
     }
-    if (args.inApp !== false) {
-      await Notification.create({
+    if (args.inApp !== false)
+      rows.push({
         userId,
         type: args.type,
         titleAr,
@@ -63,8 +65,8 @@ export async function notify(args: NotifyArgs): Promise<void> {
         data: args.data,
         emailStatus,
       });
-    }
   }
+  if (rows.length) await Notification.insertMany(rows);
 }
 
 export async function unreadCount(userId: string): Promise<number> {

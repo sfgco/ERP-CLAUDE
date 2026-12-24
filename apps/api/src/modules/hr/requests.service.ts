@@ -5,6 +5,7 @@ import {
   HR_REQUEST_TYPE_AR,
   type CreateHrRequestInput,
   type HrRequestType,
+  zodIssues,
 } from '@eayni/shared';
 import { badRequest, forbidden, notFound } from '../../core/http/errors';
 import { SYSTEM_ACTOR, type Actor, type Authz } from '../../core/http/context';
@@ -51,7 +52,7 @@ export function validateDetails(type: HrRequestType, details: unknown) {
   if (!r.success)
     throw badRequest(
       'بيانات الطلب غير مكتملة',
-      r.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
+      zodIssues(r.error.issues).map((i) => ({ path: i.path.join('.'), message: i.message })),
     );
   return r.data as Record<string, unknown>;
 }

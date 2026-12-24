@@ -98,7 +98,7 @@ r.get('/support/:type/:id', ...authed, json((req) => svc.getSupport(req, req.par
 r.patch('/support/:type/:id', ...authed, staff(), validate(itCaseUpdateSchema), json((req) => svc.updateSupport(req, req.params.type, req.params.id, req.body)));
 r.post('/support/:type/:id/actions', ...authed, staff(), validate(itCaseActionSchema), json((req) => svc.actOnSupport(req, req.params.type, req.params.id, req.body)));
 r.get('/settings', ...authed, json((req) => svc.listItSettings(req)));
-r.put('/settings/:key', ...authed, manager(), validate(z.object({ value: z.unknown() }).strict()), json((req) => svc.setItSetting(req, req.params.key, req.body.value)));
+r.put('/settings/:key', ...authed, manager(), validate(z.object({ value: z.unknown().optional() }).strict()), json((req) => svc.setItSetting(req, req.params.key, req.body.value)));
 
 // ---- it2: «الأجهزة والأصول التقنية» and «الاشتراكات» [IT §7.3, closing note; plan §6] --------------------------------
 // The fixed paths come before `/assets/:id`.

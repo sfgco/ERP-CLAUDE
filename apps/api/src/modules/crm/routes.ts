@@ -23,6 +23,7 @@ import {
   type CreateLeadInput,
   type TransferCustomersInput,
   type UpdateCustomerInput,
+  partialAr,
 } from '@eayni/shared';
 import { asyncHandler } from '../../core/http/async';
 import { validate } from '../../core/http/validate';
@@ -146,7 +147,7 @@ crmRouter.patch(
   '/customers/:id/contacts/:contactId',
   requireAuth(),
   authorize('crm.customers', 'edit'),
-  validate(contactInputSchema.partial()),
+  validate(contactInputSchema.apply(partialAr)),
   asyncHandler(async (req: AuthedRequest, res) => {
     res.json(await svc.updateContact(req, req.params.id, req.params.contactId, req.body));
   }),

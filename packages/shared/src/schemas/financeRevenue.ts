@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { calendarDaySchema, emailSchema, objectIdSchema } from './common';
+import { calendarDaySchema, emailSchema, objectIdSchema, dateTimeAr } from './common';
 import { INVOICE_KINDS, PAYMENT_METHODS, PRICE_UNITS } from './salesPricing';
 
 /**
@@ -61,7 +61,7 @@ export const invoiceDraftLineSchema = z
     itemId: objectIdSchema.optional(),
     productCode: text(40).optional(),
     descriptionAr: text(300).min(1, 'الوصف مطلوب'),
-    unit: z.enum(PRICE_UNITS, { errorMap: () => ({ message: 'الوحدة مطلوبة' }) }),
+    unit: z.enum(PRICE_UNITS, { error: 'الوحدة مطلوبة' }),
     quantity,
     unitPriceHalalas: z.number().int().min(0),
     vatRateBp: z.number().int().min(0).max(10_000).optional(),
@@ -130,7 +130,7 @@ export type InvoiceDraftPatch = z.infer<typeof invoiceDraftPatchSchema>;
 export const invoiceIssueSchema = z
   .object({
     externalNumber: text(60).min(1, 'رقم الفاتورة في البرنامج المحاسبي مطلوب'),
-    issueDateTime: z.string().datetime({ offset: true }),
+    issueDateTime: z.string().apply(dateTimeAr),
     dueDate: dateOnly,
     pdfAttachmentId: objectIdSchema.optional(),
     /** Required when the draft's total differs from what the source prefilled. */

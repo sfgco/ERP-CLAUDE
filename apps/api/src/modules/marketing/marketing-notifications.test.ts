@@ -77,7 +77,8 @@ describe('Marketing M1 notifications and verbatim lists [MKT §4, §5, §12.1, �
 
   it('the lists and labels the spec gives verbatim', () => {
     expect(SETTING_DEFINITIONS['marketing.platforms'].default).toEqual(['Instagram', 'X', 'TikTok', 'Snapchat']);
-    expect(SETTING_DEFINITIONS['marketing.sharedCalendarDepartments'].default).toEqual(['marketing', 'sales', 'sustainability']);
+    // Operations joins by the owner's note «التقويم المشترك» (DECISIONS §52 هـ).
+    expect(SETTING_DEFINITIONS['marketing.sharedCalendarDepartments'].default).toEqual(['marketing', 'sales', 'sustainability', 'ops']);
     expect(SETTING_DEFINITIONS['marketing.campaignReportDays'].default).toBe(7);
     expect(Object.values(locale.mkt.projectStates)).toEqual(['مخطط', 'قيد التنفيذ', 'متوقف', 'مكتمل', 'ملغي']);
     expect(Object.values(locale.mkt.segments)).toEqual(['الأسر والأفراد', 'المجمعات السكنية', 'المدارس والجامعات', 'المطاعم', 'الشركات والمصانع']);

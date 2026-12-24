@@ -198,6 +198,8 @@ export interface FinCaseFile extends FinCaseRow {
   can: { take: boolean; figures: boolean };
   ledger: FinLedger;
   closedAt: string | null;
+  /** FLW-3: the file closed by itself with its source — the source's state as it was then. */
+  closedWithSource?: { at: string; sourceStateAr: string; event: string | null; transition: string | null } | null;
   lists: { expenseTypes: FinExpenseType[]; taxCategories: FinTaxCategory[]; costCentres: CostCentre[] };
 }
 export interface FinInboxMeta {

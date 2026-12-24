@@ -4,8 +4,10 @@ import { AppError } from './errors';
 /**
  * No JSON body may hold an array longer than this (DECISIONS §48 «رسائل الأخطاء»). zod 3 checks every item of an
  * over-long array before it reports the size limit (GHSA-mrhx-c7xc-m3w5): a 2 MB `[0,0,…]` gave a million issues,
- * ~3 s and ~660 MB in one container. The largest list a form takes is 1,000 rows (the applicants' import), so 5,000
- * refuses only what no form sends. The local file upload streams raw bytes and is not JSON.
+ * ~3 s and ~660 MB in one container. zod 4.6.6 stops at a list's own size limit (DECISIONS §48 «zod 4»), but a list
+ * without one is still read item by item, so this limit stays before any schema. The largest list a form takes is 1,000
+ * rows (the applicants' import), so 5,000 refuses only what no form sends. The local file upload streams raw bytes and is
+ * not JSON.
  */
 export const MAX_JSON_ARRAY_ITEMS = 5000;
 

@@ -105,7 +105,7 @@ describe('Sustainability notifications and verbatim lists [SUS §5, §6.2, §9, 
     // §12 field labels in the spec's words.
     expect(locale.sus.vol).toMatchObject({ name: 'اسم الفرصة التطوعية', platform: 'منصة النشر', target: 'العدد المستهدف من المتطوعين', actual: 'العدد الفعلي للمشاركين', registered: 'عدد المتطوعين', departments: 'الأقسام المرتبطة', state: 'حالة الفرصة', expected: 'النتيجة المتوقعة', actualResult: 'النتيجة الفعلية', expenses: 'المصروفات', achievement: 'نسبة تحقيق العدد المستهدف' });
     // Q8, Q19: the create schema has no field for volunteers' identities or for an amount.
-    const keys = Object.keys((createSusVolunteeringSchema as unknown as { _def: { schema: { shape: Record<string, unknown> } } })._def.schema.shape);
+    const keys = Object.keys(createSusVolunteeringSchema.shape);
     expect(keys.filter((k) => /name|identity|national|expens|amount|halalas/i.test(k))).toEqual(['nameAr']);
     for (const r of SUS_REPORTS) expect(code.includes(`'${r.resource}'`), r.resource).toBe(true);
   });

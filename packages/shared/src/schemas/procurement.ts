@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isoDateSchema, objectIdSchema } from './common';
+import { isoDateSchema, objectIdSchema, zodMessages, partialAr } from './common';
 import { FIN_PROJECT_REF_TYPES } from './finance';
 import { SALES_SERVICE_TYPES } from './sales';
 
@@ -159,10 +159,10 @@ export const PRC_TARGET_STAGE_AR: Record<PrcTargetStage, string> = {
   at_finance: 'اعتماد المالية',
   supply: 'من إصدار أمر الشراء إلى الاستلام',
 };
-const stageDays = z.number({ invalid_type_error: 'المدة رقم بالأيام' }).int('المدة أيام كاملة').min(1, 'المدة يوم عمل واحد على الأقل').max(365, 'المدة لا تتجاوز 365 يوماً');
+const stageDays = z.number(zodMessages(undefined, 'المدة رقم بالأيام')).int('المدة أيام كاملة').min(1, 'المدة يوم عمل واحد على الأقل').max(365, 'المدة لا تتجاوز 365 يوماً');
 export const prcStageTargetsSchema = z
   .object({ review: stageDays, at_finance: stageDays, supply: stageDays })
-  .partial()
+  .apply(partialAr)
   .strict();
 export type PrcStageTargets = z.infer<typeof prcStageTargetsSchema>;
 
@@ -191,12 +191,12 @@ export interface PrcActionDescriptor {
 
 // ---- Inputs ----------------------------------------------------------------------------------------------
 const text = (max: number) => z.string().trim().max(max, `النص لا يتجاوز ${max} حرف`);
-const halalas = z.number({ invalid_type_error: 'المبلغ رقم' }).int('المبلغ بالهللات عدد صحيح').min(0, 'المبلغ لا يكون سالباً').max(1_000_000_000_000, 'المبلغ كبير جداً');
+const halalas = z.number(zodMessages(undefined, 'المبلغ رقم')).int('المبلغ بالهللات عدد صحيح').min(0, 'المبلغ لا يكون سالباً').max(1_000_000_000_000, 'المبلغ كبير جداً');
 /** «وصف الاحتياج» and «الكمية المطلوبة» per line [PRC §2]; several lines of one type (Q4). */
 export const prcItemSchema = z
   .object({
     description: text(1000).min(3, 'صف الاحتياج'),
-    quantity: z.number({ invalid_type_error: 'الكمية رقم' }).positive('الكمية أكبر من صفر').max(1_000_000, 'الكمية كبيرة جداً'),
+    quantity: z.number(zodMessages(undefined, 'الكمية رقم')).positive('الكمية أكبر من صفر').max(1_000_000, 'الكمية كبيرة جداً'),
     unit: text(40).min(1, 'اكتب الوحدة'),
     specifications: text(2000).optional(),
   })
@@ -314,4 +314,4 @@ export const prcCaseActionSchema = z
   .strict();
 export type PrcCaseActionInput = z.infer<typeof prcCaseActionSchema>;
 
-export const prcSettingSchema = z.object({ value: z.unknown() }).strict();
+export const prcSettingSchema = z.object({ value: z.unknown().optional() }).strict();

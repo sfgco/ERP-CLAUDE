@@ -1,5 +1,5 @@
 import { Schema, model, type InferSchemaType } from 'mongoose';
-import { EVENT_STATUSES, EVENT_TYPES } from '@eayni/shared';
+import { EVENT_STATUSES, EVENT_TYPES, OPS_VISIT_TYPES } from '@eayni/shared';
 
 /** One events store for all calendars [EP §13, SAL §9, MKT §9, OPS §3]. */
 const eventSchema = new Schema(
@@ -47,6 +47,15 @@ const eventSchema = new Schema(
      * it and is invited without being named; the organizer and the named participants act on it as on any meeting.
      */
     departmentMeeting: { type: Boolean, default: false },
+    /**
+     * «اجتماع للجميع» [EP §13, §15; DECISIONS §52 ج]: a meeting of every employee — every active account reads it and is
+     * told at creation, on a reschedule and on a cancellation, and reminded, without being named. Created by the roles of
+     * `calendar.allStaffMeetingRoles`; no department, no linked record, no shared-calendar rule; changed by its organizer
+     * alone.
+     */
+    allStaffMeeting: { type: Boolean, default: false, index: true },
+    /** «نوع الزيارة» of an event of type «زيارة» [OPS §2.4; DECISIONS §52 هـ]: Operations' list (`OPS_VISIT_TYPES`). */
+    visitType: { type: String, enum: OPS_VISIT_TYPES },
     /**
      * «التقويم المشترك» by the linked request [DECISIONS §40 Q23]: the departments the rules of `calendar.sharedRules`
      * added when the event was created or its link changed (the organizer's department included), and the rules that

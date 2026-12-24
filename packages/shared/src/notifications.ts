@@ -198,6 +198,9 @@ export const NOTIFICATION_TYPES = [
   'ops.visit.not_done', // OPS §2.4 «مع توضيح سبب عدم التنفيذ»
   'ops.visit.late', // OPS §3 «عرض المهام المتأخرة»; Q10 (only when the grace is set)
   'ops.visit.moved', // OR3 (DECISIONS §44 Q11): a visit moved by the manager — told to the people it left
+  'ops.visit.cancelled', // QA owner FLW-13 (DECISIONS §50): an open visit cancelled with its request — its people and the desk
+  'ops.visit.finish_required', // FLW-13: a visit with weights on a request closed for good — left for the desk to finish
+  'ops.job.suspended', // FLW-13: a request suspended by its source with open visits — nothing cancelled, the desk decides
   'ops.container.return_due', // OPS §2.3 خامساً 8 «عند استعادة الحاوية» — a rental past its period
   'ops.vehicle.booked', // OPS §2.3 ثالثاً «جدول المهام والحجوزات» — the driver is told
   'ops.finance.notice', // OPS §4 «المالية: إشعارها بالعمليات المنفذة والأوزان والمستندات»
@@ -498,6 +501,9 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'ops.visit.not_done': 'لم تتم زيارة ميدانية',
   'ops.visit.late': 'زيارة ميدانية متأخرة',
   'ops.visit.moved': 'نُقلت زيارة ميدانية إلى غيرك',
+  'ops.visit.cancelled': 'أُلغيت زيارة ميدانية مع إلغاء طلبها أو سحبه',
+  'ops.visit.finish_required': 'أُغلق طلب زيارة ميدانية سُجلت عليها أوزان: أنهِها',
+  'ops.job.suspended': 'أُوقف طلب عليه زيارة ميدانية مفتوحة',
   'ops.container.return_due': 'حاويات انتهت مدة تأجيرها ولم تُستعد',
   'ops.vehicle.booked': 'حُجزت مركبة لمهمة تقودها',
   'ops.finance.notice': 'عملية تشغيلية منفذة بأوزانها ومستنداتها',
