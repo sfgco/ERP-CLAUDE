@@ -193,7 +193,7 @@ export function registerH3aExports(): void {
       ],
       query: async ({ filters, limit }) => {
         const f: Record<string, unknown> = { deletedAt: null };
-        if (typeof filters.year === 'string' && filters.year) f.startAt = { $gte: new Date(`${filters.year}-01-01T00:00:00+03:00`), $lte: new Date(`${filters.year}-12-31T23:59:59+03:00`) };
+        if (typeof filters.year === 'string' && filters.year) f.startAt = { $gte: new Date(`${filters.year}-01-01T00:00:00+03:00`), $lt: new Date(`${Number(filters.year) + 1}-01-01T00:00:00+03:00`) };
         const rows = await Training.find(f).sort({ startAt: -1 }).limit(limit).lean();
         const counts = await TrainingParticipant.aggregate<{ _id: unknown; n: number; completed: number }>([
           { $match: { trainingId: { $in: rows.map((t) => t._id) } } },

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Notification } from '../../core/notifications/model';
 import { Task } from '../../core/tasks/model';
 import { listKpiDefinitions } from '../../core/kpi/registry';
+import { riyadhPeriod } from '../../core/kpi/service';
 import { makeUser, loginAs } from '../../test/helpers';
 import { bdApi as api, bdSetup, dayFromToday, messagesOf, english, type BdFx } from '../../test/bdFixtures';
 import { closedMonths, runBdSmartAlerts } from './alerts';
@@ -95,7 +96,8 @@ describe('BD b6 — Finance confirms a saving (P9; Q31) and «مؤشرات ال�
     const fin = await finance(fx);
     const imp = await implementedWithSaving(fx);
     expect(await Notification.countDocuments({ userId: fin.lama._id, type: 'bd.saving.to_confirm' })).toBe(1);
-    const month = new Date().toISOString().slice(0, 7);
+    // The KPIs' month is Riyadh's (UTC's would be the previous month from 21:00 UTC on a month's last day).
+    const month = riyadhPeriod();
     const before = await api(fx.t.raghad).get(`/bd/kpi?period=${month}`);
     expect(before.status).toBe(200);
     const kpi = (r: typeof before, code: string) => (r.body.items as { code: string; actual: number | null; detail?: Record<string, number> }[]).find((k) => k.code === code)!;
@@ -131,7 +133,8 @@ describe('BD b6 — Finance confirms a saving (P9; Q31) and «مؤشرات ال�
     const svc = await api(fx.t.raghad).post('/bd/improvements', { title: 'خدمة فرز للمجمعات', description: 'خدمة جديدة تجريبية', kind: 'new_service', departmentId: String(fx.dept.sales._id), source: 'analysis' });
     expect((await api(fx.t.nawaf).post(`/bd/improvements/${svc.body._id}/actions/approve`, {})).status).toBe(200);
     expect((await api(fx.t.raghad).post(`/bd/improvements/${svc.body._id}/actions/implement`, {})).status).toBe(200);
-    const month = new Date().toISOString().slice(0, 7);
+    // The KPIs' month is Riyadh's (UTC's would be the previous month from 21:00 UTC on a month's last day).
+    const month = riyadhPeriod();
     const res = await api(fx.t.raghad).get(`/bd/kpi?period=${month}`);
     expect(res.body.items).toHaveLength(9);
     const by = Object.fromEntries((res.body.items as { code: string; actual: number | null }[]).map((k) => [k.code, k.actual]));
