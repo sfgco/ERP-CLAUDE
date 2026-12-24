@@ -369,11 +369,11 @@ export function RequestDetailPage() {
               </dl>
             </Card>
           )}
-          {/* DECISIONS §52 و («مؤقت حتى اعتماد المالك»): an asset-return opportunity's inspection results, a photo each. */}
+          {/* DECISIONS §52, the photo note (provisional until the owner approves): an asset return's inspection results, a photo each. */}
           {r.type === 'assetReturn' && (
             <Card title={t('sales.requests.assessments.asset.title')}>
               {isSales && (
-                <div className="mb-2 flex justify-end">
+                <div className="mb-2 text-end">
                   <Button variant="secondary" onClick={() => setPanel('assessment')}>
                     {t('sales.requests.assessments.asset.add')}
                   </Button>
