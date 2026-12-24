@@ -6,6 +6,7 @@ import {
   approverLine,
   draftsHaveDiscount,
   needsDiscountReason,
+  quoteLacksReason,
   type DiscountApproval,
 } from '../pages/sales/pricing/_discount';
 
@@ -48,6 +49,21 @@ describe('the discount reason in the quote form and the direct sale', () => {
     expect(needsDiscountReason([{ discountPercent: '1' }], 'كمية كبيرة')).toBe(false);
     // No discount: no reason is asked and nothing waits.
     expect(needsDiscountReason([{ discountPercent: '' }], '')).toBe(false);
+  });
+
+  it('ignores a discount typed on a line with no item yet — the payload drops that line', () => {
+    expect(draftsHaveDiscount([{ itemId: '', discountPercent: '5' }])).toBe(false);
+    expect(needsDiscountReason([{ itemId: '', discountPercent: '5' }], '')).toBe(false);
+    expect(draftsHaveDiscount([{ itemId: 'x', discountPercent: '5' }])).toBe(true);
+  });
+
+  it('asks the reason on the quote page for a discount priced before the rule, never for one that has it', () => {
+    expect(quoteLacksReason({ hasDiscount: true, reason: null })).toBe(true);
+    expect(quoteLacksReason({ hasDiscount: true, reason: '  ' })).toBe(true);
+    expect(quoteLacksReason({ hasDiscount: true, reason: 'كمية كبيرة' })).toBe(false);
+    expect(quoteLacksReason({ hasDiscount: false, reason: null })).toBe(false);
+    expect(quoteLacksReason(undefined)).toBe(false);
+    expect(ar.sales.discountApproval.reasonMissing).toBeTruthy();
   });
 });
 

@@ -147,7 +147,7 @@ export function DiscountReasonField({
   value,
   onChange,
 }: {
-  lines: readonly { discountPercent: string }[];
+  lines: readonly { discountPercent: string; itemId?: string }[];
   value: string;
   onChange: (value: string) => void;
 }) {

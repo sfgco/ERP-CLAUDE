@@ -226,6 +226,60 @@ describe('every discount goes to the executive, whatever the limits [DECISIONS �
     expect(cleared.body.discountApproval.state).toBe('none');
   });
 
+  it('a quote priced before the rule takes its reason at «إرسال للاعتماد» and at «نسخة جديدة» — never stuck', async () => {
+    const { t, customerId, cardboardId } = await setup();
+    const lines = [{ itemId: cardboardId, quantity: 1, discountPercentBp: 100 }];
+    const make = async () => {
+      const r = await as(t.reem).post('/sales/quotes', { customerId, lines, discountReason: REASON });
+      expect(r.status, JSON.stringify(r.body)).toBe(201);
+      // As it was before the owner's rule: the discount without a reason.
+      await Quote.updateOne({ _id: r.body._id }, { $unset: { discountReason: 1 } });
+      return r.body._id as string;
+    };
+    // The draft: refused with no reason, sent to the executive with the reason given at the submit.
+    const draft = await make();
+    expect((await as(t.reem).post(`/sales/quotes/${draft}/submit`)).status).toBe(400);
+    expect((await as(t.reem).post(`/sales/quotes/${draft}/submit`, { discountReason: '  ' })).status).toBe(
+      400,
+    );
+    const sent = await as(t.reem).post(`/sales/quotes/${draft}/submit`, {
+      discountReason: 'سبب تجريبي متأخر',
+    });
+    expect(sent.status, JSON.stringify(sent.body)).toBe(200);
+    expect(sent.body.state).toBe('pending_approval');
+    expect(sent.body.discountReason).toBe('سبب تجريبي متأخر');
+    expect(sent.body.discountApproval).toMatchObject({
+      state: 'awaiting_executive',
+      reason: 'سبب تجريبي متأخر',
+    });
+    const requested = await QuoteEvent.findOne({ quoteId: draft, type: 'approval_requested' }).lean();
+    expect(requested!.data).toMatchObject({ level: 'executive', discountReason: 'سبب تجريبي متأخر' });
+    // A reason sent with a quote that has no discount is not kept.
+    const plain = await as(t.reem).post('/sales/quotes', {
+      customerId,
+      lines: [{ itemId: cardboardId, quantity: 1 }],
+    });
+    const auto = await as(t.reem).post(`/sales/quotes/${plain.body._id}/submit`, { discountReason: REASON });
+    expect(auto.status, JSON.stringify(auto.body)).toBe(200);
+    expect((await Quote.findById(plain.body._id).lean())!.discountReason ?? null).toBeNull();
+
+    // A rejected quote from before the rule: «نسخة جديدة» asks the reason, then makes v2 with it.
+    const old = await make();
+    await Quote.updateOne({ _id: old }, { $set: { state: 'rejected' } });
+    const stuck = await as(t.reem).post(`/sales/quotes/${old}/revise`);
+    expect(stuck.status).toBe(400);
+    expect(stuck.body.error.message).toBe(DISCOUNT_REASON_REQUIRED_AR);
+    const v2 = await as(t.reem).post(`/sales/quotes/${old}/revise`, { discountReason: REASON });
+    expect(v2.status, JSON.stringify(v2.body)).toBe(201);
+    expect(v2.body).toMatchObject({ version: 2, state: 'draft', discountReason: REASON });
+    expect((await Quote.findById(old).lean())!.supersededById).toBeTruthy();
+    // Too long a reason is refused by the schema.
+    const other = await make();
+    expect(
+      (await as(t.reem).post(`/sales/quotes/${other}/submit`, { discountReason: 'س'.repeat(501) })).status,
+    ).toBe(400);
+  });
+
   it('a quote with no discount keeps today’s behaviour: auto-approved, or the Sales manager in «always» mode', async () => {
     const { t, customerId, cardboardId } = await setup();
     await withLimits();

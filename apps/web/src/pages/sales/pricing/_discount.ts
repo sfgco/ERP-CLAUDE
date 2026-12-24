@@ -28,12 +28,23 @@ export const DISCOUNT_STATE_TONE: Record<DiscountApprovalState, 'slate' | 'green
   cancelled: 'red',
 };
 
-/** A line of the form asks for a discount when its percentage, rounded to basis points as `linesPayload` sends it, is above zero. */
-export const draftsHaveDiscount = (lines: readonly { discountPercent: string }[]): boolean =>
-  lines.some((l) => Math.round(Number(l.discountPercent) * 100) > 0);
+/** A form line: `itemId` is empty on a line with no item yet, which `linesPayload` drops before sending. */
+type DraftLine = { discountPercent: string; itemId?: string };
+/**
+ * A line of the form asks for a discount when it has an item (a line with none is never sent) and its percentage,
+ * rounded to basis points as `linesPayload` sends it, is above zero.
+ */
+export const draftsHaveDiscount = (lines: readonly DraftLine[]): boolean =>
+  lines.some((l) => l.itemId !== '' && Math.round(Number(l.discountPercent) * 100) > 0);
 /** Saving waits for the reason while a line carries a discount (the API refuses it too). */
-export const needsDiscountReason = (lines: readonly { discountPercent: string }[], reason: string): boolean =>
+export const needsDiscountReason = (lines: readonly DraftLine[], reason: string): boolean =>
   draftsHaveDiscount(lines) && !reason.trim();
+/**
+ * «إرسال للاعتماد» or «نسخة جديدة» on a quote whose discount has no reason (priced before the owner's rule): the reason
+ * is asked on the quote page and sent with the action (DECISIONS §52 أ).
+ */
+export const quoteLacksReason = (a: Pick<DiscountApproval, 'hasDiscount' | 'reason'> | undefined): boolean =>
+  !!a?.hasDiscount && !a.reason?.trim();
 
 /**
  * Who approved the discount, as the block names it: the approver with the level they acted at and the time; a discount

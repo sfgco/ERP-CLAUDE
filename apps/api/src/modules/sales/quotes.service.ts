@@ -54,6 +54,7 @@ import {
   discountReasonOnEdit,
   discountSummaryAr,
   discountView,
+  quoteHasDiscount,
   submitLevelFor,
 } from './quotes.discount';
 
@@ -420,11 +421,11 @@ export async function updateQuote(req: AuthedRequest, id: string, input: Partial
         action: 'update',
         resource: 'sales.quotes',
         resourceId: id,
+        // `after` holds only what the edit changed: an untouched reason or total is not recorded as cleared.
         before: { total: q.totalHalalas, maxDiscountBp: q.maxDiscountBp, discountReason: q.discountReason },
         after: {
-          total: set.totalHalalas,
-          maxDiscountBp: set.maxDiscountBp,
-          discountReason: set.discountReason,
+          ...('totalHalalas' in set ? { total: set.totalHalalas, maxDiscountBp: set.maxDiscountBp } : {}),
+          ...('discountReason' in set ? { discountReason: set.discountReason } : {}),
         },
       },
       session,
@@ -670,9 +671,17 @@ async function approversFor(level: QuoteApprovalLevel, q: QuoteDoc): Promise<str
   return [];
 }
 
-export async function submitQuote(req: AuthedRequest, id: string) {
+export async function submitQuote(req: AuthedRequest, id: string, discountReason?: string) {
   const { q } = await loadFor(req, id, 'edit');
   if (q.state !== 'draft') throw conflict('العرض ليس مسودة');
+  // DECISIONS §52 أ: a draft priced before the rule, or refused and sent again, may take (or change) its discount's
+  // reason here — the web has no edit form for a draft's reason. Kept only on a quote that carries a discount.
+  const givenReason = discountReason?.trim();
+  const reasonSet: Record<string, unknown> = {};
+  if (givenReason && quoteHasDiscount(q)) {
+    q.discountReason = givenReason;
+    reasonSet.discountReason = givenReason;
+  }
   const matrix = await approvalLevelFor(q.maxDiscountBp ?? 0);
   const { limitsUnset } = matrix;
   let level = matrix.level;
@@ -693,6 +702,7 @@ export async function submitQuote(req: AuthedRequest, id: string) {
       req,
       'draft',
       {
+        ...reasonSet,
         'approval.requiredLevel': 'none',
         'approval.limitsUnset': limitsUnset,
         'approval.approvedAt': new Date(),
@@ -720,6 +730,7 @@ export async function submitQuote(req: AuthedRequest, id: string) {
     'draft',
     'pending_approval',
     {
+      ...reasonSet,
       'approval.requiredLevel': level,
       'approval.limitsUnset': limitsUnset,
       'approval.requestedAt': new Date(),
@@ -1307,7 +1318,7 @@ export async function respondQuote(
 }
 
 /** A new version after negotiation or rejection: same customer and links, lines copied as a draft [SAL §3 م3]. */
-export async function reviseQuote(req: AuthedRequest, id: string) {
+export async function reviseQuote(req: AuthedRequest, id: string, discountReason?: string) {
   const { q } = await loadFor(req, id, 'edit');
   if (!['sent', 'negotiating', 'rejected'].includes(q.state))
     throw conflict('تُنشأ نسخة جديدة بعد الإرسال أو التفاوض أو الرفض');
@@ -1322,6 +1333,8 @@ export async function reviseQuote(req: AuthedRequest, id: string) {
       validityDays: q.validityDays,
       notesForCustomer: q.notesForCustomer ?? undefined,
       internalNotes: q.internalNotes ?? undefined,
+      // DECISIONS §52 أ: the reason given here, else the previous version's (`discountReasonForNew`).
+      discountReason: discountReason?.trim() || undefined,
       attachmentIds: [],
       lines: q.lines.map((l) => ({
         itemId: String(l.itemId),

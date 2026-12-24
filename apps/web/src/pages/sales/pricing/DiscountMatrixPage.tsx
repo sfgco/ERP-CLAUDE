@@ -63,7 +63,7 @@ export function DiscountMatrixPage() {
   const m = prices.data?.matrix;
   const pct = (bp: number | null | undefined) =>
     typeof bp === 'number'
-      ? `⁦${(bp / 100).toLocaleString('ar-SA-u-nu-latn', { maximumFractionDigits: 1 })}%⁩`
+      ? `⁦${(bp / 100).toLocaleString('ar-SA-u-nu-latn', { maximumFractionDigits: 2 })}%⁩`
       : '—';
   return (
     <>

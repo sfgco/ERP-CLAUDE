@@ -11,6 +11,12 @@ export const DISCOUNT_REASON_MAX = 500;
 export const discountReasonSchema = z.string().trim().max(DISCOUNT_REASON_MAX);
 export const DISCOUNT_REASON_REQUIRED_AR = 'سبب الخصم مطلوب: كل خصم تعتمده الإدارة التنفيذية';
 export const DISCOUNT_EXECUTIVE_ONLY_AR = 'كل خصم مهما كان حجمه تعتمده الإدارة التنفيذية وحدها';
+/**
+ * The body of «إرسال للاعتماد» (`POST /sales/quotes/:id/submit`) and «نسخة جديدة» (`/revise`): a quote priced before
+ * the rule — or refused and sent again — may carry a discount without a reason, and the reason is given here. Optional:
+ * a quote that has its reason sends nothing.
+ */
+export const quoteDiscountReasonBodySchema = z.object({ discountReason: discountReasonSchema.optional() });
 
 interface DiscountLine {
   discountPercentBp?: number | null;

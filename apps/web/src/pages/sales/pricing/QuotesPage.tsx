@@ -234,7 +234,6 @@ export function QuoteBuilderDialog({
   const { t } = useTranslation();
   const toast = useToast();
   const nav = useNavigate();
-  const prices = usePriceList();
   const [customerQ, setCustomerQ] = useState('');
   const customers = useCustomers({ q: customerQ || undefined, limit: 20 });
   const [customerId, setCustomerId] = useState(presetCustomer ?? '');
@@ -279,7 +278,6 @@ export function QuoteBuilderDialog({
     <Dialog open={open} onClose={onClose} title={t('sales.quotes.new')}>
       <div className="space-y-3">
         {error && <Alert kind="error">{error}</Alert>}
-        {prices.data?.matrix.limitsUnset && <Alert kind="warning">{t('sales.pricelist.limitsUnset')}</Alert>}
         {!presetCustomer && (
           <div className="grid grid-cols-2 gap-2">
             <Input

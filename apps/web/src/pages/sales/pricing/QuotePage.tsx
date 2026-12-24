@@ -27,6 +27,7 @@ import { openSignedUrl } from '@/lib/download';
 import { sar } from '../../hr/_data';
 import { DiscountApprovalBlock } from './DiscountApprovalBlock';
 import { CONTAINER_SPEC_FIELDS, quoteTone, useQuote } from './_data';
+import { quoteLacksReason } from './_discount';
 import { QuoteLinesTable } from './QuoteLinesTable';
 import { TAP } from '../_mobile';
 
@@ -54,6 +55,9 @@ export function QuotePage() {
     mailto: '',
   });
   const [error, setError] = useState<string>();
+  // DECISIONS §52 أ: the reason of a discount priced before the rule, asked at «إرسال للاعتماد» or «نسخة جديدة»;
+  // on a draft it may also be changed there (after a refusal). `null` until the user types.
+  const [reasonDraft, setReasonDraft] = useState<string | null>(null);
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ['sales'] });
     qc.invalidateQueries({ queryKey: ['finance'] });
@@ -84,7 +88,8 @@ export function QuotePage() {
     onError: (e) => setError(errorMessage(e)),
   });
   const revise = useMutation({
-    mutationFn: () => post<{ _id: string }>(`/sales/quotes/${id}/revise`),
+    mutationFn: (body?: { discountReason: string }) =>
+      post<{ _id: string }>(`/sales/quotes/${id}/revise`, body),
     onSuccess: (r) => {
       refresh();
       nav(`/sales/quotes/${r._id}`);
@@ -95,6 +100,12 @@ export function QuotePage() {
   if (q.isLoading || !q.data) return <Spinner />;
   const d = q.data;
   const internal = d.maxDiscountBp !== undefined;
+  const hasDiscount = !!d.discountApproval?.hasDiscount;
+  const reasonValue = reasonDraft ?? d.discountApproval?.reason ?? '';
+  const lacksReason = quoteLacksReason(d.discountApproval);
+  // The draft's reason is asked with the submit (and may be changed there); a new version's only when it has none.
+  const askReason = (d.canSubmit && hasDiscount) || (d.canRevise && lacksReason);
+  const reasonBody = hasDiscount && reasonValue.trim() ? { discountReason: reasonValue.trim() } : undefined;
   return (
     <>
       <PageHeader
@@ -160,9 +171,31 @@ export function QuotePage() {
           })}
         </Alert>
       )}
+      {askReason && (
+        <div className="mt-3 max-w-xl">
+          {error && !mode && <Alert kind="error">{error}</Alert>}
+          {lacksReason && <Alert kind="warning">{t('sales.discountApproval.reasonMissing')}</Alert>}
+          <Field
+            label={t('sales.discountApproval.reason')}
+            required
+            hint={t('sales.discountApproval.reasonHint')}
+          >
+            <Textarea
+              rows={2}
+              maxLength={500}
+              value={reasonValue}
+              onChange={(e) => setReasonDraft(e.target.value)}
+            />
+          </Field>
+        </div>
+      )}
       <div className="mt-3 flex flex-wrap gap-2">
         {d.canSubmit && (
-          <Button onClick={() => act.mutate({ path: 'submit' })} loading={act.isPending}>
+          <Button
+            onClick={() => act.mutate({ path: 'submit', body: reasonBody })}
+            loading={act.isPending}
+            disabled={hasDiscount && !reasonValue.trim()}
+          >
             {t('sales.quotes.submit')}
           </Button>
         )}
@@ -181,7 +214,12 @@ export function QuotePage() {
           <Button onClick={() => setMode('respond')}>{t('sales.quotes.recordResponse')}</Button>
         )}
         {d.canRevise && (
-          <Button variant="secondary" onClick={() => revise.mutate()} loading={revise.isPending}>
+          <Button
+            variant="secondary"
+            onClick={() => revise.mutate(lacksReason ? reasonBody : undefined)}
+            loading={revise.isPending}
+            disabled={lacksReason && !reasonValue.trim()}
+          >
             {t('sales.quotes.revise')}
           </Button>
         )}
@@ -332,7 +370,12 @@ export function QuotePage() {
         {error && <Alert kind="error">{error}</Alert>}
         {internal && (
           <p className="text-sm text-slate-700">
-            {t('sales.quotes.maxDiscount', { pct: ((d.maxDiscountBp ?? 0) / 100).toFixed(1) })}
+            {/* Two digits, so a 0.01% discount never reads 0.0% where the executive decides (§52 أ). */}
+            {t('sales.quotes.maxDiscount', {
+              pct: ((d.maxDiscountBp ?? 0) / 100).toLocaleString('ar-SA-u-nu-latn', {
+                maximumFractionDigits: 2,
+              }),
+            })}
             {d.discountApproval?.reason &&
               ` — ${t('sales.discountApproval.reason')}: ${d.discountApproval.reason}`}
           </p>
