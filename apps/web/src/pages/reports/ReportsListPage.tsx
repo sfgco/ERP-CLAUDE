@@ -23,6 +23,7 @@ import { FilterBar } from '@/shared/ui/FilterBar';
 import { NewReportDialog } from './NewReportDialog';
 import { typeLabel, useReportRequests, useReportTypes, useReports, type ReportRequestRow } from './_data';
 import { SheetLabel } from '../_phone';
+import { useHasEmployeeFile } from '../me/employeeFile';
 
 type View = 'mine' | 'team' | 'all';
 
@@ -32,6 +33,8 @@ export function ReportsListPage({ view: initial }: { view: View }) {
   const [search, setSearch] = useSearchParams();
   const { formatDate } = usePrefs();
   const { user, can } = useAuth();
+  // QA HR-5: a report is an employee file's — without one the server refuses it (400), so neither door is drawn.
+  const canWrite = useHasEmployeeFile() && can('hr.reports', 'create');
   // View and type follow the URL (review H11) so dashboard links and the back button land on the same list.
   const urlView = search.get('view') as View | null;
   const type = search.get('type') ?? '';
@@ -80,7 +83,7 @@ export function ReportsListPage({ view: initial }: { view: View }) {
                 ))}
               </div>
             )}
-            {can('hr.reports', 'create') && <Button onClick={() => setOpen(null)}>{t('reports.new')}</Button>}
+            {canWrite && <Button onClick={() => setOpen(null)}>{t('reports.new')}</Button>}
           </>
         }
       />
@@ -97,9 +100,11 @@ export function ReportsListPage({ view: initial }: { view: View }) {
                     {r.dueDate ? ` · ${t('reports.due')} ${formatDate(r.dueDate)}` : ''}
                   </span>
                 </span>
-                <Button variant="secondary" onClick={() => setOpen(r)}>
-                  {t('reports.answer')}
-                </Button>
+                {canWrite && (
+                  <Button variant="secondary" onClick={() => setOpen(r)}>
+                    {t('reports.answer')}
+                  </Button>
+                )}
               </li>
             ))}
           </ul>

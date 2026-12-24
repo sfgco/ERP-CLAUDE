@@ -27,6 +27,7 @@ import { type EmployeeFull } from '../hr/_data';
 import { needsSecondmentReport } from '@/lib/secondment';
 import { statusTone } from '../hr/EmployeesPage';
 import { TAP } from '../_phone';
+import { NoEmployeeFile, useHasEmployeeFile } from './employeeFile';
 
 export interface MyProfile extends EmployeeFull {
   photoAttachmentId?: string;
@@ -91,7 +92,9 @@ export function ProfilePage() {
   const { formatDate } = usePrefs();
   const qc = useQueryClient();
   const toast = useToast();
-  const me = useQuery({ queryKey: ['me', 'profile'], queryFn: () => get<MyProfile>('/hr/me') });
+  // QA HR-5: an account without an employee file asks nothing of `/hr/me`.
+  const hasFile = useHasEmployeeFile();
+  const me = useQuery({ queryKey: ['me', 'profile'], queryFn: () => get<MyProfile>('/hr/me'), enabled: hasFile });
   const [photoUrl, setPhotoUrl] = useState<string>();
   useEffect(() => {
     const id = me.data?.photoAttachmentId;
@@ -130,6 +133,7 @@ export function ProfilePage() {
   });
 
 
+  if (!hasFile) return <NoEmployeeFile />;
   if (me.isLoading) return <Spinner />;
   // "No employee file" only when the server says so (404); any other failure is shown as such (review H9).
   if (me.isError && !(me.error instanceof ApiError && me.error.status === 404))
