@@ -442,7 +442,7 @@ export function VisitPage() {
                 {t('ops.visits.openRequest', { number: v.sourceNumber })}
               </Link>
             )}
-            {/* DECISIONS §52 ط: «تقرير الزيارة» (and a scrap visit's «محضر الاستلام») as the page shows it to the reader. */}
+            {/* DECISIONS §52: the visit report (and a scrap visit's receipt) as this page shows it to the reader. */}
             <PdfButton kind="ops.visit" id={v._id} />
           </>
         }
