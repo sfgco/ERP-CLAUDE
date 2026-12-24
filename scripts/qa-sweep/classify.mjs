@@ -192,6 +192,15 @@ export function looksLikeJson(text, { code = false } = {}) {
   }
 }
 
+/**
+ * A piece of text shown on purpose in a machine form, read for nothing: JSON (`looksLikeJson`) and a technical code the
+ * screen shows beside its Arabic name (`TechCode`, marked `data-tech-code` — QA ADM-1, ADM-2, owner 2026-12-24). `tech`
+ * is set by scan.mjs.
+ */
+export function isShownOnPurpose(piece) {
+  return !!piece.tech || looksLikeJson(piece.t, { code: !!piece.code });
+}
+
 /** A database id shown as text instead of a name (24 hexadecimal characters). */
 export function findRawIds(text) {
   return [...new Set([...String(text).matchAll(/(?<![0-9a-f])[0-9a-f]{24}(?![0-9a-f])/gi)].map((m) => m[0]))];

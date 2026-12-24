@@ -282,6 +282,23 @@ export function Badge({
   );
 }
 
+/**
+ * A technical code shown beside its Arabic name on the system admin's screens (QA ADM-1, ADM-2 — owner 2026-12-24): small,
+ * left to right, broken anywhere so a long code never widens a phone screen. `data-tech-code` tells the QA sweep the code
+ * is shown on purpose.
+ */
+export function TechCode({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <code
+      dir="ltr"
+      data-tech-code=""
+      className={cx('break-all font-mono text-[11px] font-normal text-slate-400', className)}
+    >
+      {children}
+    </code>
+  );
+}
+
 export function Spinner({ label }: { label?: string }) {
   return (
     <div className="flex items-center justify-center gap-2 py-10 text-slate-500">

@@ -41,6 +41,8 @@ export function scanPage({ routeErrorTitle, maxChars = 120000, mainOnly = false 
       t,
       ltr: !!p.closest('[dir="ltr"], code, pre, kbd, samp'),
       code: !!p.closest('code, pre'),
+      // A technical code shown beside its Arabic name on purpose (TechCode — QA ADM-1, ADM-2).
+      tech: !!p.closest('[data-tech-code]'),
       main: !!p.closest('main, [role="dialog"]'),
     });
   }

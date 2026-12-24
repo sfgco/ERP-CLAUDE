@@ -30,6 +30,7 @@ interface ClassifyApi {
   findBadValues(text: string): string[];
   findRawIds(text: string): string[];
   looksLikeJson(text: string, o?: { code?: boolean }): boolean;
+  isShownOnPurpose(piece: { t: string; code?: boolean; tech?: boolean }): boolean;
   pageShapeFindings(
     scan: { hasMain: boolean; mainTextLength: number; media: number; spinners?: number },
     o?: { expectMain?: boolean },
@@ -273,6 +274,19 @@ describe('check:qa — machine text and states', () => {
     expect(c.looksLikeJson('null')).toBe(false);
     expect(c.findRawIds('المستلم 6b2b0713b4e3acca40376aca')).toEqual(['6b2b0713b4e3acca40376aca']);
     expect(c.findRawIds('CSR-2026-00001 و 12345')).toEqual([]);
+  });
+
+  it('leaves a technical code shown beside its Arabic name alone (TechCode — QA ADM-1, ADM-2)', async () => {
+    const c = await load<ClassifyApi>('classify.mjs');
+    expect(c.isShownOnPurpose({ t: 'hr.employees', tech: true })).toBe(true);
+    expect(c.isShownOnPurpose({ t: 'business_development', code: true, tech: true })).toBe(true);
+    // Unmarked, the same code is read as any other text and reported.
+    expect(c.isShownOnPurpose({ t: 'hr.employees' })).toBe(false);
+    expect(c.isShownOnPurpose({ t: 'business_development', code: true })).toBe(false);
+    expect(c.findLatin('business_development', { ltr: true }).enums).toEqual(['business_development']);
+    // JSON stays data as before.
+    expect(c.isShownOnPurpose({ t: '["a","b"]' })).toBe(true);
+    expect(c.isShownOnPurpose({ t: 'null', code: true })).toBe(true);
   });
 
   it('reports interface states left in English (asset «working», a stage «submitted»)', async () => {

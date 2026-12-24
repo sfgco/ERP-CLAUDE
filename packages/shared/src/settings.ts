@@ -1726,7 +1726,8 @@ export const SETTING_DEFINITIONS = {
   'bd.improvementKinds': def({
     key: 'bd.improvementKinds',
     labelAr: 'أنواع فرص التطوير',
-    descriptionAr: 'الأنواع التي تُختار لفرصة التطوير؛ «خدمة جديدة» (new_service) يُحتسب في مؤشر «عدد الخدمات المستحدثة»',
+    // QA BD-1 (owner 2026-12-24): the text names the kind by its Arabic name only, never by its code.
+    descriptionAr: 'الأنواع التي تُختار لفرصة التطوير؛ النوع «خدمة جديدة» يُحتسب في مؤشر «عدد الخدمات المستحدثة»',
     group: 'business_development',
     schema: bdListSchema,
     default: DEFAULT_BD_IMPROVEMENT_KINDS as { code: string; labelAr: string }[],

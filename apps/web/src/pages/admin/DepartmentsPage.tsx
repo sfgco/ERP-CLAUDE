@@ -19,11 +19,12 @@ import {
   Spinner,
   Table,
   Td,
+  TechCode,
 } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { useDepartments, type Dept } from './_shared';
 
-/** Departments and sub-departments [HR §3.1.1–3.1.2]. */
+/** Departments and sub-departments [HR §3.1.1–3.1.2]. QA ADM-2: the code is small, beside the Arabic name. */
 export function DepartmentsPage() {
   const { t } = useTranslation();
   const toast = useToast();
@@ -82,7 +83,7 @@ export function DepartmentsPage() {
             {depts.data?.items.map((d) => (
               <tr key={d._id}>
                 <Td>
-                  <code className="text-xs">{d.code}</code>
+                  <TechCode>{d.code}</TechCode>
                 </Td>
                 <Td className="font-medium">{d.nameAr}</Td>
                 <Td>{name(d.parentId)}</Td>

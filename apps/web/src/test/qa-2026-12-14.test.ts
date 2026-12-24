@@ -317,7 +317,8 @@ describe('QA 2026-12-14 — the audit log screen names what it shows [ERP-017]',
   it('every resource code the API writes is named, after its department', () => {
     const codes = new Set<string>();
     const pattern =
-      /(?:\bresource|\bRESOURCE|\bRES|[aA]uditResource)\s*[:=]\s*['`]([a-z_]+(?:\.[a-z_]+)*)['`]/g;
+      // QA ADM-2: camelCase segments too (`finance.ledgerExport`), which the first pattern left out.
+      /(?:\bresource|\bRESOURCE|\bRES|[aA]uditResource)\s*[:=]\s*['`]([a-z][a-zA-Z_]*(?:\.[a-zA-Z_]+)*)['`]/g;
     for (const f of walk(apiSrc)) for (const m of read(f).matchAll(pattern)) codes.add(m[1]);
     codes.add('sales.report.monthly_revenue'); // SALES_REPORT_RESOURCE(code) builds `sales.report.<code>`
     expect(codes.size).toBeGreaterThan(200);

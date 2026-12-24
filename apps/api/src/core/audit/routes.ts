@@ -6,6 +6,7 @@ import { validate } from '../http/validate';
 import { requireAuth } from '../auth/middleware';
 import { authorize } from '../rbac/authorize';
 import { AuditLog } from './model';
+import { withDocumentNumbers } from './service';
 
 export const auditRouter = Router();
 
@@ -52,6 +53,7 @@ auditRouter.get(
         .lean(),
       AuditLog.countDocuments(filter),
     ]);
-    res.json({ items, total, page: q.page, limit: q.limit });
+    // QA ADM-1 (owner 2026-12-24): each row names the document it is about by its number, not by its internal id.
+    res.json({ items: await withDocumentNumbers(items), total, page: q.page, limit: q.limit });
   }),
 );

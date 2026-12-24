@@ -67,7 +67,7 @@ import {
   flattenKeys,
   guardFor,
   listOf,
-  looksLikeJson,
+  isShownOnPurpose,
   findRawIds,
   normalizeMessage,
   paramValue,
@@ -333,7 +333,7 @@ function textFindings(scan, { pattern, href, account, width, expectMain = true }
   }
   for (const f of pageShapeFindings(scan, { expectMain })) add({ ...base, where: pattern, ...f });
   for (const piece of [...scan.texts, ...scan.attrs]) {
-    if (looksLikeJson(piece.t, { code: piece.code })) continue;
+    if (isShownOnPurpose(piece)) continue;
     // The shell (menu, top and bottom bars) repeats on every page: one finding for all of them.
     const where = piece.main ? pattern : '(الإطار المشترك)';
     const text = { ...base, area: piece.main ? area : '', where, context: piece.t.slice(0, 80) };
