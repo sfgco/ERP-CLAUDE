@@ -108,6 +108,16 @@ P5 adds no login and no sample: every figure is computed from the P1–P4 sample
 52. **Targets** — nasser → «تحديد مستهدف شهر …»: one value per KPI and month; changing it needs «سبب التعديل», and every version stays in «سجل المستهدفات» with the previous value, the reason and who set it. A percentage above 100 is refused. talal and abdullah read only. The values are the owner's: none is seeded, «مؤقت حتى اعتماد المالك». [PRC §8; Q21]
 53. **«تقارير المشتريات»** — nasser or abdullah → `/procurement/reports`: the seven reports of plan §7.11 — requests by department, type and state; quotes and comparisons; orders and supply; receipts and returns; invoices sent to Finance; suppliers with their computed facts; delays and their reasons — with the period, the department and the source (the supplier filter on the API), the fields to keep, «معاينة», Excel and PDF. Every export is audited. talal, khalid, abdulaziz and shahad do not see them. [PRC §10.6; Q22]
 
+## Walk — the price list (`procurement-price-list`, about 10 minutes) [DECISIONS §51]
+
+The reviewer's guide, with the questions for the Procurement manager, is `docs/REVIEW_WALK_PRICES.md`. The seed loads the owner's list from `apps/api/seed-private/price-list.json` when that git-ignored file is on the developer's machine, and an invented sample («… تجريبية») otherwise (tests and staging included); a list that exists is never touched.
+
+1. nasser → «قائمة الأسعار» `/procurement/prices`: the tabs «الحاويات» (outdoor, indoor), «التوصيل», «الرافعات»; cost, minimum price, VAT and total per item; «بلا سعر» on an item without a price.
+2. «سعر جديد»: the figures follow the typing; with a coming day the current price stays and the next one shows beside it. «سجل التغييرات» has the old and new price, the person and the time.
+3. «تصدير Excel», change a price in the file, «استيراد ملف»: the preview lists the differences; «حفظ» writes them as new entries.
+4. talal: the same fields; no stop, save of a file, export or rule. abdullah: reads with the cost. khalid → «أسعار التوصيل والرافعات»: the two tabs, «ملاحظة مراجعة»; nasser is notified. sultan: no page before `sales-container-pricing`.
+5. nasser → «إعدادات المشتريات» → the price list's card: the percentage and the VAT rule, both «مؤقت».
+
 ## The owner's walk 2026-12-06 — what changed
 
 The owner walked `procurement-p5` on the running app; three points were fixed on the slice that owns each, with tests, and merged forward (`p1` → `p5`, never rebased):
@@ -202,3 +212,19 @@ The owner walked `procurement-p5` on the running app; three points were fixed on
 | `apps/api/src/modules/sales/prcPort.ts`, `apps/api/src/modules/marketing/prcPort.ts` | `financeSentAt`: when Sales' request and Marketing's ticket were last handed to Finance, read from each module's own log — the KPI «متوسط مدة اعتماد الطلبات لدى المالية» without a copy |
 | `apps/web/src/router.tsx`, `shared/layout/AppShell.tsx`, `locales/ar/common.json` | `/procurement/dashboard` and `/procurement/reports`, the two menu items (the reports one by the `procurement.reports` permission), the Arabic labels; «ر.س» in place of «ريال» in Procurement's copy (the owner's walk, point 3) |
 | `apps/web/src/test/procurement-amounts.test.ts` (new) | the owner's walk, point 3: the amount cards carry `common.currency`; no Procurement copy says «ريال» |
+
+## Shared files touched by the price list (and why)
+
+| File | Why |
+|---|---|
+| `packages/shared/src/schemas/procurementPrices.ts` (new), `index.ts` | the item, price, review and import inputs; the figures the API and the web compute with one function |
+| `packages/shared/src/settings.ts` | `procurement.prices.markupPercent`, `procurement.prices.deliveryIncludesVat` (both «مؤقت»), `procurement.prices.indoorNote` |
+| `packages/shared/src/permissions.ts` | `costHalalas` is a sensitive field of `procurement.prices`: hidden from every role without a rule for it |
+| `packages/shared/src/notifications.ts` | `procurement.prices.review_noted` — Operations' note to Procurement |
+| `apps/api/src/bootstrap.ts` | the price list's grants on Procurement's, Finance's, the executive's and Operations' roles |
+| `apps/api/src/core/settings/routes.ts` | the system admin's page refuses `procurement.prices.*`: only Procurement changes prices |
+| `apps/api/src/subscribers.ts` | Procurement's first outbox subscriber: Operations' review note becomes a notification |
+| `apps/api/src/seedPrices.ts` (new), `seedProcurement.ts`, `.gitignore` | the list in the seed; `seed-private/` never reaches the public repository |
+| `apps/api/src/departments.smoke.test.ts`, `qa-authz-order.test.ts`, `apps/web/src/test/departments.test.ts` | the new routes, page and menu entries in the guards |
+| `apps/web/src/router.tsx`, `lib/accessGates.ts`, `shared/layout/portalNav.ts`, `pages/NotificationsPage.tsx`, `locales/ar/common.json` | the page, its gate, its entry under «المشتريات» and under «التشغيل», the notification type, the Arabic copy |
+| `apps/web/src/shared/ui/kpiDeltaView.ts` (was `kpiDelta.ts`), `KpiDelta.tsx`, `test/insights-i3.test.ts` | the two names differed only in letter case, which macOS cannot tell apart: the web did not typecheck there |
