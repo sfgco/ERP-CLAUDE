@@ -7,6 +7,7 @@ import { ApiError, del, get, patch, post } from '@/lib/api';
 import { riyadhToday } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Card, DateInput, Dialog, EmptyState, Field, FormActions, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, activeFilterCount } from '@/shared/ui';
+import { PdfButton } from '@/shared/ui/PdfButton';
 import { FilterBar } from '@/shared/ui/FilterBar';
 import { TAP } from '../_phone';
 import { useToast } from '@/shared/ui/Toast';
@@ -267,6 +268,7 @@ export function FinStatementPage() {
         subtitle={`${s.departmentAr} — ${s.periodAr}`}
         actions={
           <div className="flex flex-wrap gap-2">
+            <PdfButton kind="finance.statement" id={s._id} />
             {s.can.remove && (
               <Button
                 variant="secondary"

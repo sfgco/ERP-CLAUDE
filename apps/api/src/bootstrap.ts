@@ -11,10 +11,10 @@ import { canAccessDiscussion, discussionByNumber } from './core/discussions/serv
 import { runEventReminders } from './core/calendar/jobs';
 import { runDocumentExpiryAlerts } from './core/documents/service';
 import { registerExportResource } from './core/export/service';
-import { ensureCodingRegistry, registerCodingCore } from './core/coding';
+import { ensureCodingRegistry, openOn, registerCodedDocumentAccess, registerCodingCore } from './core/coding';
 import { withCodingGrants } from './core/coding/roles';
 import { withMinutesGrants } from './core/calendar/minutes.roles';
-import { canReadMinutesFiles, minutesFilesLocked } from './core/calendar/minutes.service';
+import { canReadMinutesFiles, minutesFilesLocked, openableMinutesIds } from './core/calendar/minutes.service';
 import { User } from './core/auth/model';
 import { Department } from './core/org/model';
 import { Role } from './core/rbac/model';
@@ -34,6 +34,7 @@ import {
   DEFAULT_SUS_MATERIALS,
   DEPARTMENT_CODES,
   DEPARTMENT_NAMES_AR,
+  MEETING_MINUTES_DOCUMENT_TYPE,
   MEETING_MINUTES_OWNER,
   MKT_BUILTIN_METRICS,
   SALES_KPI_AR,
@@ -117,6 +118,10 @@ export function registerModules(): void {
   // «محاضر الاجتماعات» [DECISIONS §47 NUM2 M5, M8]: the files of a minutes open for its readers and stay once submitted.
   registerRecordAccess(MEETING_MINUTES_OWNER, (req, id) => canReadMinutesFiles(req, id));
   registerRecordLock(MEETING_MINUTES_OWNER, (id) => minutesFilesLocked(id));
+  // «سجل الترميز» [DECISIONS §52 ز]: a minutes' number opens for its readers (M8) — the minutes page's own check.
+  registerCodedDocumentAccess(MEETING_MINUTES_DOCUMENT_TYPE, async (req, ids) =>
+    openOn(await openableMinutesIds(req, ids)),
+  );
   registerRecordResolver('calendar_event', async (idOrNumber) => {
     const ev = await CalendarEvent.findOne({
       deletedAt: null,
@@ -213,7 +218,8 @@ export function baselineDefinitions() {
   );
   return {
     logicVersion: BASELINE_LOGIC_VERSION,
-    // NUM1 [DECISIONS §47 C10]: «سجل الترميز» for Governance, the executive and every department manager (his department).
+    // NUM1 [DECISIONS §47 C10]: «سجل الترميز» for Governance, the executive and every department manager (his department);
+    // §52 ز: every employee of a department reads the whole register (`employee`), its content behind each document's check.
     // NUM2 [DECISIONS §47 NUM2 M8]: «محاضر الاجتماعات» — every employee on his own, managers approve, Governance and the executive read.
     roles: withMinutesGrants(withCodingGrants([...coreWithFinance, ...SALES_ROLES, ...MARKETING_ROLES, ...SUSTAINABILITY_ROLES, ...CS_ROLES, ...OPS_ROLES, ...PROCUREMENT_ROLES, ...IT_ROLES, ...LEGAL_ROLES, ...GOV_ROLES, ...BD_ROLES])),
     workflows: [...DEFAULT_WORKFLOWS, ...SALES_WORKFLOWS, ...HR_WORKFLOWS, ...MARKETING_WORKFLOWS, ...SUSTAINABILITY_WORKFLOWS, ...CS_WORKFLOWS, ...FINANCE_WORKFLOWS, ...PROCUREMENT_WORKFLOWS],

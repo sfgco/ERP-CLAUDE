@@ -8,6 +8,7 @@ import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { riyadhToday } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Card, DateInput, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Textarea, activeFilterCount } from '@/shared/ui';
+import { PdfButton } from '@/shared/ui/PdfButton';
 import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
 import { MoneyInput } from '../finance/_ui';
@@ -471,6 +472,7 @@ export function PurchaseRequestPage() {
         subtitle={`${r.typeAr || t('prc.requests.noType')} — ${r.departmentAr}`}
         actions={
           <div className="flex flex-wrap gap-2">
+            <PdfButton kind="procurement.request" id={r._id} />
             {r.can.edit && (
               <Link to={`/purchase-requests/${r._id}/edit`}>
                 <Button variant="secondary">{r.state === 'needs_info' ? t('prc.request.complete') : t('actions.edit')}</Button>

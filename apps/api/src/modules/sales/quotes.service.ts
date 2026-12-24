@@ -27,6 +27,7 @@ import { sellerForDocuments, type SellerForDocuments } from '../finance/reads';
 import { composeAndSend } from '../../core/email/service';
 import { User } from '../../core/auth/model';
 import { withTransaction } from '../../db';
+import { objectIdsOf } from '../../core/coding/access';
 import { riyadhDayEndOf, riyadhDayRange, riyadhDayStartOf } from '../../core/dates/businessDays';
 import {
   canAccessCustomer,
@@ -196,6 +197,16 @@ export async function quoteScopeFilter(
 export async function canAccessQuote(req: AuthedRequest, id: string): Promise<boolean> {
   const eff = await permissionOn(req, 'sales.quotes', 'view');
   return !!eff && !!(await Quote.exists({ _id: id, deletedAt: null, ...scopeFilter(req, eff) }));
+}
+/** «سجل الترميز» [DECISIONS §52 ز]: of these quotes, those the caller opens — `canAccessQuote` in one query. */
+export async function openableQuoteIds(req: AuthedRequest, ids: readonly string[]): Promise<Set<string>> {
+  const valid = objectIdsOf(ids);
+  const eff = valid.length ? await permissionOn(req, 'sales.quotes', 'view') : null;
+  if (!eff) return new Set();
+  const rows = await Quote.find({ _id: { $in: valid }, deletedAt: null, ...scopeFilter(req, eff) })
+    .select('_id')
+    .lean();
+  return new Set(rows.map((r) => String(r._id)));
 }
 /** Internal pricing fields are for the quote's owner, Sales management, Finance and the executive [SAL §16]. */
 function seesInternal(req: AuthedRequest, q: QuoteDoc, eff: { scope: string }): boolean {

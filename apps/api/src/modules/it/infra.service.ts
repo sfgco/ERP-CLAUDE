@@ -30,6 +30,7 @@ import { Party } from '../../core/parties/model';
 import { notify } from '../../core/notifications/service';
 import { riyadhDate } from '../../core/dates/businessDays';
 import { withTransaction, type Id } from '../../db';
+import { objectIdsOf } from '../../core/coding/access';
 import { spentFacts } from '../finance/share';
 import { CsTransfer } from '../cs/model';
 import { Ticket } from '../tickets/model';
@@ -200,6 +201,17 @@ export async function listContracts(req: AuthedRequest, q: { state?: ItContractS
     cards = cards.filter((c) => normalizeArabic(`${c.number} ${c.titleAr} ${c.partyName}`).includes(needle) || c.number.includes(upper) || !!c.code?.includes(upper));
   }
   return { canCreate: r.manager, counts, items: cards };
+}
+
+/**
+ * «سجل الترميز» [DECISIONS §52 ز]: of these vendor contracts, those the caller opens — the contract page's own check
+ * (`requireReader`: IT and the executive) over the contracts that exist, in one query.
+ */
+export async function openableContractIds(req: AuthedRequest, ids: readonly string[]): Promise<Set<string>> {
+  const valid = objectIdsOf(ids);
+  if (!valid.length || !itReach(req).reader) return new Set();
+  const rows = await ItContract.find({ _id: { $in: valid } }).select('_id').lean();
+  return new Set(rows.map((r) => String(r._id)));
 }
 
 export async function getContract(req: AuthedRequest, id: string) {

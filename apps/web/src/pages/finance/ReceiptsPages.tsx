@@ -9,6 +9,7 @@ import { riyadhToday } from '@/lib/dates';
 import { openSignedUrl } from '@/lib/download';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, FormActions, DateInput, cx, activeFilterCount } from '@/shared/ui';
+import { PdfButton } from '@/shared/ui/PdfButton';
 import { useToast } from '@/shared/ui/Toast';
 import { finError, qs, sar } from './_data';
 import { Money, MoneyInput, ReasonDialog, Row, TAP, TAP_ROW } from './_ui';
@@ -627,6 +628,7 @@ export function FinReceiptPage() {
         subtitle={`${r.kindAr} · ${r.payerName}`}
         actions={
           <div className="flex flex-wrap gap-2">
+            <PdfButton kind="finance.receipt" id={r._id} />
             {r.customerId && (
               <Link to={`/finance/statement?customerId=${r.customerId}`}>
                 <Button variant="secondary">{t('fin.rct.statement.title')}</Button>

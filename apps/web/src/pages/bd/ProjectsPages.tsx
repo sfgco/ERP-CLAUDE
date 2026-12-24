@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { BD_PROJECT_STATES, bdProjectInputSchema, type BdProjectState } from '@eayni/shared';
 import { get, patch, post } from '@/lib/api';
 import { Alert, Badge, Button, Card, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, activeFilterCount } from '@/shared/ui';
+import { PdfButton } from '@/shared/ui/PdfButton';
 import { FilterBar } from '@/shared/ui/FilterBar';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { cardValue } from '../governance/HomePage';
@@ -265,7 +266,7 @@ export function BdProjectPage() {
   const p = q.data;
   return (
     <div className="space-y-4">
-      <PageHeader title={p.nameAr} subtitle={`${p.departmentNameAr} · ${p.responsibleName}`} actions={<span className="flex gap-1"><Badge tone={PROJECT_TONE[p.state]}>{p.stateAr}</Badge>{p.late && <Badge tone="red">{t('bd.projects.late')}</Badge>}</span>} />
+      <PageHeader title={p.nameAr} subtitle={`${p.departmentNameAr} · ${p.responsibleName}`} actions={<span className="flex flex-wrap items-center gap-1"><Badge tone={PROJECT_TONE[p.state]}>{p.stateAr}</Badge>{p.late && <Badge tone="red">{t('bd.projects.late')}</Badge>}<PdfButton kind="bd.project" id={p._id} /></span>} />
       <Card title={<BdNumber value={p.number} />}>
         <dl className="grid gap-3 text-sm sm:grid-cols-3">
           <div className="sm:col-span-3">

@@ -1,5 +1,5 @@
 import ExcelJS from 'exceljs';
-import type { Authz } from '../http/context';
+import type { AuthedRequest, Authz } from '../http/context';
 import { badRequest } from '../http/errors';
 
 export interface ExportField {
@@ -43,6 +43,11 @@ export interface ExportResource {
      * caller's own roles reads it as its outside-reader view (Finance: as the executive). The export route never sets it.
      */
     reader?: 'oversight';
+    /**
+     * The caller, set by the export route: a resource whose rows hang on each record's own access check reads it from
+     * here («سجل الترميز» gives a document's link only to one who may open it — DECISIONS §52 ز). An oversight run has none.
+     */
+    req?: AuthedRequest;
   }) => Promise<Record<string, unknown>[]>;
   /**
    * Lines under the rows, such as totals. The owner computes them over the whole filter, not over the rows of the file,

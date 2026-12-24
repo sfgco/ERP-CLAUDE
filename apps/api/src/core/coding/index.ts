@@ -1,12 +1,21 @@
 import { env } from '../../config';
 import { registerExportResource } from '../export/service';
-import { exportRegister } from './register';
+import { exportRegister, readerReachOf } from './register';
 
 /**
  * «الترميز» — the coding core [POL-ADM-001; DECISIONS §47]. What the modules call (NUM2): `issueCode` inside their
  * document's final approval, `registerIncoming` for an incoming document, `cancelCode` and `issueAmendedCode` from their
  * own cancel and amendment actions, and the readers `liveCodeOf`, `codesOf`, `getCode`.
  */
+/** §52 ز: each module's check of who opens its coded document from «سجل الترميز» (access.ts). */
+export {
+  hasCodedDocumentAccess,
+  objectIdsOf,
+  openOn,
+  registerCodedDocumentAccess,
+  type CodedDocumentAnswer,
+  type CodedDocumentOpenMany,
+} from './access';
 export {
   cancelCode,
   codesOf,
@@ -23,7 +32,11 @@ export {
 } from './service';
 
 let registered = false;
-/** «سجل الترميز» in the platform export builder (Excel, PDF), with the list's own reach and filters. */
+/**
+ * «سجل الترميز» in the platform export builder (Excel, PDF): the export's reach (C10 — unchanged by §52 ز), the list's
+ * filters, and the list's rule for each row: its link only for one who may open the document, its content only for him
+ * or a reader of the register's details.
+ */
 export function registerCodingCore(): void {
   if (registered) return;
   registered = true;
@@ -48,8 +61,10 @@ export function registerCodingCore(): void {
       { key: 'originalNumber', labelAr: 'الرقم الأصلي للوارد' },
       { key: 'senderName', labelAr: 'الجهة المرسلة' },
     ],
-    query: async ({ filters, authz, userId, limit }) => {
-      const rows = await exportRegister(filters, authz, userId, limit);
+    query: async ({ filters, authz, userId, limit, req }) => {
+      // Without the caller (an oversight run) no row has a link, and the export's reach is its details reach (C10).
+      const details = req ? (await readerReachOf(req)).details : authz;
+      const rows = await exportRegister(filters, { list: authz, details, userId, req }, limit);
       return rows.map((r) => ({
         ...r,
         issuedByName: r.issuedBy.nameAr,

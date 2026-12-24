@@ -13,10 +13,13 @@ import { canReadNoteFiles, govActionWorkItems } from './notes.service';
 import { runLowPerformance } from './targets.service';
 import { runLateWork } from './lateWork';
 import { registerGovExports } from './log.service';
-import { canReadNoticeFiles } from './notices.service';
-import { APPROVED_ATTACHMENT_OWNER } from './attachments.service';
-import { LETTER_SEAL_OWNER } from './letters.service';
-import { INCOMING_FILE_OWNER, canReadIncomingFiles } from './incoming.service';
+import { NOTICE_DOCUMENT_TYPE, canReadNoticeFiles, noticePagesFor } from './notices.service';
+import { APPROVED_ATTACHMENT_OWNER, ATTACHMENT_DOCUMENT_TYPE, approvedAttachmentPagesFor } from './attachments.service';
+import { LETTER_SEAL_OWNER, openableLetterIds } from './letters.service';
+import { LETTER_DOCUMENT_TYPE } from './letters.numbers';
+import { INCOMING_FILE_OWNER, canReadIncomingFiles, openableIncomingIds } from './incoming.service';
+import { GOV_INCOMING_DOCUMENT_TYPE } from '@eayni/shared';
+import { openOn, registerCodedDocumentAccess } from '../../core/coding';
 import { registerSummarySource } from '../../core/insights/weeklySummary';
 import { weeklyFigures } from './weekly';
 
@@ -97,4 +100,13 @@ export function registerGovernanceModule(): void {
   // is ever deleted.
   registerRecordAccess(INCOMING_FILE_OWNER, (req, id) => canReadIncomingFiles(req, id));
   registerRecordLock(INCOMING_FILE_OWNER, async () => true);
+  // «سجل الترميز» [DECISIONS §52 ز]: every department reads the register; a number's link opens for whoever opens its
+  // document's page — each page's own check: the letter's readers, the circular's desk and its recipients («تعاميمي»),
+  // the approved attachment's readers, the incoming document's readers — one query per type for all the rows.
+  registerCodedDocumentAccess(LETTER_DOCUMENT_TYPE, async (req, ids) => openOn(await openableLetterIds(req, ids)));
+  registerCodedDocumentAccess(NOTICE_DOCUMENT_TYPE, (req, ids) => noticePagesFor(req, ids));
+  registerCodedDocumentAccess(ATTACHMENT_DOCUMENT_TYPE, (req, ids) => approvedAttachmentPagesFor(req, ids));
+  registerCodedDocumentAccess(GOV_INCOMING_DOCUMENT_TYPE, async (req, ids) =>
+    openOn(await openableIncomingIds(req, ids)),
+  );
 }

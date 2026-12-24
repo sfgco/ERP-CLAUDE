@@ -13,6 +13,7 @@ import { recordAudit } from '../../core/audit/service';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { badRequest, conflict, forbidden, notFound } from '../../core/http/errors';
 import { withTransaction } from '../../db';
+import { objectIdsOf } from '../../core/coding/access';
 import { OID, sustainabilityDepartmentId, wide } from './access';
 import { readyCodingRegistry } from './coding';
 import { annualHtmlOf, annualReport, type AnnualHtmlData } from './community.service';
@@ -59,6 +60,23 @@ async function assertIssuer(req: AuthedRequest): Promise<void> {
 /** Who reads the issued copies: whoever reads the reports — the department and the executive. */
 async function assertReader(req: AuthedRequest): Promise<void> {
   if (!(await wide(req, RES, 'view'))) throw forbidden();
+}
+
+/**
+ * «سجل الترميز» [DECISIONS §52 ز]: of these issued copies of one report, those the caller opens — the report page's own
+ * check (`assertReader`: the department and the executive) over the copies that exist, in one query.
+ */
+export async function openableIssuedReportIds(
+  req: AuthedRequest,
+  kind: SusIssuedReportKind,
+  ids: readonly string[],
+): Promise<Set<string>> {
+  const valid = objectIdsOf(ids);
+  if (!valid.length || !(await wide(req, RES, 'view'))) return new Set();
+  const rows = await SusIssuedReport.find({ _id: { $in: valid }, kind })
+    .select('_id')
+    .lean();
+  return new Set(rows.map((r) => String(r._id)));
 }
 
 /** Also run by the route before the body is read (403 before 400 — QA API-2). */

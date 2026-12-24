@@ -7,6 +7,7 @@ import { api, get, post, put } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { Badge, Button, Card, DateInput, Dialog, EmptyState, Field, FormActions, Input, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { PdfButton } from '@/shared/ui/PdfButton';
 import { useToast } from '@/shared/ui/Toast';
 import i18n from '@/i18n';
 import { currentPeriod, figure, fromStored, pct, query, sourceTone, statusTone, toStored, useMarketingMeta, type ProjectAnalysis } from './_data';
@@ -37,12 +38,14 @@ export function AnalysisTab({ projectId }: { projectId: string }) {
   const key = ['mkt', 'project', projectId, 'analysis', period, campaignId, platform];
   const q = useQuery({ queryKey: key, queryFn: () => get<ProjectAnalysis>(`/marketing/projects/${projectId}/analysis${query({ period, campaignId, platform })}`) });
   const [dialog, setDialog] = useState<'form' | 'actual' | 'import' | 'note' | { target: string } | null>(null);
+  // The same report as the Excel file, in the export builder's printable format for «تنزيل PDF» [DECISIONS §52 ط].
+  const report = (format: 'xlsx' | 'pdf') => ({ resource: 'marketing.report.target_vs_actual', fields: ['period', 'scope', 'metric', 'target', 'actual', 'achievementBp', 'remaining', 'status', 'sources'], filters: { from: q.data?.history[0]?.period ?? period, to: period, projectId }, format, limit: 5000 });
   const download = useMutation({
     mutationFn: async () => {
       const res = await api<Response>('/export', {
         method: 'POST',
         raw: true,
-        body: { resource: 'marketing.report.target_vs_actual', fields: ['period', 'scope', 'metric', 'target', 'actual', 'achievementBp', 'remaining', 'status', 'sources'], filters: { from: q.data?.history[0]?.period ?? period, to: period, projectId }, format: 'xlsx', limit: 5000 },
+        body: report('xlsx'),
       });
       const url = URL.createObjectURL(await res.blob());
       const a = document.createElement('a');
@@ -100,6 +103,7 @@ export function AnalysisTab({ projectId }: { projectId: string }) {
               <Button onClick={() => setDialog('actual')}>{t('mkt.analysis.record')}</Button>
             </>
           )}
+          <PdfButton load={async () => (await api<Response>('/export', { method: 'POST', raw: true, body: report('pdf') })).blob()} />
           <Button variant="secondary" onClick={() => download.mutate()} loading={download.isPending}>
             {t('mkt.analysis.export')}
           </Button>

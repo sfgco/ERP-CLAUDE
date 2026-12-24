@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { isoDatesInText } from '@/lib/dates';
@@ -70,11 +70,38 @@ export interface Picked {
   attachmentId: string;
   fileName: string;
 }
-export function FilesInput({ files, onChange, label, camera }: { files: Picked[]; onChange: (next: Picked[]) => void; label?: string; camera?: boolean }) {
+export function FilesInput({
+  files,
+  onChange,
+  label,
+  camera,
+  imagesOnly,
+  multiple,
+}: {
+  files: Picked[];
+  onChange: (next: Picked[]) => void;
+  label?: string;
+  camera?: boolean;
+  /** Image files only: the picker offers images, and the camera on a phone, and refuses any other file. */
+  imagesOnly?: boolean;
+  multiple?: boolean;
+}) {
   const { t } = useTranslation();
+  // Several files picked at once arrive one by one: each is added to the list as it stands, not to the list of the render.
+  const latest = useRef(files);
+  latest.current = files;
   return (
     <div className="space-y-1">
-      <FileUploader label={label} camera={camera} onUploaded={(a) => onChange([...files, a])} />
+      <FileUploader
+        label={label}
+        camera={camera}
+        imagesOnly={imagesOnly}
+        multiple={multiple}
+        onUploaded={(a) => {
+          latest.current = [...latest.current, a];
+          onChange(latest.current);
+        }}
+      />
       {files.map((x) => (
         <div key={x.attachmentId} className="flex items-center justify-between gap-2 text-xs text-slate-600">
           <span className="min-w-0 truncate">{x.fileName}</span>
@@ -83,6 +110,37 @@ export function FilesInput({ files, onChange, label, camera }: { files: Picked[]
           </button>
         </div>
       ))}
+    </div>
+  );
+}
+/**
+ * DECISIONS §52 و: a result's photos (image files, several at once) under a heading. A group, not a `<label>`: a tap on
+ * the heading opens no camera on a phone; the picker's own buttons do.
+ */
+export function PhotosGroup({
+  label,
+  required,
+  error,
+  hint,
+  files,
+  onChange,
+}: {
+  label: string;
+  required?: boolean;
+  error?: string;
+  hint?: string;
+  files: Picked[];
+  onChange: (next: Picked[]) => void;
+}) {
+  const id = useId();
+  return (
+    <div role="group" aria-labelledby={id} className="space-y-1.5">
+      <div id={id} className="text-sm font-medium text-slate-700">
+        {label}
+        {required && <span className="text-red-500 ms-1">*</span>}
+      </div>
+      <FilesInput files={files} onChange={onChange} imagesOnly multiple />
+      {error ? <div className="text-xs text-red-600">{error}</div> : hint && <div className="text-xs text-slate-500">{hint}</div>}
     </div>
   );
 }

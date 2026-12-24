@@ -70,6 +70,7 @@ exportRouter.post(
       userId: String(user._id),
       limit: body.limit,
       fields: body.fields,
+      req,
     });
     const { header, columns, data, fields } = await buildRows(resource, body.fields, rows, hidden);
     // Totals under the rows, when the resource has them: computed by its owner over the whole filter.
