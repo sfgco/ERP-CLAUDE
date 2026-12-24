@@ -305,7 +305,11 @@ describe('NUM2 Sales — quotes and certificates [POL-ADM-001; SAL §6.3, §7.2�
     const made = await request(app())
       .post('/api/v1/sales/quotes')
       .set(auth(t.reem))
-      .send({ customerId, lines: [{ itemId: visitId, quantity: 4, discountPercentBp: 500 }] });
+      .send({
+        customerId,
+        lines: [{ itemId: visitId, quantity: 4, discountPercentBp: 500 }],
+        discountReason: 'سبب تجريبي',
+      });
     expect(made.status, JSON.stringify(made.body)).toBe(201);
     expect(made.body.code).toBeUndefined();
     const id = made.body._id as string;
@@ -365,7 +369,11 @@ describe('NUM2 Sales — quotes and certificates [POL-ADM-001; SAL §6.3, §7.2�
       const q = await request(app())
         .post('/api/v1/sales/quotes')
         .set(auth(t.reem))
-        .send({ customerId, lines: [{ itemId: visitId, quantity: 2, discountPercentBp: 500 }] });
+        .send({
+          customerId,
+          lines: [{ itemId: visitId, quantity: 2, discountPercentBp: 500 }],
+          discountReason: 'سبب تجريبي',
+        });
       const s = await request(app()).post(`/api/v1/sales/quotes/${q.body._id}/submit`).set(auth(t.reem));
       expect(s.body.state).toBe('pending_approval');
       return q.body._id as string;

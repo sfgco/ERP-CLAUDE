@@ -28,6 +28,8 @@ interface ApprovalEvent {
   quoteNumber: string;
   customer: string;
   maxDiscountBp: number;
+  /** DECISIONS §52 أ: the reason the discount was asked. */
+  discountReason?: string;
   totalHalalas: number;
   requiredLevel: 'none' | 'manager' | 'executive';
   approvedLevel: 'none' | 'manager' | 'executive' | null;
@@ -42,8 +44,9 @@ const tone = {
 } as const;
 
 /**
- * واجهة مصفوفة الخصومات والاعتمادات [SAL §7.2, §18 (8)]: the discount limits per level and the approval mode (read-only;
- * the admin edits them in /admin/settings «المبيعات»), and the log of every discount approval with who decided.
+ * واجهة مصفوفة الخصومات والاعتمادات [SAL §7.2, §18 (8)]: who approves a quote — every discount, whatever its size, the
+ * executive management (DECISIONS §52 أ, قرار المالك; the limits in /admin/settings no longer lower the level), a quote
+ * with no discount as the approval mode says — and the log of every discount approval with its reason and who decided.
  */
 export function DiscountMatrixPage() {
   const { t } = useTranslation();
@@ -60,7 +63,7 @@ export function DiscountMatrixPage() {
   const m = prices.data?.matrix;
   const pct = (bp: number | null | undefined) =>
     typeof bp === 'number'
-      ? `⁦${(bp / 100).toLocaleString('ar-SA-u-nu-latn', { maximumFractionDigits: 1 })}%⁩`
+      ? `⁦${(bp / 100).toLocaleString('ar-SA-u-nu-latn', { maximumFractionDigits: 2 })}%⁩`
       : '—';
   return (
     <>
@@ -73,27 +76,24 @@ export function DiscountMatrixPage() {
             <Spinner />
           ) : (
             <div className="space-y-3">
-              {m.limitsUnset && <Alert kind="warning">{t('sales.pricelist.limitsUnset')}</Alert>}
-              <Table head={[t('sales.matrix.level'), t('sales.matrix.maxDiscount'), t('sales.matrix.above')]}>
+              <Alert kind="info">{t('sales.discountApproval.rule')}</Alert>
+              <Table
+                head={[t('sales.discountApproval.matrix.case'), t('sales.discountApproval.matrix.approver')]}
+              >
                 <tr>
-                  <Td className="font-medium">{t('sales.matrix.rep')}</Td>
-                  <Td className="tabular">{pct(m.limits.rep)}</Td>
-                  <Td>{t('sales.quotes.levels.manager')}</Td>
+                  <Td className="font-medium">{t('sales.discountApproval.matrix.noDiscount')}</Td>
+                  <Td>
+                    {m.mode === 'always'
+                      ? t('sales.discountApproval.matrix.manager')
+                      : t('sales.discountApproval.matrix.auto')}
+                  </Td>
                 </tr>
                 <tr>
-                  <Td className="font-medium">{t('sales.quotes.levels.manager')}</Td>
-                  <Td className="tabular">{pct(m.limits.manager)}</Td>
-                  <Td>{t('sales.quotes.levels.executive')}</Td>
-                </tr>
-                <tr>
-                  <Td className="font-medium">{t('sales.quotes.levels.executive')}</Td>
-                  <Td>{t('sales.matrix.noLimit')}</Td>
-                  <Td>—</Td>
+                  <Td className="font-medium">{t('sales.discountApproval.matrix.anyDiscount')}</Td>
+                  <Td>{t('sales.discountApproval.matrix.executive')}</Td>
                 </tr>
               </Table>
-              <p className="text-xs text-slate-500">
-                {t(`sales.pricelist.modes.${m.mode}`)} · {t('sales.matrix.editHint')}
-              </p>
+              <p className="text-xs text-slate-500">{t('sales.discountApproval.ruleHint')}</p>
             </div>
           )}
         </Card>
@@ -145,7 +145,14 @@ export function DiscountMatrixPage() {
                     </div>
                   </Td>
                   <Td>{e.customer}</Td>
-                  <Td className="tabular">{pct(e.maxDiscountBp)}</Td>
+                  <Td>
+                    <span className="tabular">{pct(e.maxDiscountBp)}</span>
+                    {e.discountReason && (
+                      <div className="text-xs text-slate-500">
+                        {t('sales.discountApproval.reason')}: {e.discountReason}
+                      </div>
+                    )}
+                  </Td>
                   <Td>{t(`sales.quotes.levels.${e.requiredLevel}`)}</Td>
                   <Td>
                     <Badge tone={tone[e.type]}>{t(`sales.matrix.events.${e.type}`)}</Badge>

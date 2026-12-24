@@ -175,9 +175,9 @@ export const SETTING_DEFINITIONS = {
   'sales.discountLimitBp': def({
     key: 'sales.discountLimitBp',
     labelAr: 'حدود الخصم (نقاط أساس من سعر القائمة): موظف المبيعات ومدير المبيعات',
-    // [SAL §7.2; Sales plan Q1; DECISIONS §20 change 7]
+    // [SAL §7.2; Sales plan Q1; DECISIONS §20 change 7, amended by §52 أ — قرار المالك]
     descriptionAr:
-      'الحدّان فارغان حتى يحددهما المالك: كل خصم يحتاج اعتماد المدير التنفيذي ويظهر «حدود الخصم غير محددة». 1000 = 10%',
+      'محفوظة ولا تقرر شيئاً: بقرار المالك كل خصم مهما كان حجمه تعتمده الإدارة التنفيذية، فلا يعتمد موظف المبيعات ولا مدير المبيعات خصماً ضمن هذين الحدّين. 1000 = 10%',
     group: 'sales',
     schema: z.object({
       rep: z.number().int().min(0).max(10_000).nullable(),
@@ -187,7 +187,10 @@ export const SETTING_DEFINITIONS = {
   }),
   'sales.quoteApprovalMode': def({
     key: 'sales.quoteApprovalMode',
-    labelAr: 'اعتماد عرض السعر: فوق حد الخصم فقط أو دائمًا',
+    labelAr: 'اعتماد عرض السعر بلا خصم: تلقائي أو دائمًا عند مدير المبيعات',
+    // DECISIONS §52 أ: a quote with a discount always goes to the executive; this mode decides only a quote without one.
+    descriptionAr:
+      'يخص العرض الذي لا خصم فيه فقط: يُعتمد تلقائياً، أو يذهب دائماً لمدير المبيعات. أما العرض الذي فيه خصم فتعتمده الإدارة التنفيذية دائماً.',
     group: 'sales',
     schema: z.enum(['above_limit', 'always']),
     default: 'above_limit', // DECISIONS §20 Q2

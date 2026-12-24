@@ -3,6 +3,7 @@ import type { z } from 'zod';
 import {
   createOpportunitySchema,
   directSaleSchema,
+  requireDiscountReason,
   type DirectSaleInput,
   listOpportunitiesQuerySchema,
   opportunityStageSchema,
@@ -54,7 +55,8 @@ salesRouter.post(
   '/customers/:id/direct-sale',
   requireAuth(),
   authorize('sales.quotes', 'create'),
-  validate(directSaleSchema),
+  // DECISIONS §52 أ: a discount carries its reason (the service asks again).
+  validate(directSaleSchema.superRefine(requireDiscountReason)),
   asyncHandler(async (req: AuthedRequest, res) => {
     res.status(201).json(await directSale(req, req.params.id, req.body as DirectSaleInput));
   }),
