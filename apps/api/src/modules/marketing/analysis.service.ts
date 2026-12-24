@@ -20,7 +20,7 @@ import { getSetting } from '../../core/settings/service';
 import { riyadhDate } from '../../core/dates/businessDays';
 import { achievementBp, kpiPace, kpiStatus, periodBounds, periodDays, periodsBetween, riyadhPeriod } from '../../core/kpi/service';
 import { compareKpi, completedPeriodWindow, freshness, shiftMonthPeriod } from '../../core/kpi/compare';
-import { withTransaction } from '../../db';
+import { withTransaction, type Id } from '../../db';
 import { assertWide, canOnProject, loadProjectFor, projectFilter, reachableProjectIds, userNames, wide } from './access';
 import { paidSpend } from './requests.service';
 import { leadsToSales } from './growth.service';
@@ -650,7 +650,7 @@ export async function listTargets(req: AuthedRequest, q: { period?: string; scop
 // ------------------------------------------------------------------------------------------------
 // The analysis form of a project [MKT §12]
 // ------------------------------------------------------------------------------------------------
-async function formCodes(projectId: unknown, defs: Metric[]) {
+async function formCodes(projectId: Id, defs: Metric[]) {
   const form = await MktAnalysisForm.findOne({ projectId }).sort({ version: -1 }).lean();
   // Until the manager designs the form, every optional field of §12.1 is offered.
   const codes = form?.metricCodes ?? defs.filter((m) => m.analysis).map((m) => m.code);
@@ -709,7 +709,7 @@ export async function projectAnalysis(req: AuthedRequest, projectId: string, q: 
   };
 }
 
-async function assertCell(projectId: unknown, r: { metricCode: string; campaignId?: string; platform?: string }, defs: Metric[], path = '') {
+async function assertCell(projectId: Id, r: { metricCode: string; campaignId?: string; platform?: string }, defs: Metric[], path = '') {
   const m = defs.find((x) => x.code === r.metricCode);
   if (!m) throw badRequest('مؤشر غير معروف', [{ path: `${path}metricCode`, message: 'اختر من قائمة المؤشرات' }]);
   if (!isTyped(m)) throw badRequest(`«${m.nameAr}» يُحسب من النظام ولا يُدخل يدويًا`, [{ path: `${path}metricCode`, message: 'مؤشر محسوب' }]);
@@ -756,14 +756,14 @@ export async function importActuals(req: AuthedRequest, input: ImportMktActualsI
  * source, exactly like a file import, so they are never mixed with typed figures. Unknown metric codes are skipped.
  * The entry is the system's, on behalf of the manager who linked the account.
  */
-export async function systemImportActuals(input: { projectId: unknown; period: string; platform: string; sourceDetail: string; rows: { metricCode: string; value: number }[]; onBehalfOfUserId: unknown }): Promise<number> {
+export async function systemImportActuals(input: { projectId: Id; period: string; platform: string; sourceDetail: string; rows: { metricCode: string; value: number }[]; onBehalfOfUserId: Id | null | undefined }): Promise<number> {
   const known = new Set((await metrics()).filter((m) => !m.formula && !m.computeKey).map((m) => m.code));
   const rows = input.rows.filter((r) => known.has(r.metricCode) && Number.isFinite(r.value) && r.value >= 0);
   if (!rows.length) return 0;
   const at = new Date();
   const batchId = randomUUID();
   await MktActual.create(
-    rows.map((r) => ({ metricCode: r.metricCode, value: Math.round(r.value), platform: input.platform, period: input.period, projectId: input.projectId, cell: cellKey({ metricCode: r.metricCode, platform: input.platform, period: input.period, projectId: input.projectId }), source: 'imported', sourceDetail: input.sourceDetail, asOf: at, batchId, byUserId: input.onBehalfOfUserId, byName: 'النظام', at })),
+    rows.map((r) => ({ metricCode: r.metricCode, value: Math.round(r.value), platform: input.platform, period: input.period, projectId: input.projectId, cell: cellKey({ metricCode: r.metricCode, platform: input.platform, period: input.period, projectId: input.projectId }), source: 'imported' as const, sourceDetail: input.sourceDetail, asOf: at, batchId, byUserId: input.onBehalfOfUserId ?? undefined, byName: 'النظام', at })),
   );
   return rows.length;
 }

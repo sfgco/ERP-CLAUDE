@@ -291,7 +291,9 @@ async function checkRows(rows: Row[]): Promise<void> {
     Employee.find({ workEmail: { $in: emails } }).distinct('workEmail'),
     User.find({ email: { $in: emails } }).distinct('email'),
     Employee.find({
-      employeeNumber: { $in: valid.map((r) => r.input!.employeeNumber).filter(Boolean) },
+      employeeNumber: {
+        $in: valid.map((r) => r.input!.employeeNumber).filter((n): n is string => Boolean(n)),
+      },
     }).distinct('employeeNumber'),
   ]);
   const taken = new Set([...takenEmployees, ...takenUsers].map((e) => String(e).toLowerCase()));

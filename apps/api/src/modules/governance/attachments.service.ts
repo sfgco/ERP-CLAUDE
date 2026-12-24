@@ -15,7 +15,7 @@ import {
   type ApprovedAttachmentLogQuery,
   type ApprovedAttachmentVersionInput,
 } from '@eayni/shared';
-import { Types, type ClientSession, type FilterQuery } from 'mongoose';
+import { Types, type ClientSession, type QueryFilter } from 'mongoose';
 import { withTransaction } from '../../db';
 import { cancelCode, issueAmendedCode, issueCode, objectIdsOf } from '../../core/coding';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
@@ -144,7 +144,7 @@ export function requirePlaceKeeper(req: AuthedRequest): PlaceReach {
 }
 
 /** What the caller may read: everything, or what names their department or every department. */
-function visibleFilter(r: PlaceReach): FilterQuery<unknown> | null {
+function visibleFilter(r: PlaceReach): QueryFilter<unknown> | null {
   if (r.readsAll) return {};
   if (!r.departmentId) return null;
   // An ObjectId, not the string: the per-category counts run as an aggregation, which does not cast.
@@ -156,7 +156,7 @@ async function loadVisible(r: PlaceReach, id: string, opts: { live?: boolean } =
   const base = visibleFilter(r);
   if (!base) throw notFound('المرفق غير موجود');
   // An archived attachment is gone for its readers; the members of both departments and the executive still open it.
-  const filter: FilterQuery<unknown> = {
+  const filter: QueryFilter<unknown> = {
     _id: id,
     ...base,
     ...(r.readsAll && !opts.live ? {} : { deletedAt: null }),
@@ -295,7 +295,7 @@ async function userNames(ids: unknown[]): Promise<Map<string, string>> {
 }
 
 /** Every version of the attachments, newest first, with the file, the uploader, the time and the note it came with. */
-async function versionsOf(ids: unknown[]) {
+async function versionsOf(ids: Types.ObjectId[]) {
   const rows = await DocumentRecord.find({
     ownerType: APPROVED_ATTACHMENT_OWNER,
     ownerId: { $in: ids.map(str) },
@@ -395,7 +395,7 @@ export async function listApprovedAttachments(
   >;
   const perms = { canManage: desk.member(r), canArchive: desk.manager(r), keeper: r.readsAll };
   if (!base) return { items: [], total: 0, page: q.page, limit: q.limit, counts: empty, ...perms };
-  const and: FilterQuery<unknown>[] = [base, { deletedAt: q.archived && r.readsAll ? { $ne: null } : null }];
+  const and: QueryFilter<unknown>[] = [base, { deletedAt: q.archived && r.readsAll ? { $ne: null } : null }];
   if (q.category) and.push({ category: q.category });
   if (q.departmentId) and.push({ $or: [{ audience: 'all' }, { departmentIds: q.departmentId }] });
   if (q.q) and.push({ searchText: { $regex: escape(searchKey(q.q)) } });
@@ -724,7 +724,7 @@ export async function approvedAttachmentUrl(
 /** «سجل المرفقات» — the place's history across every attachment, newest first (Governance, BD and the executive). */
 export async function approvedAttachmentsLog(req: AuthedRequest, q: ApprovedAttachmentLogQuery) {
   requirePlaceKeeper(req);
-  const filter: FilterQuery<unknown> = q.category ? { category: q.category } : {};
+  const filter: QueryFilter<unknown> = q.category ? { category: q.category } : {};
   const [rows, total] = await Promise.all([
     GovApprovedAttachmentEvent.find(filter)
       .sort({ at: -1 })

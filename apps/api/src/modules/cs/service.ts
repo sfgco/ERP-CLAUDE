@@ -1,4 +1,4 @@
-import { MKT_SEGMENTS, MKT_SEGMENT_AR, CS_CHANNELS, CS_CHANNEL_AR, CS_CONVERSATION_TYPES, CS_CONVERSATION_TYPE_AR, CS_MANAGER_SETTINGS, CS_OPEN_CONVERSATION_STATES, SETTING_DEFINITIONS, type CreateCsCustomerInput, type SettingKey, zodIssues } from '@eayni/shared';
+import { MKT_SEGMENTS, MKT_SEGMENT_AR, CS_CHANNELS, CS_CHANNEL_AR, CS_CONVERSATION_TYPES, CS_CONVERSATION_TYPE_AR, CS_MANAGER_SETTINGS, CS_OPEN_CONVERSATION_STATES, SETTING_DEFINITIONS, type CreateCsCustomerInput, type CustomerKind, type SettingKey, zodIssues } from '@eayni/shared';
 import { badRequest, forbidden, notFound } from '../../core/http/errors';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { getSetting, getSettingMeta, setSetting } from '../../core/settings/service';
@@ -83,7 +83,7 @@ export async function setCsSetting(req: AuthedRequest, key: string, value: unkno
 }
 
 // ---- The customer file as Customer Service sees it [CS §6.4, §6.6, §6.13.3] --------------------------
-export async function searchCustomers(req: AuthedRequest, q: { q: string; kind?: string }) {
+export async function searchCustomers(req: AuthedRequest, q: { q: string; kind?: CustomerKind }) {
   if (!(await wide(req, 'cs.customers', 'view'))) throw forbidden('البحث عن العملاء لقسم خدمة العملاء');
   return { items: await csSearchCustomers(q.q, q.kind) };
 }

@@ -6,6 +6,7 @@ import { CalendarEvent } from './core/calendar/model';
 import { MeetingMinutes } from './core/calendar/minutes.model';
 import { approveMinutes, createMinutes, saveMinutes, submitMinutes } from './core/calendar/minutes.service';
 import { reqOf } from './seedLegal';
+import type { Id } from './db';
 
 /**
  * «محاضر الاجتماعات» [POL-ADM-001; EP §13; DECISIONS §40 Q22 (b), §47 NUM2 M10]. The sample data had no internal
@@ -29,12 +30,7 @@ export async function seedMeetingMinutes(): Promise<{ minutes: number }> {
     return new Date(`${day}T${String(hour).padStart(2, '0')}:00:00+03:00`);
   };
   /** A past «اجتماع داخلي للقسم» of the organizer's department, held. */
-  const meeting = async (
-    owner: InstanceType<typeof User>,
-    departmentId: unknown,
-    title: string,
-    startAt: Date,
-  ) =>
+  const meeting = async (owner: InstanceType<typeof User>, departmentId: Id, title: string, startAt: Date) =>
     CalendarEvent.create({
       number: await nextNumber('event'),
       title,

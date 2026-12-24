@@ -30,7 +30,7 @@ import { Role } from '../../core/rbac/model';
 import { roleCodesOf } from '../../core/rbac/service';
 import { getSetting } from '../../core/settings/service';
 import { riyadhDate } from '../../core/dates/businessDays';
-import { withTransaction } from '../../db';
+import { withTransaction, type FilterOf } from '../../db';
 import { endedServiceUsers } from '../hr/itCustody';
 import { itPeople, itReach, itUserIds, logItEvent, userNames, type ItReach } from './access';
 import { ItAsset } from './assets.model';
@@ -85,7 +85,7 @@ export function requireReviewer(req: AuthedRequest): SecReach {
  * (`failed`), or an error on its last try while it waits for the next. An event no module listens to (`unhandled`) is
  * not stuck, and is not counted.
  */
-export const STUCK_EVENTS = { $or: [{ status: 'failed' }, { status: { $ne: 'delivered' }, lastError: { $exists: true, $nin: [null, ''] } }] };
+export const STUCK_EVENTS: FilterOf<typeof Outbox> = { $or: [{ status: 'failed' }, { status: { $ne: 'delivered' }, lastError: { $exists: true, $nin: [null, ''] } }] };
 /** How many stuck events are listed; the count is the true one. */
 export const STUCK_EVENTS_LISTED = 50;
 export async function securityFacts(req: AuthedRequest, days = 30) {

@@ -8,7 +8,7 @@ import {
   type GovNoticeType,
   type GovRecipientKind,
 } from '@eayni/shared';
-import type { FilterQuery } from 'mongoose';
+import type { QueryFilter } from 'mongoose';
 import { withTransaction } from '../../db';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { notFound } from '../../core/http/errors';
@@ -73,7 +73,7 @@ export function registerNoticeDesk(desk: NoticeDesk): void {
   DESKS.set(desk.sender, desk);
 }
 /** The desk's own notices: a row from before `senderDepartmentCode` existed is Governance's. */
-export const ofDesk = (desk: NoticeDesk): FilterQuery<unknown> => (desk.sender === 'governance' ? { senderDepartmentCode: { $ne: 'business_development' } } : { senderDepartmentCode: desk.sender });
+export const ofDesk = (desk: NoticeDesk): QueryFilter<unknown> => (desk.sender === 'governance' ? { senderDepartmentCode: { $ne: 'business_development' } } : { senderDepartmentCode: desk.sender });
 
 async function fileRows(ids: unknown[]) {
   const uniq = [...new Set((ids ?? []).map(String))];
@@ -85,7 +85,7 @@ async function fileRows(ids: unknown[]) {
 
 /** The accounts a notice reaches: active, not deleted; the sender is not his own recipient. */
 async function resolveRecipients(input: GovNoticeInput, senderId: string) {
-  const base = { status: 'active', deletedAt: null, _id: { $ne: senderId } } as FilterQuery<unknown>;
+  const base = { status: 'active', deletedAt: null, _id: { $ne: senderId } } as QueryFilter<unknown>;
   if (input.recipientKind === 'all') return (await User.find(base).select('_id').lean()).map((u) => String(u._id));
   if (input.recipientKind === 'department') {
     const ids = [...new Set(input.recipientDepartmentIds)];
@@ -221,7 +221,7 @@ export async function sendNotice(req: AuthedRequest, input: GovNoticeInput, desk
 // ---- The register [GOV §1.11, §2] ---------------------------------------------------------------------------------
 export async function listNotices(req: AuthedRequest, q: GovNoticeListQuery, desk: NoticeDesk = GOV_NOTICE_DESK) {
   desk.requireReader(req, 'سجل الإشعارات والتعاميم');
-  const filter: FilterQuery<unknown> = { ...ofDesk(desk) };
+  const filter: QueryFilter<unknown> = { ...ofDesk(desk) };
   if (q.type) filter.type = q.type;
   if (q.recipientKind) filter.recipientKind = q.recipientKind;
   if (q.from || q.to) filter.sentAt = { ...(q.from ? { $gte: new Date(`${q.from}T00:00:00+03:00`) } : {}), ...(q.to ? { $lte: new Date(`${q.to}T23:59:59.999+03:00`) } : {}) };

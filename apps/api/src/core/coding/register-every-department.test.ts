@@ -571,7 +571,14 @@ describe('§52 ز — each document type: one who may open it gets its link, any
       ['annual', SUS_CODING_DOCUMENT_TYPES.annualReport, '2025'],
     ] as const) {
       const copy = oid();
-      await SusIssuedReport.collection.insertOne({ _id: copy, kind, period, state: 'issued' });
+      // `code` is unique on the issued copies: an invented one per copy.
+      await SusIssuedReport.collection.insertOne({
+        _id: copy,
+        kind,
+        period,
+        state: 'issued',
+        code: `TEST-${kind}-${copy}`,
+      });
       const copyCode = await code(type, copy, sales, `/sustainability/${kind}-report?issued=${copy}`);
       await opens('ceo', copyCode, `/sustainability/${kind}-report?issued=${copy}`);
       await plain('reem', copyCode, `/sustainability/reports/issued/${copy}`);

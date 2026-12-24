@@ -1,4 +1,4 @@
-import { Types, type FilterQuery } from 'mongoose';
+import { Types, type QueryFilter } from 'mongoose';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { badRequest, forbidden, notFound } from '../../core/http/errors';
 import { recordAudit } from '../../core/audit/service';
@@ -99,7 +99,7 @@ export async function salesLinksOfRequests(requestIds: readonly string[]): Promi
   );
 }
 
-const ownScope = (req: AuthedRequest, eff: { scope: string; departmentIds: string[] }): FilterQuery<unknown> =>
+const ownScope = (req: AuthedRequest, eff: { scope: string; departmentIds: string[] }): QueryFilter<unknown> =>
   eff.scope === 'all' ? {} : eff.scope === 'department' ? { $or: [{ departmentId: { $in: eff.departmentIds.map((d) => new Types.ObjectId(d)) } }, { ownerUserId: req.auth.user._id }] } : { ownerUserId: req.auth.user._id };
 
 /**

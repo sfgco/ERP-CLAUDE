@@ -1,4 +1,4 @@
-import type { ClientSession } from 'mongoose';
+import type { ClientSession, Types } from 'mongoose';
 import { normalizeArabic } from '@eayni/shared';
 import { Party, type PartyDoc } from './model';
 
@@ -29,7 +29,7 @@ export async function findPartyByNumbers(id: PartyIdentity, session?: ClientSess
 export async function ensureCustomerParty(
   id: PartyIdentity,
   session?: ClientSession,
-): Promise<PartyDoc & { _id: unknown }> {
+): Promise<PartyDoc & { _id: Types.ObjectId }> {
   const existing = await findPartyByNumbers(id, session);
   if (existing) {
     if (!existing.roles.includes('customer')) {
@@ -63,7 +63,7 @@ export async function ensurePartnerParty(
   id: PartyIdentity,
   opts: { confirmSameName?: boolean } = {},
   session?: ClientSession,
-): Promise<{ party: (PartyDoc & { _id: unknown }) | null; sameName: { _id: unknown; legalNameAr: string }[] }> {
+): Promise<{ party: (PartyDoc & { _id: Types.ObjectId }) | null; sameName: { _id: unknown; legalNameAr: string }[] }> {
   const existing = await findPartyByNumbers(id, session);
   if (existing) {
     if (!existing.roles.includes('partner')) {

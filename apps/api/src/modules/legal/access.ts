@@ -7,6 +7,7 @@ import { Department } from '../../core/org/model';
 import { getSetting } from '../../core/settings/service';
 import { departmentManagerUserIds } from '../../core/tasks/jobs';
 import { LegalEvent, LegalRequest } from './model';
+import type { Id } from '../../db';
 
 /**
  * Who is who in Legal [LEG §1, §1.4; docs/LEGAL_PLAN.md §5; DECISIONS §33 a, d, Q5–Q8, Q25]:
@@ -160,7 +161,7 @@ export async function departmentNames(ids: readonly unknown[]): Promise<Map<stri
 
 /** The request's own append-only log. */
 export async function logLegalEvent(
-  e: { requestId: unknown; type: string; from?: string | null; to?: string | null; version?: number | null; note?: string; byUserId?: unknown; byNameAr?: string },
+  e: { requestId: Id; type: string; from?: string | null; to?: string | null; version?: number | null; note?: string; byUserId?: Id | null; byNameAr?: string },
   session?: ClientSession,
 ): Promise<void> {
   await LegalEvent.create([{ ...e, at: new Date() }], session ? { session } : {});

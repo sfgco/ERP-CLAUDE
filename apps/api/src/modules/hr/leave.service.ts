@@ -17,6 +17,7 @@ import { Employee, type EmployeeDoc } from './model';
 import { LeaveLedger } from './attendance.model';
 import { addDays, daysBetween } from './attendance.service';
 import { ON_DUTY_STATUSES } from './service';
+import type { Id } from '../../db';
 
 const DAY_MS = 86_400_000;
 
@@ -215,7 +216,7 @@ export async function validateLeaveRequest(details: LeaveDetails, employee: Empl
 
 /** On approval: the `taken` ledger row (idempotent on the request id) inside the approval transaction. */
 export async function onLeaveApproved(
-  request: { _id: unknown; employeeId: unknown; details: Record<string, unknown>; number: string },
+  request: { _id: unknown; employeeId: Id; details: Record<string, unknown>; number: string },
   actor: Actor,
   session: ClientSession | undefined,
 ): Promise<{ from: string; to: string }> {

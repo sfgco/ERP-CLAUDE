@@ -30,7 +30,7 @@ import { nextNumber } from '../../core/numbering/service';
 import { publish } from '../../core/outbox/service';
 import { getSetting } from '../../core/settings/service';
 import { applyTransition, getWorkflow } from '../../core/workflow/engine';
-import { withTransaction } from '../../db';
+import { withTransaction, type FilterOf, type Id } from '../../db';
 import { OID, departmentNames, departmentSideUserIds, finReach, financeUserIds, logRequestEvent, userNames, type FinReach } from './access';
 import { assertFinanceStep } from './authority';
 import { FinCase, type FinCaseDoc } from './cases.model';
@@ -50,8 +50,8 @@ import { FIN_REQUEST_WORKFLOW } from './workflows';
  * one append-only ledger row, whichever page asked for it. Nothing is paid before it is approved, nothing is paid twice
  * or beyond the approved amount, and the approver never records the payment.
  */
-type Case = FinCaseDoc & { _id: unknown; createdAt: Date; updatedAt: Date };
-type Payment = FinPaymentDoc & { _id: unknown };
+type Case = FinCaseDoc & { _id: Types.ObjectId; createdAt: Date; updatedAt: Date };
+type Payment = FinPaymentDoc & { _id: Types.ObjectId };
 export const HR_SOURCES: FinSourceType[] = ['hr_payroll_run', 'hr_settlement', 'hr_advance'];
 const SETTLING: FinRequestState[] = ['approved', 'awaiting_payment', 'paid'];
 const OWED: FinRequestState[] = ['approved', 'awaiting_payment'];
@@ -170,7 +170,7 @@ async function writeReversal(req: AuthedRequest, c: Case, p: Payment, reason: st
   });
 }
 
-async function refreshLastPaid(caseId: unknown): Promise<void> {
+async function refreshLastPaid(caseId: Id): Promise<void> {
   const reversed = (await FinPayment.find({ caseId, kind: 'reversal' }).select('reverses.paymentId').lean()).map((x) => x.reverses?.paymentId);
   const last = await FinPayment.findOne({ caseId, kind: 'payment', _id: { $nin: reversed } }).sort({ paidAt: -1 }).select('paidAt').lean();
   await FinCase.updateOne({ _id: caseId }, { $set: { lastPaidAt: last?.paidAt ?? null } });
@@ -598,7 +598,7 @@ export async function runDueAlerts(now = new Date()): Promise<{ dueSoon: number;
   await syncCases();
   const today = riyadhDate(now);
   const offsets = ((await getSetting('finance.dueAlertDaysBefore')) as number[]).slice().sort((a, b) => a - b);
-  const owed = { kind: 'payable', approvedHalalas: { $ne: null }, finState: { $in: OWED }, $expr: { $gt: [LEFT_EXPR, 0] } };
+  const owed: FilterOf<typeof FinCase> = { kind: 'payable', approvedHalalas: { $ne: null }, finState: { $in: OWED }, $expr: { $gt: [LEFT_EXPR, 0] } };
   const finance = await financeUserIds();
   const label = (rows: { number: string }[]) => `${rows.length} — ${rows.slice(0, 5).map((c) => c.number).join('، ')}${rows.length > 5 ? ' …' : ''}`;
 

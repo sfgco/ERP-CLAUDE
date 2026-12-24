@@ -29,6 +29,8 @@ import {
 import { useToast } from '@/shared/ui/Toast';
 import { sar } from '../../hr/_data';
 import { useCustomers } from '../_data';
+import { DiscountReasonField } from './DiscountApprovalBlock';
+import { needsDiscountReason } from './_discount';
 import { quoteTone, usePriceList, useQuotes } from './_data';
 import { QuoteLinesTable } from './QuoteLinesTable';
 import { DrillBanner, useDrill, type DrillKey } from '../DrillFilters';
@@ -151,8 +153,10 @@ export function QuotesPage() {
                 <Td className="tabular">{q.validUntil ? formatDate(q.validUntil) : '—'}</Td>
                 <Td>
                   <Badge tone={quoteTone[q.state]}>{q.stateAr}</Badge>
-                  {q.approval?.limitsUnset && q.state === 'pending_approval' && (
-                    <span className="ms-1 text-xs text-amber-700">{t('sales.quotes.limitsUnsetShort')}</span>
+                  {q.discountApproval?.state === 'awaiting_executive' && (
+                    <span className="ms-1 text-xs text-amber-700">
+                      {t('sales.discountApproval.awaitingShort')}
+                    </span>
                   )}
                 </Td>
               </tr>
@@ -230,13 +234,13 @@ export function QuoteBuilderDialog({
   const { t } = useTranslation();
   const toast = useToast();
   const nav = useNavigate();
-  const prices = usePriceList();
   const [customerQ, setCustomerQ] = useState('');
   const customers = useCustomers({ q: customerQ || undefined, limit: 20 });
   const [customerId, setCustomerId] = useState(presetCustomer ?? '');
   const [lines, setLines] = useState<LineDraft[]>([emptyLine()]);
   const [notes, setNotes] = useState('');
   const [internal, setInternal] = useState('');
+  const [discountReason, setDiscountReason] = useState('');
   const [preview, setPreview] = useState<Preview | null>(null);
   const [error, setError] = useState<string>();
   useEffect(() => {
@@ -260,6 +264,7 @@ export function QuoteBuilderDialog({
         lines: payloadLines(),
         notesForCustomer: notes || undefined,
         internalNotes: internal || undefined,
+        discountReason: discountReason.trim() || undefined,
         attachmentIds: [],
       }),
     onSuccess: (r) => {
@@ -273,7 +278,6 @@ export function QuoteBuilderDialog({
     <Dialog open={open} onClose={onClose} title={t('sales.quotes.new')}>
       <div className="space-y-3">
         {error && <Alert kind="error">{error}</Alert>}
-        {prices.data?.matrix.limitsUnset && <Alert kind="warning">{t('sales.pricelist.limitsUnset')}</Alert>}
         {!presetCustomer && (
           <div className="grid grid-cols-2 gap-2">
             <Input
@@ -309,6 +313,7 @@ export function QuoteBuilderDialog({
         <Field label={t('sales.quotes.internalNotes')} hint={t('sales.quotes.internalHint')}>
           <Textarea rows={2} value={internal} onChange={(e) => setInternal(e.target.value)} />
         </Field>
+        <DiscountReasonField lines={lines} value={discountReason} onChange={setDiscountReason} />
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Button
             type="button"
@@ -326,9 +331,6 @@ export function QuoteBuilderDialog({
                 <Badge tone={preview.approval.level === 'none' ? 'green' : 'amber'}>
                   {t(`sales.quotes.levels.${preview.approval.level}`)}
                 </Badge>
-                {preview.approval.limitsUnset && (
-                  <span className="ms-1 text-xs text-amber-700">{t('sales.quotes.limitsUnsetShort')}</span>
-                )}
               </span>
             </div>
           )}
@@ -342,7 +344,7 @@ export function QuoteBuilderDialog({
             type="button"
             onClick={() => save.mutate()}
             loading={save.isPending}
-            disabled={!customerId || !payloadLines().length}
+            disabled={!customerId || !payloadLines().length || needsDiscountReason(lines, discountReason)}
           >
             {t('actions.save')}
           </Button>

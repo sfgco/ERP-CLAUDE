@@ -389,27 +389,26 @@ function guardIssuedReports(schema: Schema): void {
   };
   schema.pre(['deleteOne', 'deleteMany', 'findOneAndDelete'], { document: false, query: true }, refuseDelete);
   schema.pre('deleteOne', { document: true, query: false }, refuseDelete);
-  schema.pre('save', function (next) {
-    if (this.isNew) return next();
+  // mongoose 9 hooks have no `next()`: a hook refuses by throwing (DECISIONS §48).
+  schema.pre('save', function () {
+    if (this.isNew) return;
     const frozen = this.modifiedPaths().filter((p) => !movable(p));
-    if (frozen.length) return next(new Error(`${WHAT_ISSUED}: لا يُعدَّل ${frozen.join('، ')} بعد الإصدار`));
-    next();
+    if (frozen.length) throw new Error(`${WHAT_ISSUED}: لا يُعدَّل ${frozen.join('، ')} بعد الإصدار`);
   });
   schema.pre(
     ['updateOne', 'updateMany', 'findOneAndUpdate', 'replaceOne', 'findOneAndReplace'],
     { document: false, query: true },
-    function (next) {
+    function () {
       const options = this.getOptions() as { overwriteImmutable?: boolean };
       const { paths, replacement } = updatedPaths(this.getUpdate());
       if (replacement || options.overwriteImmutable)
-        return next(new Error(`${WHAT_ISSUED}: لا يُستبدل التقرير الصادر ولا تُتجاوز حمايته`));
+        throw new Error(`${WHAT_ISSUED}: لا يُستبدل التقرير الصادر ولا تُتجاوز حمايته`);
       const frozen = paths.filter((p) => !movable(p));
-      if (frozen.length) return next(new Error(`${WHAT_ISSUED}: لا يُعدَّل ${frozen.join('، ')} بعد الإصدار`));
-      next();
+      if (frozen.length) throw new Error(`${WHAT_ISSUED}: لا يُعدَّل ${frozen.join('، ')} بعد الإصدار`);
     },
   );
-  schema.pre('bulkWrite', function (next) {
-    next(new Error(`${WHAT_ISSUED}: لا تُكتب التقارير الصادرة دفعة واحدة`));
+  schema.pre('bulkWrite', function () {
+    throw new Error(`${WHAT_ISSUED}: لا تُكتب التقارير الصادرة دفعة واحدة`);
   });
 }
 

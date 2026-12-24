@@ -160,7 +160,7 @@ describe('Portal EP5 — «تقارير الانتداب» and the tickets work 
       departmentId: fx.ops._id,
       departmentCode: 'ops',
       workflowType: 'ticket',
-      type: 'issue',
+      type: 'issue' as const,
       body: 'وصف تجريبي',
       stateEnteredAt: new Date(),
     };

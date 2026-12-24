@@ -16,6 +16,7 @@ import { createNote, requestAction } from './modules/governance/notes.service';
 import { changeGovTarget, createGovTarget } from './modules/governance/targets.service';
 import { Target } from './core/targets/model';
 import { reqOf, sampleUpload } from './seedLegal';
+import type { Types } from 'mongoose';
 
 /**
  * Governance and Oversight samples [GOV; docs/GOV.md]. Every name and text is invented (public repo rule). The
@@ -54,7 +55,7 @@ async function seedGovTasks(): Promise<Record<string, number>> {
     title: string;
     details: string;
     dept: typeof sales;
-    people: { _id: unknown; displayNameAr: string }[];
+    people: { _id: Types.ObjectId; displayNameAr: string }[];
     priority: 'normal' | 'urgent';
     due: number;
     state?: 'in_progress' | 'replied' | 'approved';

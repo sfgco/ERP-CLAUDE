@@ -14,6 +14,7 @@ import { runCustodyAlerts } from './custody.service';
 import { ledgerFinState } from './ledger';
 import { FinCustody, FinCustodyEvent, FinPayment } from './payments.model';
 import { runDueAlerts } from './payments.service';
+import type { NotificationType } from '@eayni/shared';
 
 /**
  * Finance F3 — payments, the expense register, dues and custody [FIN §6, §12, §13, §15 step 6; DECISIONS §29 Q4, Q8,
@@ -302,7 +303,7 @@ describe('Finance F3 — the expense register, the dues and their alerts [FIN §
     expect((await api(fx.t.shahad).get('/finance/payables?view=due_soon')).body.total).toBe(0);
 
     // After the due date: one notice, once — it needs no rule. Before it: silent while the alert days are empty.
-    const count = (type: string) => Notification.countDocuments({ userId: fx.u.shahad._id, type });
+    const count = (type: NotificationType) => Notification.countDocuments({ userId: fx.u.shahad._id, type });
     expect(await runDueAlerts()).toEqual({ dueSoon: 0, overdue: 1 });
     expect(await runDueAlerts()).toEqual({ dueSoon: 0, overdue: 0 });
     expect(await count('finance.payable.overdue')).toBe(1);

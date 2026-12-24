@@ -1,6 +1,26 @@
-import mongoose from 'mongoose';
+import mongoose, { type InferSchemaType, type QueryFilter, type Types } from 'mongoose';
 import { env, isProd } from './config';
 import { logger } from './logger';
+
+/**
+ * A record's id as a query or a new row takes it: the ObjectId itself or its 24-character text (mongoose casts the text
+ * on an ObjectId path). mongoose 9 types a filter's and a new row's ObjectId paths this way (`ObjectIdQueryTypeCasting`),
+ * where mongoose 8 took anything — DECISIONS §48.
+ */
+export type Id = Types.ObjectId | string;
+
+/**
+ * A model's fields as its schema declares them (an enum field is the union of its values), for a helper that writes or
+ * filters a model's rows with values it receives: mongoose 9 checks them against the schema — DECISIONS §48.
+ */
+export type FieldsOf<M extends { schema: unknown }> = InferSchemaType<M['schema']>;
+/** A filter on a model's rows, kept in a constant or built in pieces (`const OPEN: FilterOf<typeof Task> = …`). */
+export type FilterOf<M extends { schema: unknown }> = QueryFilter<FieldsOf<M>>;
+/**
+ * `ids.filter(isPresent)` keeps what `ids.filter(Boolean)` keeps of a list of ids (an id is never `''` or `0`), and tells
+ * the compiler the nulls are gone — a filter's `$in` takes ids, not `null` (DECISIONS §48).
+ */
+export const isPresent = <T>(v: T | null | undefined): v is T => v !== null && v !== undefined;
 
 /**
  * One cached connection per process (CLAUDE.md "Serverless rules": connect once outside the handler,
@@ -30,8 +50,9 @@ export function mongooseConnectOptions(indexes: 'connect' | 'deploy', options: C
 
 /**
  * A deployed stage should use Atlas's standard `mongodb://host1,host2,host3/…` string, not `mongodb+srv://`: the driver
- * 6.x checks the hosts an SRV lookup returns against the wrong form of the name (GHSA-qmhq-mh7j-xr7c, fixed only in
- * driver 7 = mongoose 9; DECISIONS §48 «فحص المكتبات»). Returns the warning to log, or undefined.
+ * 6.x checked the hosts an SRV lookup returns against the wrong form of the name (GHSA-qmhq-mh7j-xr7c, fixed in driver
+ * 7.8; this API runs 7.9 since mongoose 9). The warning stays until the owner decides (DECISIONS §48 «فحص المكتبات»).
+ * Returns the warning to log, or undefined.
  */
 export function srvConnectionWarning(uri: string, production: boolean): string | undefined {
   return production && /^mongodb\+srv:\/\//i.test(uri.trim())
@@ -39,7 +60,10 @@ export function srvConnectionWarning(uri: string, production: boolean): string |
     : undefined;
 }
 
-export async function connectDb(uri = env().MONGODB_URI, options: ConnectOptions = {}): Promise<typeof mongoose> {
+export async function connectDb(
+  uri = env().MONGODB_URI,
+  options: ConnectOptions = {},
+): Promise<typeof mongoose> {
   if (mongoose.connection.readyState === 1) return mongoose;
   if (!connecting) {
     if (!uri) throw new Error('MONGODB_URI is not set');
@@ -87,7 +111,8 @@ export async function ensureCollectionsAndIndexes(concurrency = 4): Promise<Inde
       try {
         await model.createCollection();
       } catch (err) {
-        if ((err as { code?: number }).code !== 48) errors.push({ model: name, message: (err as Error).message }); // 48 NamespaceExists
+        if ((err as { code?: number }).code !== 48)
+          errors.push({ model: name, message: (err as Error).message }); // 48 NamespaceExists
       }
       try {
         await model.createIndexes();

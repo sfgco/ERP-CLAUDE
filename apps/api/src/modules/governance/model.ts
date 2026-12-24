@@ -1,4 +1,4 @@
-import { Schema, model, type InferSchemaType } from 'mongoose';
+import { Schema, model, type InferSchemaType, type Types } from 'mongoose';
 import { GOV_ACTION_STATES, GOV_ASSIGNEE_STATES, GOV_NOTE_KINDS, GOV_NOTE_STATES, GOV_NOTICE_TYPES, GOV_PRIORITIES, GOV_RECIPIENT_KINDS } from '@eayni/shared';
 
 /**
@@ -63,7 +63,7 @@ const govTaskSchema = new Schema(
 );
 govTaskSchema.index({ 'assignees.userId': 1, stage: 1 });
 export const GovTask = model('GovTask', govTaskSchema);
-export type GovTaskDoc = InferSchemaType<typeof govTaskSchema> & { _id: unknown; createdAt?: Date; updatedAt?: Date };
+export type GovTaskDoc = InferSchemaType<typeof govTaskSchema> & { _id: Types.ObjectId; createdAt?: Date; updatedAt?: Date };
 
 /** The log of Governance records (tasks, notices, notes): append-only. */
 const govEventSchema = new Schema(
@@ -144,7 +144,7 @@ const govNoticeSchema = new Schema(
 );
 govNoticeSchema.index({ deliveredUserIds: 1, sentAt: -1 });
 export const GovNotice = model('GovNotice', govNoticeSchema);
-export type GovNoticeDoc = InferSchemaType<typeof govNoticeSchema> & { _id: unknown };
+export type GovNoticeDoc = InferSchemaType<typeof govNoticeSchema> & { _id: Types.ObjectId };
 
 // ---- «الملاحظات الرقابية» and «الإجراءات التصحيحية» [GOV §1.10, §2] — never deleted --------------------------------
 const govActionSchema = new Schema(
@@ -197,7 +197,7 @@ const govNoteSchema = new Schema(
 );
 govNoteSchema.index({ 'actions.responsibleUserId': 1 });
 export const GovNote = model('GovNote', govNoteSchema);
-export type GovNoteDoc = InferSchemaType<typeof govNoteSchema> & { _id: unknown; createdAt?: Date };
+export type GovNoteDoc = InferSchemaType<typeof govNoteSchema> & { _id: Types.ObjectId; createdAt?: Date };
 
 // ---- g5: «تنبيه تأخر تنفيذ المهام والمشاريع» [GOV §1.6; DECISIONS §34 Q20] — one row per late item told, append-only ---
 const govLateAlertSchema = new Schema(

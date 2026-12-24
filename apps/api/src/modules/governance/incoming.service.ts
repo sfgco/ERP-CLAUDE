@@ -10,8 +10,8 @@ import {
   type GovIncomingListQuery,
   type GovIncomingState,
 } from '@eayni/shared';
-import { Types, type ClientSession, type FilterQuery } from 'mongoose';
-import { withTransaction } from '../../db';
+import { Types, type ClientSession, type QueryFilter } from 'mongoose';
+import { withTransaction, type Id } from '../../db';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { conflict, forbidden, notFound } from '../../core/http/errors';
 import { recordAudit } from '../../core/audit/service';
@@ -76,12 +76,12 @@ export function requireIncomingWriter(req: AuthedRequest): IncomingReach {
 }
 
 /** The records the caller reads: all, or those referred to a department he manages. */
-function circleOf(r: IncomingReach): FilterQuery<GovIncomingDoc> | null {
+function circleOf(r: IncomingReach): QueryFilter<GovIncomingDoc> | null {
   if (r.all) return null;
   return { referredDepartmentId: { $in: r.managedDepartmentIds.map((id) => new Types.ObjectId(id)) } };
 }
 
-type Incoming = GovIncomingDoc & { _id: unknown };
+type Incoming = GovIncomingDoc & { _id: Types.ObjectId };
 async function loadVisible(r: IncomingReach, id: string): Promise<Incoming> {
   if (!OID.test(id)) throw notFound('المستند الوارد غير موجود');
   const circle = circleOf(r);
@@ -180,9 +180,9 @@ async function incomingView(d: Incoming, r: IncomingReach) {
 
 async function incomingEvent(
   e: {
-    incomingId: unknown;
+    incomingId: Id;
     type: string;
-    departmentId?: unknown;
+    departmentId?: Id | null;
     note?: string;
     r: GovReach;
     at: Date;
@@ -319,7 +319,7 @@ export async function createIncoming(req: AuthedRequest, input: GovIncomingInput
 // ---- The list and one record ----------------------------------------------------------------------------------------
 export async function listIncoming(req: AuthedRequest, q: GovIncomingListQuery) {
   const r = requireIncomingReader(req);
-  const and: FilterQuery<GovIncomingDoc>[] = [];
+  const and: QueryFilter<GovIncomingDoc>[] = [];
   const circle = circleOf(r);
   if (circle) and.push(circle);
   const text = q.q?.trim();
@@ -340,7 +340,7 @@ export async function listIncoming(req: AuthedRequest, q: GovIncomingListQuery) 
     and.push({
       receivedDate: { ...(q.from ? { $gte: q.from } : {}), ...(q.to ? { $lte: q.to } : {}) },
     });
-  const filter: FilterQuery<GovIncomingDoc> = and.length ? { $and: and } : {};
+  const filter: QueryFilter<GovIncomingDoc> = and.length ? { $and: and } : {};
   const [rows, total] = await Promise.all([
     GovIncoming.find(filter)
       .sort({ createdAt: -1, _id: -1 })

@@ -1,5 +1,5 @@
 import { MKT_BUILTIN_METRICS } from '@eayni/shared';
-import { withTransaction } from '../../db';
+import { withTransaction, type Id } from '../../db';
 import { nextNumber } from '../numbering/service';
 import { Department } from '../org/model';
 import { legacySalesTargetRows } from '../../modules/sales/legacyTargets';
@@ -24,7 +24,7 @@ interface OldVersion {
   version: number;
   withdrawn?: boolean | null;
   reason?: string | null;
-  byUserId: unknown;
+  byUserId: Id;
   byName?: string | null;
   at?: Date | null;
 }

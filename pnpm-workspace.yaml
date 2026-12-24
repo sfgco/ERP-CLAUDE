@@ -10,8 +10,6 @@ allowBuilds:
 
 # Transitive dependencies lifted to their patched release inside the same major version (DECISIONS §48 «pnpm audit»).
 overrides:
-  # GHSA-77w5-j825-v4qm (high): mongoose 8 pins the driver at ~6.20; 6.22.0 is the patched 6.x release.
-  'mongoose>mongodb': ^6.22.0
   # GHSA-2756-j7rr-9464 (high): exceljs 4.4.0 asks for unzipper ^0.10; exceljs only loads it for its streaming
   # reader, which this repo does not use (wb.xlsx.load reads through jszip).
   'exceljs>unzipper': ^0.12.5
@@ -23,7 +21,5 @@ overrides:
 # here. Each one needs a major upgrade that breaks the code (measured in DECISIONS §48 «pnpm audit»); remove its line
 # in the slice that makes the upgrade. Never add a line without its reason in DECISIONS §48.
 auditConfig:
-  ignoreGhsas:
-    # mongodb <7.8.0 (critical, SRV records redirect the connection): the fix is driver 7, i.e. mongoose 9 — 712 type
-    # errors in apps/api. Needs control of the DNS answers; a mongodb:// connection string avoids SRV altogether.
-    - GHSA-qmhq-mh7j-xr7c
+  # Empty since zod 4 (infra-deps-zod4) and mongoose 9 (infra-deps-mongoose9), 2026-12-24 — DECISIONS §48.
+  ignoreGhsas: []

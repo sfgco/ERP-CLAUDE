@@ -18,10 +18,11 @@ import {
   verifyPassword,
 } from './crypto';
 import { notifySystemAdmins } from '../notifications/alerts';
-import { LoginLog, PasswordReset, Session, User, type SessionDoc, type UserDoc } from './model';
+import { LoginLog, PasswordReset, Session, User, type LoginLogEvent, type SessionDoc, type UserDoc } from './model';
 import { mfaRequiredFor } from './middleware';
 import { createSession, revokeAllSessions, revokeSession } from './session';
 import { currentTotp, generateTotpSecret, totpQrDataUrl, totpUri, verifyTotp } from './totp';
+import type { Id } from '../../db';
 
 export interface ClientMeta {
   ip?: string;
@@ -29,8 +30,8 @@ export interface ClientMeta {
 }
 
 async function log(
-  event: string,
-  data: { userId?: unknown; email?: string; sessionId?: unknown } & ClientMeta,
+  event: LoginLogEvent,
+  data: { userId?: Id; email?: string; sessionId?: Id } & ClientMeta,
 ) {
   await LoginLog.create({ event, ...data });
 }
@@ -55,7 +56,7 @@ export async function login(email: string, password: string, meta: ClientMeta) {
     const bumped = await User.findOneAndUpdate(
       { _id: user._id },
       { $inc: { failedLogins: 1 } },
-      { new: true },
+      { returnDocument: 'after' },
     )
       .select('failedLogins')
       .lean();
@@ -164,7 +165,7 @@ export async function verifyMfa(
     const bumped = await User.findOneAndUpdate(
       { _id: user._id },
       { $inc: { mfaFailedCount: 1 } },
-      { new: true },
+      { returnDocument: 'after' },
     )
       .select('mfaFailedCount')
       .lean();

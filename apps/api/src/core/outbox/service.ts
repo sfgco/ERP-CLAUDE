@@ -1,4 +1,4 @@
-import type { ClientSession } from 'mongoose';
+import type { ClientSession, Types } from 'mongoose';
 import { logger } from '../../logger';
 import { Outbox, type OutboxDoc } from './model';
 import { getSetting } from '../settings/service';
@@ -16,7 +16,7 @@ export interface DomainEvent<T = Record<string, unknown>> {
   actorUserId?: string;
 }
 
-export type EventHandler = (event: OutboxDoc & { _id: unknown }) => Promise<void>;
+export type EventHandler = (event: OutboxDoc & { _id: Types.ObjectId }) => Promise<void>;
 
 interface Subscriber {
   key: string;
@@ -109,7 +109,7 @@ export async function processOutbox(
         $set: { status: 'processing', leaseExpiresAt: new Date(now.getTime() + LEASE_MS) },
         $inc: { attempts: 1 },
       },
-      { sort: { createdAt: 1 }, new: true },
+      { sort: { createdAt: 1 }, returnDocument: 'after' },
     );
     if (!ev) break;
     const list = [...(handlers.get(ev.type) ?? []), ...(handlers.get('*') ?? [])];
@@ -124,7 +124,7 @@ export async function processOutbox(
       const done = new Set(ev.handledBy ?? []);
       for (const sub of list) {
         if (done.has(sub.key)) continue;
-        await sub.handler(ev as OutboxDoc & { _id: unknown });
+        await sub.handler(ev as OutboxDoc & { _id: Types.ObjectId });
         done.add(sub.key);
         await Outbox.updateOne({ _id: ev._id }, { $addToSet: { handledBy: sub.key } });
       }
@@ -173,7 +173,7 @@ export async function purgeDeliveredEvents(now = new Date()): Promise<number> {
 }
 
 /** Admin requeue of a failed or expired event (review G8): conditional on its status, attempts reset, audited. */
-export async function requeueEvent(id: string, actor: Actor): Promise<OutboxDoc & { _id: unknown }> {
+export async function requeueEvent(id: string, actor: Actor): Promise<OutboxDoc & { _id: Types.ObjectId }> {
   const ev = await Outbox.findOneAndUpdate(
     { _id: id, status: { $in: ['failed', 'expired'] } },
     {
@@ -185,7 +185,7 @@ export async function requeueEvent(id: string, actor: Actor): Promise<OutboxDoc 
         leaseExpiresAt: undefined,
       },
     },
-    { new: true },
+    { returnDocument: 'after' },
   );
   if (!ev) throw conflict('الحدث غير موجود أو ليس فاشلًا');
   await recordAudit(actor, {
@@ -194,5 +194,5 @@ export async function requeueEvent(id: string, actor: Actor): Promise<OutboxDoc 
     resourceId: String(ev._id),
     after: { status: 'pending', requeued: true, type: ev.type },
   });
-  return ev as OutboxDoc & { _id: unknown };
+  return ev as OutboxDoc & { _id: Types.ObjectId };
 }

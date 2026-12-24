@@ -8,6 +8,7 @@ import { AttendanceDay } from './attendance.model';
 import { HrRequest } from './requests.model';
 import { DisciplinaryAction } from './performance.model';
 import type { EmployeeDoc } from './model';
+import type { Id } from '../../db';
 
 /**
  * The Labor-Law rules of H3b as pure functions (docs/HR_H3B_LEGAL.md — every rule cites its article; DECISIONS §22).
@@ -372,7 +373,7 @@ export async function art80AbsenceCheck(employee: EmployeeDoc, contractStart: Da
 
 // ---------- E8 / E26: leave-based protections (arts. 82, 155) ----------
 const APPROVED = { $or: [{ state: 'approved' }, { state: 'closed', 'decision.outcome': 'approved' }] };
-async function approvedLeaveCovering(employeeId: unknown, leaveType: string, day: string) {
+async function approvedLeaveCovering(employeeId: Id, leaveType: string, day: string) {
   const r = await HrRequest.findOne({ employeeId, type: 'leave', deletedAt: null, 'details.leaveType': leaveType, ...APPROVED, 'details.startDate': { $lte: riyadhDayEndOf(day) }, 'details.endDate': { $gte: riyadhDayStartOf(day) } })
     .select('number details')
     .lean();
@@ -399,7 +400,7 @@ export async function sickLeaveProtection(employee: EmployeeDoc, day: string, si
   return { protected: true, reasonAr: `إجازة مرضية معتمدة (${sick.number}) قبل استنفاد الرصيد (${sickBalanceDays} يوماً متبقياً) — المادة 82` };
 }
 /** E4 / O1: a notice dated inside any approved leave — a warning only. */
-export async function noticeInsideApprovedLeave(employeeId: unknown, noticeDay: string): Promise<string | null> {
+export async function noticeInsideApprovedLeave(employeeId: Id, noticeDay: string): Promise<string | null> {
   const r = await HrRequest.findOne({ employeeId, type: 'leave', deletedAt: null, ...APPROVED, 'details.startDate': { $lte: riyadhDayEndOf(noticeDay) }, 'details.endDate': { $gte: riyadhDayStartOf(noticeDay) } }).select('number').lean();
   return r ? r.number : null;
 }

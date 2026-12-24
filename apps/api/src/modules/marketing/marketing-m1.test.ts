@@ -63,13 +63,13 @@ async function employeeFiles(fx: Fx) {
       firstNameAr: user.displayNameAr,
       lastNameAr: 'التسويق',
       fullNameAr: user.displayNameAr,
-      gender: 'female',
+      gender: 'female' as const,
       nationality: 'سعودي',
-      identity: { type: 'national_id', numberEnc: `enc-${i}`, numberHash: `hash-${i}` },
+      identity: { type: 'national_id' as const, numberEnc: `enc-${i}`, numberHash: `hash-${i}` },
       workEmail: user.email,
       departmentId: fx.depts.marketing,
       hireDate: new Date('2024-01-10'),
-      status: 'active',
+      status: 'active' as const,
     })),
   );
 }
@@ -604,7 +604,7 @@ describe('Marketing M1 — content, analysis builder, targets and KPIs [MKT §4,
     const set = await api(fx.t.hind).post('/marketing/targets', { metricCode: 'posts', period, scope: 'department', value: 20 });
     expect(set.status, JSON.stringify(set.body)).toBe(201);
     await MktContentItem.create(
-      Array.from({ length: 15 }, (_, i) => ({ projectId: pid, departmentId: fx.depts.marketing, platform: 'Instagram', contentType: 'post', title: `منشور ${i + 1}`, state: 'published', publishedAt: inPeriod(i + 1), createdByUserId: fx.u.lama._id })),
+      Array.from({ length: 15 }, (_, i) => ({ projectId: pid, departmentId: fx.depts.marketing, platform: 'Instagram', contentType: 'post' as const, title: `منشور ${i + 1}`, state: 'published' as const, publishedAt: inPeriod(i + 1), createdByUserId: fx.u.lama._id })),
     );
     const on20th = new Date(`${period}-20T12:00:00+03:00`);
     const [card] = await buildCards(['posts'], period, { projectIds: null }, on20th);

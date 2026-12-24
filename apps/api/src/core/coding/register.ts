@@ -1,4 +1,4 @@
-import type { FilterQuery } from 'mongoose';
+import type { QueryFilter } from 'mongoose';
 import {
   arabicSearchRegex,
   codingRegisterQuerySchema,
@@ -78,7 +78,7 @@ export function parseRegisterFilters(raw: unknown): RegisterFilters {
   return r.data;
 }
 
-async function scopeOf(authz: Reach, userId: string): Promise<FilterQuery<DocumentCodeDoc>> {
+async function scopeOf(authz: Reach, userId: string): Promise<QueryFilter<DocumentCodeDoc>> {
   if (authz.scope === 'all') return {};
   if (authz.scope === 'department') return { departmentId: { $in: authz.departmentIds } };
   const ids = authz.scope === 'team' ? [userId, ...(await resolveTeamUserIds(userId))] : [userId];
@@ -86,7 +86,7 @@ async function scopeOf(authz: Reach, userId: string): Promise<FilterQuery<Docume
 }
 
 /** The rows whose content the reader sees by his details grant (never a sensitive type), as a filter; null when none. */
-async function detailsFilter(reader: RegisterReader): Promise<FilterQuery<DocumentCodeDoc> | null> {
+async function detailsFilter(reader: RegisterReader): Promise<QueryFilter<DocumentCodeDoc> | null> {
   if (!reader.details) return null;
   const sensitive = sensitiveCodedTypes();
   const reach = await scopeOf(reader.details, reader.userId);
@@ -96,8 +96,8 @@ async function detailsFilter(reader: RegisterReader): Promise<FilterQuery<Docume
 export async function registerFilter(
   q: Partial<RegisterFilters>,
   reader: RegisterReader,
-): Promise<FilterQuery<DocumentCodeDoc>> {
-  const and: FilterQuery<DocumentCodeDoc>[] = [await scopeOf(reader.list, reader.userId)];
+): Promise<QueryFilter<DocumentCodeDoc>> {
+  const and: QueryFilter<DocumentCodeDoc>[] = [await scopeOf(reader.list, reader.userId)];
   const text = q.q?.trim();
   if (text) {
     const word = arabicSearchRegex(text);

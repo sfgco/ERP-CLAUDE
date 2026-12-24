@@ -40,6 +40,7 @@ export * from './schemas/salesRequests';
 export * from './schemas/salesPricing';
 export * from './schemas/salesCoding';
 export * from './schemas/salesManagement';
+export * from './schemas/salesDiscount';
 export * from './schemas/marketing';
 export * from './schemas/sustainability';
 export * from './schemas/sustainabilityCoding';

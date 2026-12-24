@@ -44,7 +44,7 @@ export async function tryAcquireBaselineLock(
     const doc = await BaselineState.findOneAndUpdate(
       { _id: LOCK, $or: [{ leaseUntil: { $lte: now } }, { leaseUntil: null }] },
       { $set: { holder, hash, acquiredAt: now, leaseUntil: new Date(now.getTime() + leaseMs) } },
-      { upsert: true, new: true },
+      { upsert: true, returnDocument: 'after' },
     ).lean();
     return doc?.holder === holder;
   } catch (err) {

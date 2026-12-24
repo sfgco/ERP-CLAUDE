@@ -62,19 +62,9 @@ export function PriceListPage() {
       />
       {m && (
         <Card title={t('sales.pricelist.matrixTitle')} className="mb-3">
-          {m.limitsUnset ? (
-            <Alert kind="warning">{t('sales.pricelist.limitsUnset')}</Alert>
-          ) : (
-            <p className="text-sm text-slate-700">
-              {t('sales.pricelist.limits', {
-                rep: (m.limits.rep! / 100).toFixed(1),
-                manager: (m.limits.manager! / 100).toFixed(1),
-              })}
-            </p>
-          )}
-          <p className="mt-1 text-xs text-slate-500">
-            {t(`sales.pricelist.modes.${m.mode}`)} · {t('sales.pricelist.matrixHint')}
-          </p>
+          {/* DECISIONS §52 a (the owner's decision): every discount is the executive's; the limits no longer lower the level. */}
+          <Alert kind="info">{t('sales.discountApproval.rule')}</Alert>
+          <p className="mt-1 text-xs text-slate-500">{t('sales.pricelist.matrixHint')}</p>
         </Card>
       )}
       <label className={`mb-2 flex items-center gap-2 text-sm ${TAP_ROW}`}>

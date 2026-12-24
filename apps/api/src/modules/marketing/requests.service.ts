@@ -33,7 +33,7 @@ import { CalendarEvent } from '../../core/calendar/model';
 import { departmentManagerUserIds } from '../../core/tasks/jobs';
 import { User } from '../../core/auth/model';
 import { Department } from '../../core/org/model';
-import { withTransaction } from '../../db';
+import { withTransaction, type Id, type FieldsOf } from '../../db';
 import { assertFinanceStep } from '../finance/authority';
 import { recordSourcePayment } from '../finance/payments.service';
 import type { FinPaidInfo } from '../finance/ports';
@@ -142,16 +142,16 @@ function actionsFor(def: WorkflowDefinition, state: string, rel: string[], r: { 
     .filter((t) => !(ownRequest && (t.code === 'finance_approve' || t.code === 'finance_reject')))
     .map((t) => ({ code: t.code, labelAr: t.labelAr, requireReason: t.requireReason }));
 }
-const eventsOf = async (kind: Kind, id: unknown) =>
+const eventsOf = async (kind: Kind, id: Id) =>
   (await MktEvent.find({ recordType: kind, recordId: id }).sort({ at: 1 }).lean()).map((e) => ({ _id: String(e._id), type: e.type, from: e.from ?? null, to: e.to ?? null, note: e.note ?? '', fields: e.fields ?? [], byName: e.byName ?? '', at: e.at }));
 
 async function transition<S extends string>(
   req: AuthedRequest,
   kind: Kind,
   workflow: string,
-  r: { _id: unknown; number: string; state: string; stateEnteredAt: Date; dueAt?: Date | null; closedAt?: Date | null; requesterUserId: unknown; submittedByUserId?: unknown; projectId?: unknown },
+  r: { _id: Types.ObjectId; number: string; state: S; stateEnteredAt: Date; dueAt?: Date | null; closedAt?: Date | null; requesterUserId: Id; submittedByUserId?: Id | null; projectId?: Id | null },
   code: string,
-  opts: { reason?: string; payload?: Record<string, unknown>; set?: Record<string, unknown>; financeAmountHalalas?: number | null; creatorUserIds?: unknown[]; holderOf: Record<S, MktRequestHolder>; persist: (update: Record<string, unknown>, fromState: string, session?: ClientSession) => Promise<boolean>; event: string; labels: Record<S, string>; attachments?: string[] },
+  opts: { reason?: string; payload?: Record<string, unknown>; set?: Record<string, unknown>; financeAmountHalalas?: number | null; creatorUserIds?: unknown[]; holderOf: Record<S, MktRequestHolder>; persist: (update: Record<string, unknown>, fromState: S, session?: ClientSession) => Promise<boolean>; event: string; labels: Record<S, string>; attachments?: string[] },
 ): Promise<{ to: S; holder: MktRequestHolder }> {
   const def = await getWorkflow(workflow);
   const me = String(req.auth.user._id);
@@ -199,7 +199,7 @@ async function transition<S extends string>(
 // ------------------------------------------------------------------------------------------------
 
 async function resolveProject(req: AuthedRequest, kind: Kind, input: { projectId?: string; campaignId?: string }) {
-  let campaign: { _id: unknown; projectId: unknown; nameAr: string } | null = null;
+  let campaign: { _id: Types.ObjectId; projectId: Types.ObjectId; nameAr: string } | null = null;
   if (input.campaignId) {
     campaign = await MktCampaign.findOne({ _id: input.campaignId, deletedAt: null }).select('projectId nameAr').lean();
     if (!campaign) throw badRequest('الحملة غير موجودة', [{ path: 'campaignId', message: 'اختر حملة قائمة' }]);
@@ -213,7 +213,7 @@ async function resolveProject(req: AuthedRequest, kind: Kind, input: { projectId
   return { project, campaign };
 }
 
-async function expenseCards(rows: (MktExpenseDoc & { _id: unknown })[], opts: { finance: boolean }) {
+async function expenseCards(rows: (MktExpenseDoc & { _id: Types.ObjectId })[], opts: { finance: boolean }) {
   const [projects, campaigns] = await Promise.all([
     MktProject.find({ _id: { $in: rows.map((r) => r.projectId) } }).select('nameAr number').lean(),
     MktCampaign.find({ _id: { $in: rows.map((r) => r.campaignId).filter(Boolean) } }).select('nameAr number').lean(),
@@ -328,7 +328,7 @@ export async function createExpense(req: AuthedRequest, input: CreateMktExpenseI
           purpose: input.purpose,
           amountHalalas: input.amountHalalas,
           attachmentIds: input.attachmentIds,
-          ...(await initWorkflow(def, now)),
+          ...(await initWorkflow<FieldsOf<typeof MktExpense>['state']>(def, now)),
           holder: 'marketing',
           holdersInvolved: ['marketing'],
           requesterUserId: req.auth.user._id,
@@ -583,7 +583,7 @@ export async function expenseReport(req: AuthedRequest, q: { period?: string; pa
 // ------------------------------------------------------------------------------------------------
 // Procurement tickets [MKT §10]
 // ------------------------------------------------------------------------------------------------
-function ticketCard(t: MktTicketDoc & { _id: unknown }, projects: Map<string, string>) {
+function ticketCard(t: MktTicketDoc & { _id: Types.ObjectId }, projects: Map<string, string>) {
   const state = t.state as MktTicketState;
   return {
     _id: String(t._id),
@@ -658,7 +658,7 @@ export async function createTicket(req: AuthedRequest, input: CreateMktTicketInp
           neededBy: input.neededBy,
           attachmentIds: input.attachmentIds,
           notes: input.notes,
-          ...(await initWorkflow(def, now)),
+          ...(await initWorkflow<FieldsOf<typeof MktTicket>['state']>(def, now)),
           holder: 'marketing',
           holdersInvolved: ['marketing'],
           requesterUserId: req.auth.user._id,

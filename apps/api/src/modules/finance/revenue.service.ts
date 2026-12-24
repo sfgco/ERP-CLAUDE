@@ -1,4 +1,4 @@
-import { Types, type FilterQuery } from 'mongoose';
+import { Types, type QueryFilter } from 'mongoose';
 import {
   COLLECTION_STATE_AR,
   FIN_REVENUE_KIND_AR,
@@ -53,13 +53,13 @@ export interface RevenueRow {
  * `scope` narrows the invoices to what the caller's `finance.invoices` reach allows (the reports of F8 — a Sales manager
  * their department's); `other: false` leaves out the money without an invoice, which only Finance and the executive read.
  */
-export async function revenueRows(q: Omit<FinRevenueQuery, 'page' | 'limit'>, opts: { scope?: FilterQuery<unknown>; other?: boolean } = {}): Promise<RevenueRow[]> {
+export async function revenueRows(q: Omit<FinRevenueQuery, 'page' | 'limit'>, opts: { scope?: QueryFilter<unknown>; other?: boolean } = {}): Promise<RevenueRow[]> {
   const rows: RevenueRow[] = [];
   const wantInvoices = q.side !== 'other' && (!q.kind || ['invoice', 'credit_note', 'debit_note'].includes(q.kind));
   const wantOther = opts.other !== false && q.side !== 'invoiced' && (!q.kind || ['grant', 'donation', 'initiative'].includes(q.kind));
   const rx = q.q ? new RegExp(q.q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') : null;
   if (wantInvoices) {
-    const f: FilterQuery<unknown> = { deletedAt: null, ...ISSUED, ...(opts.scope ?? {}) };
+    const f: QueryFilter<unknown> = { deletedAt: null, ...ISSUED, ...(opts.scope ?? {}) };
     if (q.kind) f.docType = q.kind === 'invoice' ? { $in: ['invoice', null] } : q.kind;
     if (q.customerId) f.customerId = new Types.ObjectId(q.customerId);
     if (q.from || q.to) f.issueDateTime = { ...(q.from ? { $gte: new Date(`${q.from}T00:00:00+03:00`) } : {}), ...(q.to ? { $lte: new Date(`${q.to}T23:59:59.999+03:00`) } : {}) };
@@ -100,7 +100,7 @@ export async function revenueRows(q: Omit<FinRevenueQuery, 'page' | 'limit'>, op
     }
   }
   if (wantOther && !q.customerId) {
-    const f: FilterQuery<unknown> = { kind: 'receipt', 'allocations.targetType': q.kind && q.kind !== 'invoice' ? q.kind : { $in: ['grant', 'donation', 'initiative'] } };
+    const f: QueryFilter<unknown> = { kind: 'receipt', 'allocations.targetType': q.kind && q.kind !== 'invoice' ? q.kind : { $in: ['grant', 'donation', 'initiative'] } };
     if (q.from || q.to) f.receivedAt = { ...(q.from ? { $gte: q.from } : {}), ...(q.to ? { $lte: q.to } : {}) };
     if (rx) f.$or = [{ number: rx }, { payerName: rx }, { reference: rx }, { 'allocations.number': rx }, { 'donation.purpose': rx }];
     const recs = await FinReceipt.find(f).sort({ receivedAt: -1 }).limit(CAP).lean();

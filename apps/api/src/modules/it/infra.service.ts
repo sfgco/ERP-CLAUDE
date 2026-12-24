@@ -29,7 +29,7 @@ import { Branch, Site } from '../../core/org/model';
 import { Party } from '../../core/parties/model';
 import { notify } from '../../core/notifications/service';
 import { riyadhDate } from '../../core/dates/businessDays';
-import { withTransaction } from '../../db';
+import { withTransaction, type Id } from '../../db';
 import { objectIdsOf } from '../../core/coding/access';
 import { spentFacts } from '../finance/share';
 import { CsTransfer } from '../cs/model';
@@ -456,7 +456,7 @@ export async function runItContractAlerts(now = new Date()): Promise<number> {
 
 // ---- «الأنظمة والمنصات» [IT §7.5; Q22] -----------------------------------------------------------------------
 type SystemDoc = InstanceType<typeof ItSystem>;
-async function openOutagesBySystem(systemIds: unknown[]): Promise<Map<string, { _id: string; number: string }[]>> {
+async function openOutagesBySystem(systemIds: Id[]): Promise<Map<string, { _id: string; number: string }[]>> {
   const rows = await ItOutage.find({ endedAt: null, systemIds: { $in: systemIds } }).select('number systemIds').lean();
   const out = new Map<string, { _id: string; number: string }[]>();
   for (const o of rows) for (const s of o.systemIds) out.set(String(s), [...(out.get(String(s)) ?? []), { _id: String(o._id), number: o.number }]);

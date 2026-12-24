@@ -5,6 +5,8 @@ import { loginAs, makeUser } from '../../test/helpers';
 import { setSetting } from '../../core/settings/service';
 import { SYSTEM_ACTOR } from '../../core/http/context';
 import { Notification } from '../../core/notifications/model';
+import type { Id } from '../../db';
+import type { NotificationType } from '@eayni/shared';
 
 /**
  * R11 — what Customer Service transfers to Sales follows the lead's route: Customer Service → the Sales manager → the
@@ -36,7 +38,7 @@ async function world() {
   };
   return { fx, majed: { u: majed, t: await loginAs(majed.email) }, send };
 }
-const told = (userId: unknown, type: string) => Notification.countDocuments({ userId, type });
+const told = (userId: Id, type: NotificationType) => Notification.countDocuments({ userId, type });
 const incoming = async (token: string) =>
   (await api(token).get('/cs/transfers?view=incoming')).body as {
     items: { number: string }[];
