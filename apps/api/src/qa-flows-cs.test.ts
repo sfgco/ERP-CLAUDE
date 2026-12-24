@@ -8,6 +8,7 @@ import { makeUser, loginAs } from './test/helpers';
 import { upload } from './test/salesFixtures';
 import { SusInitiative } from './modules/sustainability/model';
 import { WeightReceipt } from './modules/ops/weights/model';
+import type { FieldsOf } from './db';
 
 /**
  * QA-f [DECISIONS §50; the owner's queue item «السيناريوهات من أولها لآخرها بين الأقسام»]: two cross-department hand-offs
@@ -24,7 +25,7 @@ const notices = async (token: string, type: string): Promise<Note[]> => {
   expect(r.status, JSON.stringify(r.body)).toBe(200);
   return r.body.items as Note[];
 };
-const audited = (resource: string, resourceId: string, action: string) =>
+const audited = (resource: string, resourceId: string, action: FieldsOf<typeof AuditLog>['action']) =>
   AuditLog.exists({ resource, resourceId, action });
 const inHours = (h: number) => new Date(Date.now() + h * 3600_000).toISOString();
 const today = () => new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);

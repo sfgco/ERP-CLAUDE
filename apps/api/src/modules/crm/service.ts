@@ -1,4 +1,4 @@
-import { Types, type ClientSession, type FilterQuery } from 'mongoose';
+import { Types, type ClientSession, type QueryFilter } from 'mongoose';
 import { randomUUID } from 'node:crypto';
 import {
   MAX_CONTACTS_PER_CUSTOMER,
@@ -9,6 +9,7 @@ import {
   type CreateCommunicationLogInput,
   type CreateCustomerInput,
   type CreateLeadInput,
+  type CustomerKind,
   type RoleAssignment,
   type SalesOwnerGroup,
   type TransferCustomersInput,
@@ -31,7 +32,7 @@ import { User, type UserDoc } from '../../core/auth/model';
 import { departmentManagerUserIds } from '../../core/tasks/jobs';
 import { lookupAssignee } from '../../core/tasks/service';
 import { roleCodesOf } from '../../core/rbac/service';
-import { withTransaction } from '../../db';
+import { withTransaction, type FilterOf, type Id } from '../../db';
 import { riyadhDate, riyadhDayEndOf, riyadhDayRange } from '../../core/dates/businessDays';
 import {
   CommunicationLog,
@@ -91,7 +92,7 @@ export async function salesManagerUserIds(departmentId?: string): Promise<string
  * caller's scope (`andAlso`), never in its place, so a representative who asks for a group still reads his own records
  * only. `team` leaves out a record nobody holds — a lead still in the queue — so «الكل» is the two groups plus the queue.
  */
-export async function ownerGroupCond(group: SalesOwnerGroup, field: string): Promise<FilterQuery<unknown>> {
+export async function ownerGroupCond(group: SalesOwnerGroup, field: string): Promise<QueryFilter<unknown>> {
   const managers = (await salesManagerUserIds()).map((id) => new Types.ObjectId(id));
   return group === 'manager' ? { [field]: { $in: managers } } : { [field]: { $nin: [...managers, null] } };
 }
@@ -181,16 +182,16 @@ export async function customerPlacesOf(ids: readonly unknown[]): Promise<Map<str
   const rows = await Customer.find({ _id: { $in: unique } }).select('region city').lean();
   return new Map(rows.map((c) => [String(c._id), { region: c.region ?? '', city: c.city ?? '' }]));
 }
-export const countCustomers = (filter: FilterQuery<unknown>) =>
+export const countCustomers = (filter: QueryFilter<unknown>) =>
   Customer.countDocuments({ deletedAt: null, ...filter });
-export const countLeads = (filter: FilterQuery<unknown>) =>
+export const countLeads = (filter: QueryFilter<unknown>) =>
   Lead.countDocuments({ deletedAt: null, ...filter });
 
 // ------------------------------------------------------------------------------------------------
 // Scope and access
 // ------------------------------------------------------------------------------------------------
 /** Rep → own records; Sales manager → department (plus own); executive / admin → all [SAL §15]. */
-export function customerScopeFilter(user: UserDoc, authz: Authz): FilterQuery<unknown> {
+export function customerScopeFilter(user: UserDoc, authz: Authz): QueryFilter<unknown> {
   if (authz.scope === 'all') return {};
   if (authz.scope === 'department')
     return {
@@ -207,8 +208,8 @@ export function customerScopeFilter(user: UserDoc, authz: Authz): FilterQuery<un
  * `filter.ownerUserId = …` on a filter built from an own scope replaced the scope's key of the same name, so a
  * representative who put a colleague's id in the address read that colleague's list [SAL §15].
  */
-export function andAlso(filter: FilterQuery<unknown>, cond: FilterQuery<unknown>): void {
-  filter.$and = [...((filter.$and as FilterQuery<unknown>[] | undefined) ?? []), cond];
+export function andAlso(filter: QueryFilter<unknown>, cond: QueryFilter<unknown>): void {
+  filter.$and = [...((filter.$and as QueryFilter<unknown>[] | undefined) ?? []), cond];
 }
 /** The id as it is stored, so the condition also matches inside an aggregation, which casts nothing. */
 export const asId = (v: unknown): unknown => (typeof v === 'string' && Types.ObjectId.isValid(v) ? new Types.ObjectId(v) : v);
@@ -323,7 +324,7 @@ export async function checkDuplicate(req: AuthedRequest, input: DuplicateCheck) 
 // Hooks for other modules (no cross-module model imports)
 // ------------------------------------------------------------------------------------------------
 export type CustomerCreatedHook = (args: {
-  customer: CustomerDoc & { _id: unknown };
+  customer: CustomerDoc & { _id: Types.ObjectId };
   input: CreateCustomerInput;
   req: AuthedRequest;
   session: ClientSession | undefined;
@@ -347,7 +348,7 @@ export function registerOwnerChangeHook(fn: OwnerChangeHook): void {
 }
 /** When a lead is converted onto an EXISTING customer, Sales may still open the first opportunity. */
 export type LeadConvertedHook = (args: {
-  lead: LeadDoc & { _id: unknown };
+  lead: LeadDoc & { _id: Types.ObjectId };
   customerId: string;
   input: { createOpportunity: boolean; opportunityTitle?: string; expectedValueHalalas?: number };
   req: AuthedRequest;
@@ -500,7 +501,7 @@ export async function createCustomer(req: AuthedRequest, input: CreateCustomerIn
           ? [
               {
                 customerId: doc._id,
-                type: 'lead_linked',
+                type: 'lead_linked' as const,
                 to: lead.number,
                 byUserId: actor.userId,
                 byEmail: actor.email,
@@ -601,8 +602,8 @@ export function customerListFilter(
   authz: Authz,
   q: Partial<ListCustomersQuery>,
   now = new Date(),
-): FilterQuery<unknown> {
-  const filter: FilterQuery<unknown> = { deletedAt: null, ...customerScopeFilter(user, authz) };
+): QueryFilter<unknown> {
+  const filter: QueryFilter<unknown> = { deletedAt: null, ...customerScopeFilter(user, authz) };
   if (q.status) filter.status = q.status;
   if (q.source) filter.source = q.source;
   if (q.classification) filter.classification = q.classification;
@@ -801,7 +802,7 @@ export async function updateCustomer(req: AuthedRequest, id: string, input: Upda
 // ------------------------------------------------------------------------------------------------
 /** One contact of a customer's file (R4: «جهة الاتصال في الموقع» on a Sales request, shown to Operations); null if not his. */
 export async function customerContact(
-  customerId: unknown,
+  customerId: Id,
   contactId: unknown,
 ): Promise<{ name: string; phone: string; jobTitle: string } | null> {
   if (!contactId || !Types.ObjectId.isValid(String(contactId))) return null;
@@ -838,7 +839,7 @@ export async function updateContact(
   await loadCustomerFor(req, customerId, 'edit');
   const before = await Contact.findOne({ _id: contactId, customerId, deletedAt: null }).lean();
   if (!before) throw notFound();
-  const after = await Contact.findByIdAndUpdate(contactId, { $set: input }, { new: true }).lean();
+  const after = await Contact.findByIdAndUpdate(contactId, { $set: input }, { returnDocument: 'after' }).lean();
   await recordAudit(actorFrom(req), {
     action: 'update',
     resource: 'crm.contacts',
@@ -1125,7 +1126,7 @@ export async function createLead(req: AuthedRequest, input: CreateLeadInput, mar
 /** Leads Marketing referred, for Marketing's own follow-up, KPI and report: state and outcome come back from Sales. */
 export async function marketingLeads(q: { projectIds: string[] | null; campaignId?: string; from?: Date; to?: Date; referredByUserId?: unknown; limit?: number }) {
   if (q.projectIds?.length === 0 && !q.referredByUserId) return [];
-  const filter: FilterQuery<unknown> = { deletedAt: null, $or: [{ marketingProjectId: { $ne: null } }, { marketingCampaignId: { $ne: null } }] };
+  const filter: QueryFilter<unknown> = { deletedAt: null, $or: [{ marketingProjectId: { $ne: null } }, { marketingCampaignId: { $ne: null } }] };
   if (q.projectIds) filter.$and = [{ $or: [{ marketingProjectId: { $in: q.projectIds } }, ...(q.referredByUserId ? [{ referredByUserId: q.referredByUserId }] : [])] }];
   if (q.campaignId) filter.marketingCampaignId = q.campaignId;
   if (q.from || q.to) filter.referredAt = { ...(q.from ? { $gte: q.from } : {}), ...(q.to ? { $lt: q.to } : {}) };
@@ -1151,7 +1152,7 @@ export async function marketingLeads(q: { projectIds: string[] | null; campaignI
 }
 
 /** Leads raised from another department's records (e.g. Sustainability initiatives): state and outcome come back from Sales. */
-export async function originLeads(type: string, ids: readonly unknown[]) {
+export async function originLeads(type: string, ids: readonly Id[]) {
   if (!ids.length) return [];
   const rows = await Lead.find({ deletedAt: null, originType: type, originId: { $in: ids } }).sort({ referredAt: -1 }).lean();
   const names = await userNames(rows.flatMap((r) => [r.assigneeUserId, r.referredByUserId]));
@@ -1177,7 +1178,7 @@ export async function originLeads(type: string, ids: readonly unknown[]) {
  * its own permission, then reads and moves them here: Sales' assignment rules (`assertSalesTarget`) do not apply to them.
  */
 export async function departmentLeads(targetDepartment: 'sustainability', q: { open?: boolean; assigneeUserId?: unknown } = {}) {
-  const filter: FilterQuery<unknown> = { deletedAt: null, targetDepartment };
+  const filter: QueryFilter<unknown> = { deletedAt: null, targetDepartment };
   if (q.open) filter.state = { $in: OPEN_LEAD_STATES };
   if (q.assigneeUserId) filter.assigneeUserId = q.assigneeUserId;
   const rows = await Lead.find(filter).sort({ referredAt: -1 }).limit(500).lean();
@@ -1244,7 +1245,7 @@ export interface ListLeadsQuery {
   targetDepartment?: string;
   view?: 'mine' | 'department' | 'referred';
 }
-async function leadScopeFilter(req: AuthedRequest, view?: string): Promise<FilterQuery<unknown> | null> {
+async function leadScopeFilter(req: AuthedRequest, view?: string): Promise<QueryFilter<unknown> | null> {
   if (view === 'referred') return { referredByUserId: req.auth.user._id };
   const eff = await permissionOn(req, 'crm.leads', 'view');
   if (!eff) return null;
@@ -1261,9 +1262,9 @@ async function leadScopeFilter(req: AuthedRequest, view?: string): Promise<Filte
  */
 export async function leadListFilter(
   q: Partial<ListLeadsQuery>,
-  scope: FilterQuery<unknown>,
-): Promise<FilterQuery<unknown>> {
-  const filter: FilterQuery<unknown> = { deletedAt: null, ...scope };
+  scope: QueryFilter<unknown>,
+): Promise<QueryFilter<unknown>> {
+  const filter: QueryFilter<unknown> = { deletedAt: null, ...scope };
   if (q.state) filter.state = q.state;
   if (q.open) filter.state = { $in: OPEN_LEAD_STATES };
   if (q.assigneeUserId) andAlso(filter, { assigneeUserId: asId(q.assigneeUserId) });
@@ -1601,8 +1602,8 @@ async function csCards(rows: CustomerDoc[] | Record<string, unknown>[]): Promise
   }));
 }
 /** «يبحث الموظف عن العميل برقم الجوال أو رقم العميل أو اسم الجهة» [CS §6.6]. */
-export async function csSearchCustomers(q: string, kind?: string): Promise<CsCustomerCard[]> {
-  const or: Record<string, unknown>[] = [{ number: q.toUpperCase() }, { nameAr: arabicSearchRegex(q) }];
+export async function csSearchCustomers(q: string, kind?: CustomerKind): Promise<CsCustomerCard[]> {
+  const or: FilterOf<typeof Customer>[] = [{ number: q.toUpperCase() }, { nameAr: arabicSearchRegex(q) }];
   const d = digits(q);
   if (d && d.length >= 4) or.push({ phoneDigits: new RegExp(d.replace(/^0/, '')) });
   const contactHits = await Contact.find({ deletedAt: null, $or: [{ nameAr: arabicSearchRegex(q) }, ...(d && d.length >= 4 ? [{ phone: new RegExp(d.replace(/^0/, '')) }] : [])] }).select('customerId').limit(50).lean();
@@ -1699,7 +1700,7 @@ export async function createCustomerByCs(
   return (await csCards([doc.toObject()]))[0];
 }
 /** Customer files created in a period, for the Customer Service dashboard [CS §6.10 «العملاء الجدد»]. */
-export async function csCustomerCounts(filter: FilterQuery<unknown> = {}) {
+export async function csCustomerCounts(filter: QueryFilter<unknown> = {}) {
   return Customer.countDocuments({ deletedAt: null, ...filter });
 }
 
@@ -1764,8 +1765,8 @@ export async function csLeadCards(ids: readonly unknown[]): Promise<CsLeadCard[]
   return csLeadRows(await Lead.find({ _id: { $in: unique }, deletedAt: null }).lean());
 }
 /** The filter of the leads a department referred; the Customer Service dashboard counts with the same filter (C4). */
-export function csReferredLeadsFilter(q: { departmentId: string; userId?: string; target?: string; open?: boolean; converted?: boolean; from?: string; to?: string }): FilterQuery<unknown> {
-  const f: FilterQuery<unknown> = { deletedAt: null, referredByDepartmentId: q.departmentId };
+export function csReferredLeadsFilter(q: { departmentId: string; userId?: string; target?: string; open?: boolean; converted?: boolean; from?: string; to?: string }): QueryFilter<unknown> {
+  const f: QueryFilter<unknown> = { deletedAt: null, referredByDepartmentId: q.departmentId };
   if (q.userId) f.referredByUserId = q.userId;
   if (q.target) f.targetDepartment = q.target;
   if (q.converted) f.state = { $in: ['opportunity', 'converted'] };
@@ -1782,7 +1783,7 @@ export async function csReferredLeads(q: Parameters<typeof csReferredLeadsFilter
 // Customer Service pages of individuals and organizations [CS §6.2, §6.3, §6.13.1–2; DECISIONS §27 Q16]
 // ------------------------------------------------------------------------------------------------
 export async function csListCustomers(q: { kind?: string; q?: string; region?: string; segment?: string; from?: string; to?: string; page: number; limit: number }) {
-  const f: FilterQuery<unknown> = { deletedAt: null };
+  const f: QueryFilter<unknown> = { deletedAt: null };
   if (q.kind) f.kind = q.kind;
   // «العملاء الجدد»: files opened in the window (Riyadh days) — the dashboard counts the same window.
   const range = riyadhDayRange(q.from, q.to);
@@ -1810,7 +1811,7 @@ export async function setCustomerSegment(req: AuthedRequest, id: string, segment
   });
 }
 /** «سجل تواصل المبيعات» for Customer Service: date, method and author only — never the text (DECISIONS §27 Q3). */
-export async function csSalesLogMeta(customerId: unknown) {
+export async function csSalesLogMeta(customerId: Id) {
   const rows = await CommunicationLog.find({ customerId }).sort({ at: -1 }).limit(30).select('at method authorName').lean();
   return rows.map((r) => ({ _id: String(r._id), at: r.at, method: r.method, authorName: r.authorName ?? '' }));
 }

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Types, type ClientSession, type FilterQuery, type HydratedDocument } from 'mongoose';
+import { Types, type ClientSession, type QueryFilter, type HydratedDocument } from 'mongoose';
 import { SALES_CODING_DOCUMENT_TYPES, SALES_CONTRACT_STATE_AR, SCHEDULE_KIND_AR } from '@eayni/shared';
 import { badRequest, conflict, forbidden, notFound } from '../../core/http/errors';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
@@ -43,7 +43,7 @@ type ContractHydrated = HydratedDocument<SalesContractDoc>;
 function scopeFilter(
   req: AuthedRequest,
   eff: { scope: string; departmentIds: string[] },
-): FilterQuery<unknown> {
+): QueryFilter<unknown> {
   if (eff.scope === 'all') return {};
   if (eff.scope === 'department')
     return {
@@ -69,7 +69,7 @@ async function loadFor(
 export async function contractScopeFilter(
   req: AuthedRequest,
   action: 'view' | 'edit' = 'view',
-): Promise<FilterQuery<unknown> | null> {
+): Promise<QueryFilter<unknown> | null> {
   const eff = await permissionOn(req, 'sales.contracts', action);
   return eff ? { deletedAt: null, ...scopeFilter(req, eff) } : null;
 }
@@ -379,7 +379,7 @@ export interface ListContractsQuery {
 export async function listContracts(req: AuthedRequest, query: ListContractsQuery) {
   const eff = await permissionOn(req, 'sales.contracts', 'view');
   if (!eff) throw forbidden();
-  const filter: FilterQuery<unknown> = { deletedAt: null, ...scopeFilter(req, eff) };
+  const filter: QueryFilter<unknown> = { deletedAt: null, ...scopeFilter(req, eff) };
   if (query.state) filter.state = query.state;
   if (query.customerId) filter.customerId = query.customerId;
   if (query.expiringWithinDays)

@@ -5,6 +5,8 @@ import { setup } from '../../test/salesFixtures';
 import { dayFromToday, govApi, govSetup } from '../../test/govFixtures';
 import { riyadhPeriod } from '../../core/kpi/service';
 import { Notification } from '../../core/notifications/model';
+import type { Id } from '../../db';
+import type { NotificationType } from '@eayni/shared';
 
 /**
  * Sales review, slice R8 — the menu [SAL §15; DECISIONS §42 Q25–Q27, Q42, Q43, «The menu»]. The menu hides; the API
@@ -21,7 +23,7 @@ const as = (token: string) => ({
       .set(auth(token))
       .send(b ?? {}),
 });
-const told = (userId: unknown, type: string) => Notification.countDocuments({ userId, type });
+const told = (userId: Id, type: NotificationType) => Notification.countDocuments({ userId, type });
 
 describe('R8 — «المستهدفات» out of the representative’s menu (Q43 (a)) [SAL §11.1, §15]', () => {
   it('the manager reads and sets every target; the representative reads his own only, whatever he asks, and sets none — inside «مؤشرات الأداء»', async () => {

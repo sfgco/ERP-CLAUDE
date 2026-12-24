@@ -4,6 +4,7 @@ import { auth, loginAs, makeDepartment, makeUser, testApp } from '../../test/hel
 import { setSetting } from '../settings/service';
 import { SYSTEM_ACTOR } from '../http/context';
 import { Task } from './model';
+import type { Id } from '../../db';
 
 const app = () => testApp();
 const DAY = 86_400_000;
@@ -21,11 +22,7 @@ describe('the home cards «مهامي» and «المهام المسندة» [EP 
     const other = await makeUser('other@eayni.local', [{ role: 'employee' }], { departmentId: d._id });
     const now = Date.now();
     let n = 0;
-    const task = (
-      assigner: { _id: unknown },
-      assignee: { _id: unknown } | null,
-      extra: Record<string, unknown> = {},
-    ) =>
+    const task = (assigner: { _id: Id }, assignee: { _id: Id } | null, extra: Record<string, unknown> = {}) =>
       Task.create({
         number: `TSK-T-${++n}`,
         title: `t${n}`,

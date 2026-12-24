@@ -14,6 +14,8 @@ import { WeightReceipt } from './modules/ops/weights/model';
 import { SalesRequest, SalesRequestAction } from './modules/sales/requests.model';
 import { SALES_WORKFLOW_BY_TYPE } from './modules/sales/workflows';
 import { FINANCE_OPTION_TYPES, OPS_STAGE_STATES } from '@eayni/shared';
+import type { Id } from './db';
+import type { NotificationType } from '@eayni/shared';
 
 /**
  * QA «السيناريوهات من أولها لآخرها بين الأقسام» (DECISIONS §50): the cross-department hand-offs walked from the first
@@ -26,7 +28,7 @@ const today = () => new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 1
 const here = { lat: 24.71, lng: 46.67, accuracyM: 12 };
 
 /** The users told of `type` about this record (in-app centre). */
-async function told(type: string, requestId: string): Promise<string[]> {
+async function told(type: NotificationType, requestId: string): Promise<string[]> {
   const rows = await Notification.find({ type, 'data.requestId': requestId }).select('userId').lean();
   return [...new Set(rows.map((n) => String(n.userId)))].sort();
 }
@@ -813,7 +815,7 @@ describe('QA flows — Purchase request → Procurement → Finance → supply [
       (await StageLog.find({ recordType: 'prc_request', recordId: id }).sort({ at: 1 }).lean()).map(
         (s) => s.transition,
       );
-    const toldN = (type: string, user: { _id: unknown }) =>
+    const toldN = (type: NotificationType, user: { _id: Id }) =>
       Notification.countDocuments({ type, userId: user._id });
 
     // ---- 1. The requesting department: «طلب شراء جديد» is raised by its manager [PRC §2; EP §9.1] ---------------------
@@ -1105,7 +1107,7 @@ describe('QA flows — Purchase request → Procurement → Finance → supply [
   it('FLW-2: the department’s delegate is told only of the purchase requests he can open [PRC §9; EP §15; DECISIONS §31 Q2]', async () => {
     const fx = await prcSetup();
     const { u, t } = fx;
-    const toldOf = async (type: string, user: { _id: unknown }, requestId: string) =>
+    const toldOf = async (type: NotificationType, user: { _id: Id }, requestId: string) =>
       Notification.exists({ type, userId: user._id, 'data.requestId': requestId });
     const opens = async (requestId: string) =>
       (await api(t.turki).get(`/procurement/requests/${requestId}`)).status;

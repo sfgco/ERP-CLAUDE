@@ -1,4 +1,4 @@
-import { Types, type FilterQuery } from 'mongoose';
+import { Types, type QueryFilter } from 'mongoose';
 import {
   DISCUSSION_STATE_AR,
   type CreateDiscussionInput,
@@ -42,7 +42,7 @@ type Lean = DiscussionDoc & { _id: Types.ObjectId };
 /** A row stored before EP8 has no kind: only `general` is a general thread. */
 const isGeneral = (d: { kind?: string | null }) => d.kind === 'general';
 /** Matches the threads on a record, old rows (no kind) included. */
-const RECORD_THREADS: FilterQuery<unknown> = { kind: { $ne: 'general' } };
+const RECORD_THREADS: QueryFilter<unknown> = { kind: { $ne: 'general' } };
 
 async function perm(req: AuthedRequest, action: 'view' | 'create'): Promise<Effective | null> {
   return effectivePermission(
@@ -254,8 +254,8 @@ export async function listDiscussions(req: AuthedRequest, q: ListDiscussionsQuer
   const depts = [...new Set([...(dept ? [dept] : []), ...managedDepts(eff)])].map(
     (d) => new Types.ObjectId(d),
   );
-  const filter: FilterQuery<unknown> = {};
-  const and: FilterQuery<unknown>[] = [];
+  const filter: QueryFilter<unknown> = {};
+  const and: QueryFilter<unknown>[] = [];
   const managedIds = managedDepts(eff).map((d) => new Types.ObjectId(d));
   const recordPanel = q.recordType && q.recordId;
   if (recordPanel) {

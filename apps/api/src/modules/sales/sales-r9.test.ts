@@ -4,6 +4,7 @@ import { auth, testApp } from '../../test/helpers';
 import { setup } from '../../test/salesFixtures';
 import { Task } from '../../core/tasks/model';
 import { Customer, Lead } from '../crm/model';
+import type { Id } from '../../db';
 
 /**
  * Sales review, slice R9 — the Sales home «الواجهة الرئيسية للمبيعات» [SAL §13, §15, §18; DECISIONS §42 Q1–Q3]: whose data
@@ -46,7 +47,7 @@ async function seedHome(ctx: Ctx) {
     { $set: { nextFollowUpAt: new Date(today.getTime() - DAY) } },
   );
   let n = 0;
-  const lead = (assignee: { _id: unknown } | null) =>
+  const lead = (assignee: { _id: Id } | null) =>
     Lead.create({
       number: `LED-R9-${++n}`,
       customerName: `جهة مهتمة ${n}`,
@@ -63,7 +64,7 @@ async function seedHome(ctx: Ctx) {
   await lead(null);
   // Tasks of the Sales department: reem's late one, majed's open one, the manager's own, one in the queue.
   let k = 0;
-  const task = (assignee: { _id: unknown } | null, dueAt?: Date) =>
+  const task = (assignee: { _id: Id } | null, dueAt?: Date) =>
     Task.create({
       number: `TSK-R9-${++k}`,
       title: `مهمة ${k}`,

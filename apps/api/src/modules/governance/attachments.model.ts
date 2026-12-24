@@ -1,4 +1,4 @@
-import { Schema, model, type InferSchemaType } from 'mongoose';
+import { Schema, model, type InferSchemaType, type Types } from 'mongoose';
 import {
   APPROVED_ATTACHMENT_AUDIENCES,
   APPROVED_ATTACHMENT_CATEGORIES,
@@ -41,7 +41,7 @@ const approvedAttachmentSchema = new Schema(
 );
 approvedAttachmentSchema.index({ deletedAt: 1, category: 1, updatedAt: -1 });
 export type ApprovedAttachmentDoc = InferSchemaType<typeof approvedAttachmentSchema> & {
-  _id: unknown;
+  _id: Types.ObjectId;
   createdAt?: Date;
   updatedAt?: Date;
 };

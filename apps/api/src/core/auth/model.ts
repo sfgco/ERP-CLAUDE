@@ -1,4 +1,4 @@
-import { Schema, model } from 'mongoose';
+import { Schema, model, type InferSchemaType } from 'mongoose';
 import { ACCOUNT_STATUSES } from '@eayni/shared';
 
 const roleAssignmentSchema = new Schema(
@@ -107,6 +107,7 @@ const loginLogSchema = new Schema(
   { versionKey: false },
 );
 export const LoginLog = model('LoginLog', loginLogSchema);
+export type LoginLogEvent = NonNullable<InferSchemaType<typeof loginLogSchema>['event']>;
 
 const passwordResetSchema = new Schema(
   {

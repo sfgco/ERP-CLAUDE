@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuditLog } from './core/audit/model';
+import type { FieldsOf, Id } from './db';
 import { SYSTEM_ACTOR } from './core/http/context';
 import { setSetting } from './core/settings/service';
 import {
@@ -49,8 +50,10 @@ const queue = async (token: string, q: string, source: string) =>
   (await api(token).get(`/finance/inbox?queue=${q}&source=${source}`)).body.items as Item[];
 const inQueue = async (token: string, q: string, source: string, id: string) =>
   (await queue(token, q, source)).filter((i) => i.sourceId === id);
-const caseOf = (sourceType: string, sourceId: string) => FinCase.findOne({ sourceType, sourceId }).lean();
-const closings = async (caseId: unknown) => FinCaseEvent.find({ caseId, type: 'closed_with_source' }).lean();
+// The tests name the source type as text; the schema's enum is the filter's type.
+const caseOf = (sourceType: string, sourceId: string) =>
+  FinCase.findOne({ sourceType: sourceType as FieldsOf<typeof FinCase>['sourceType'], sourceId }).lean();
+const closings = async (caseId: Id) => FinCaseEvent.find({ caseId, type: 'closed_with_source' }).lean();
 const audits = (caseId: unknown) =>
   AuditLog.find({
     resource: 'finance.cases',

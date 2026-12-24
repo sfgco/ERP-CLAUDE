@@ -21,7 +21,7 @@ import {
   type SettingKey,
   zodIssues,
 } from '@eayni/shared';
-import type { FilterQuery } from 'mongoose';
+import type { QueryFilter, Types } from 'mongoose';
 import { withTransaction } from '../../db';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { AppError, badRequest, conflict, forbidden, notFound } from '../../core/http/errors';
@@ -82,7 +82,7 @@ export async function requireAuthor(req: AuthedRequest): Promise<LetterReach> {
   return r;
 }
 
-type Letter = GovLetterDoc & { _id: unknown };
+type Letter = GovLetterDoc & { _id: Types.ObjectId };
 const isAuthor = (l: Pick<Letter, 'departmentId'>, r: LetterReach) =>
   r.authorDepartmentIds.includes(String(l.departmentId));
 const canRead = (l: Letter, r: LetterReach) =>
@@ -121,7 +121,7 @@ async function writersOf(l: Letter): Promise<Set<string>> {
  */
 async function reviewersOf(writers: Set<string>): Promise<string[]> {
   const dept = await Department.findOne({ code: GOV_DEPARTMENT_CODE, deletedAt: null }).select('_id').lean();
-  const or: FilterQuery<unknown>[] = [{ 'roles.role': { $in: ['gov_staff', 'gov_manager'] } }];
+  const or: QueryFilter<unknown>[] = [{ 'roles.role': { $in: ['gov_staff', 'gov_manager'] } }];
   if (dept)
     or.push(
       { departmentId: dept._id },
@@ -380,9 +380,9 @@ export async function createLetter(req: AuthedRequest, input: GovLetterInput) {
 // ---- Lists and one letter ----------------------------------------------------------------------------------------
 export async function listLetters(req: AuthedRequest, q: GovLetterListQuery) {
   const r = await letterReach(req);
-  const filter: FilterQuery<unknown> = {};
+  const filter: QueryFilter<unknown> = {};
   if (!r.member) {
-    const or: FilterQuery<unknown>[] = [{ createdBy: r.userId }];
+    const or: QueryFilter<unknown>[] = [{ createdBy: r.userId }];
     if (r.authorDepartmentIds.length) or.push({ departmentId: { $in: r.authorDepartmentIds } });
     if (r.executive) or.push({ forwardedAt: { $ne: null } });
     filter.$or = or;

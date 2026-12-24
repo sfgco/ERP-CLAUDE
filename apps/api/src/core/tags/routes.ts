@@ -64,7 +64,11 @@ tagsRouter.patch(
       set.name = body.name;
       set.normalizedName = normalizeTag(body.name);
     } else if (body.name) set.name = body.name;
-    const after = await Tag.findByIdAndUpdate(req.params.id, { $set: set }, { new: true }).lean();
+    const after = await Tag.findByIdAndUpdate(
+      req.params.id,
+      { $set: set },
+      { returnDocument: 'after' },
+    ).lean();
     if (set.name && set.name !== before.name)
       await renameTagOnRecords(before.scope, before.name, String(set.name));
     await recordAudit(actorFrom(req), {

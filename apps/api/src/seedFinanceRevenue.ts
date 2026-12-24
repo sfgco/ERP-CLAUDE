@@ -80,7 +80,7 @@ export async function seedFinanceReadyRows(): Promise<number> {
   await submitQuote(asReem, String(q._id));
   await sendQuote(asReem, String(q._id), { to: ['buyer@customer.example'], cc: [], attachmentIds: [] } as never);
   const accepted = (await respondQuote(asReem, String(q._id), { response: 'accepted' } as never)) as { salesOrder?: { _id: unknown } };
-  const request = await SalesRequest.create({ number: await nextNumber('sortingContract'), type: 'sortingContract', workflowType: 'sortingContract', customerId: gulf._id, title: TITLE, ownerUserId: reem._id, departmentId: reem.departmentId, state: 'closed_success', stateEnteredAt: new Date(), tags: [] });
+  const request = await SalesRequest.create({ number: await nextNumber('sortingContract'), type: 'sortingContract', workflowType: 'sortingContract', customerId: gulf._id, title: TITLE, ownerUserId: reem._id, departmentId: reem.departmentId ?? undefined, state: 'closed_success', stateEnteredAt: new Date(), tags: [] });
   await SalesOrder.updateOne({ _id: accepted.salesOrder?._id }, { $set: { requestId: request._id } });
   if (!(await Material.exists({ code: 'cardboard' }))) await Material.create({ code: 'cardboard', nameAr: 'كرتون', salesPriceItemId: cardboard._id, order: 3 });
   const today = day(0);
@@ -89,7 +89,7 @@ export async function seedFinanceReadyRows(): Promise<number> {
   n++;
   // 3. A finished job with weights and no order or contract (a sorting visit done before any paper): the «عملية تشغيلية»
   //    row of step 3, invoiced as «أخرى» with Finance's reason.
-  const loose = await SalesRequest.create({ number: await nextNumber('sortingContract'), type: 'sortingContract', workflowType: 'sortingContract', customerId: gulf._id, title: 'فرز كرتون لمرة واحدة بلا عقد — نموذج تجريبي', ownerUserId: reem._id, departmentId: reem.departmentId, state: 'closed_success', stateEnteredAt: new Date(), tags: [] });
+  const loose = await SalesRequest.create({ number: await nextNumber('sortingContract'), type: 'sortingContract', workflowType: 'sortingContract', customerId: gulf._id, title: 'فرز كرتون لمرة واحدة بلا عقد — نموذج تجريبي', ownerUserId: reem._id, departmentId: reem.departmentId ?? undefined, state: 'closed_success', stateEnteredAt: new Date(), tags: [] });
   await OpsJob.create({ sourceType: 'sales_request', sourceId: loose._id, number: loose.number, departmentCode: 'sales', referredAt: new Date(Date.now() - 4 * 86_400_000), beneficiary: { name: gulf.nameAr, customerId: gulf._id }, serviceAr: 'عقد فرز', state: 'closed_success', stateAr: SALES_REQUEST_STATE_AR.closed_success, phase: 'completed', financeNotifiedAt: new Date(Date.now() - 2 * 86_400_000) });
   await WeightReceipt.create({ number: await nextNumber('susReceipt'), receivedOn: today, period: today.slice(0, 7), sourceType: 'sales_request', sourceId: loose._id, sourceNumber: loose.number, sourceLabel: gulf.nameAr, customerId: gulf._id, region: gulf.region, origin: 'ops_module', lines: [{ materialCode: 'cardboard', weightKg: 600 }], totalKg: 600, byUserId: shahad._id, byName: shahad.displayNameAr, notes: 'أوزان تجريبية' });
   n++;

@@ -1,11 +1,12 @@
 import { Types } from 'mongoose';
-import { COLLECTION_STATE_AR, PRC_MATCH_AR, type PrcMatchState } from '@eayni/shared';
+import { COLLECTION_STATE_AR, PRC_MATCH_AR, type FinSourceType, type PrcMatchState } from '@eayni/shared';
 import { FinCase, FinCompletion } from './cases.model';
 import { syncCases } from './cases.service';
 import { ISSUED, Invoice } from './invoices.model';
 import { HR_SOURCES, PAID_EXPR } from './payments.service';
 import { FinPayment } from './payments.model';
 import { FinRequest } from './requests.model';
+import type { Id } from '../../db';
 
 /**
  * What Finance lets Customer Service see of a customer's invoices [CS §6.6 «آخر فاتورة وحالتها»; DECISIONS §27 Q3]:
@@ -16,13 +17,13 @@ import { FinRequest } from './requests.model';
  * Procurement P3 [PRC §5; docs/PRC_PLAN.md §7.3]: the amount Finance approved on a source's file — the ceiling of its
  * purchase order. Null while Finance has not approved it.
  */
-export async function approvedFigure(sourceType: string, sourceId: unknown): Promise<number | null> {
+export async function approvedFigure(sourceType: FinSourceType, sourceId: unknown): Promise<number | null> {
   const c = await FinCase.findOne({ sourceType, sourceId: String(sourceId), approvedAt: { $ne: null } }).select('figuresFrom figures sourceAmountHalalas').lean();
   if (!c) return null;
   return c.figuresFrom === 'source' ? (c.sourceAmountHalalas ?? null) : (c.figures?.totalHalalas ?? null);
 }
 
-export async function lastInvoiceForShare(customerId: unknown) {
+export async function lastInvoiceForShare(customerId: Id) {
   const i = await Invoice.findOne({ customerId, deletedAt: null, ...ISSUED, docType: { $nin: ['credit_note', 'debit_note'] } }).sort({ issueDateTime: -1 }).lean();
   if (!i) return null;
   return {
@@ -38,7 +39,7 @@ export async function lastInvoiceForShare(customerId: unknown) {
   };
 }
 /** The issued invoice file — only for a caller the policy allows (`invoice_file`). */
-export async function invoiceFileForShare(customerId: unknown, invoiceId: string): Promise<{ attachmentIds: string[]; number: string } | null> {
+export async function invoiceFileForShare(customerId: Id, invoiceId: string): Promise<{ attachmentIds: string[]; number: string } | null> {
   const i = await Invoice.findOne({ _id: invoiceId, customerId, deletedAt: null, ...ISSUED }).select('number pdfAttachmentId').lean();
   return i ? { number: i.number, attachmentIds: i.pdfAttachmentId ? [String(i.pdfAttachmentId)] : [] } : null;
 }
@@ -126,7 +127,7 @@ export interface PurchaseInvoiceRow {
   createdAt: Date;
 }
 type PurchaseDoc = {
-  _id: unknown;
+  _id: Types.ObjectId;
   number: string;
   state: string;
   supplier?: { nameSnapshot?: string | null } | null;

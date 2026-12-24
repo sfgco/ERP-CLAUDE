@@ -14,6 +14,7 @@ import { setSetting } from '../../core/settings/service';
 import { SYSTEM_ACTOR } from '../../core/http/context';
 import { FinCustody } from '../finance/payments.model';
 import { DisciplinaryAction } from './performance.model';
+import type { FieldsOf } from '../../db';
 
 const DAY = 86_400_000;
 const api = (token: string) => ({
@@ -180,7 +181,11 @@ describe('EP3 «الإنذارات» — GET /hr/discipline/me [HR §3.7; DECISI
   it('shows only the actions delivered to me, without the evidence; the executive holds no discipline grant', async () => {
     const { exec, mgr, a, b } = await setup();
     let n = 0;
-    const action = (employeeId: string, state: string, deliveredAt?: string) =>
+    const action = (
+      employeeId: string,
+      state: FieldsOf<typeof DisciplinaryAction>['state'],
+      deliveredAt?: string,
+    ) =>
       DisciplinaryAction.create({
         number: `DSP-2026-${String(++n).padStart(5, '0')}`,
         employeeId,

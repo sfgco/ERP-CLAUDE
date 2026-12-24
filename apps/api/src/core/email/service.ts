@@ -1,5 +1,6 @@
-import type { ClientSession } from 'mongoose';
+import type { ClientSession, Types } from 'mongoose';
 import { EmailMessage, type EmailMessageDoc } from './model';
+import type { Id } from '../../db';
 
 /**
  * Mailbox adapter seam [SAL §3, §7.3, §10.1; plan §2; DECISIONS §20 Q5]: sending from the employee's or the
@@ -35,10 +36,10 @@ export const mailboxProvider = () => provider;
 
 /** Compose, try the provider, and always keep the message in the record's correspondence. */
 export async function composeAndSend(
-  link: { recordType: string; recordId: string; customerId?: unknown },
+  link: { recordType: string; recordId: string; customerId?: Id | null },
   mail: OutgoingMail,
   session?: ClientSession,
-): Promise<EmailMessageDoc & { _id: unknown; mailto: string }> {
+): Promise<EmailMessageDoc & { _id: Types.ObjectId; mailto: string }> {
   let state: 'draft_unsent' | 'sent' | 'failed' = 'draft_unsent';
   let error: string | undefined;
   let sentAt: Date | undefined;
@@ -85,6 +86,6 @@ export async function markSentExternally(id: string, userId: string): Promise<bo
   return r.modifiedCount > 0;
 }
 
-export async function correspondenceOf(customerId: unknown) {
+export async function correspondenceOf(customerId: Id) {
   return EmailMessage.find({ customerId }).sort({ createdAt: -1 }).lean();
 }

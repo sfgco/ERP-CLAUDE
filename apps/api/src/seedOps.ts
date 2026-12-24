@@ -146,8 +146,8 @@ async function seedResources(): Promise<{ containers: number; vehicles: number }
   const [manager, desk] = await Promise.all([reqOf(khalid), reqOf(fahad)]);
   const hq = await Branch.findOne({ code: 'hq' });
   const dammam = hq ? await Site.findOne({ branchId: hq._id }).sort({ createdAt: 1 }) : null;
-  const ryd = await Branch.findOneAndUpdate({ code: 'ops-ryd' }, { $setOnInsert: { code: 'ops-ryd', nameAr: 'فرع الرياض (بيانات تجريبية)', region: 'الرياض', city: 'الرياض', active: true } }, { upsert: true, new: true });
-  const riyadhSite = await Site.findOneAndUpdate({ branchId: ryd!._id, nameAr: 'مستودع الرياض (تجريبي)' }, { $setOnInsert: { branchId: ryd!._id, nameAr: 'مستودع الرياض (تجريبي)', location: { type: 'Point', coordinates: [46.72, 24.69] }, active: true } }, { upsert: true, new: true });
+  const ryd = await Branch.findOneAndUpdate({ code: 'ops-ryd' }, { $setOnInsert: { code: 'ops-ryd', nameAr: 'فرع الرياض (بيانات تجريبية)', region: 'الرياض', city: 'الرياض', active: true } }, { upsert: true, returnDocument: 'after' });
+  const riyadhSite = await Site.findOneAndUpdate({ branchId: ryd!._id, nameAr: 'مستودع الرياض (تجريبي)' }, { $setOnInsert: { branchId: ryd!._id, nameAr: 'مستودع الرياض (تجريبي)', location: { type: 'Point', coordinates: [46.72, 24.69] }, active: true } }, { upsert: true, returnDocument: 'after' });
   const at = (site: unknown) => (site ? { siteId: String((site as { _id: unknown })._id) } : { region: 'المنطقة الشرقية', city: 'الدمام' });
   const ids: string[] = [];
   const add = async (typeLabel: string, site: unknown, extra: Record<string, unknown> = {}) => ids.push(((await createContainer(manager, { typeLabel, size: typeLabel.includes('النفايات') ? '20 ياردة' : '1100 لتر', status: 'available', photoIds: [], ...at(site), ...extra })) as { _id: string })._id);

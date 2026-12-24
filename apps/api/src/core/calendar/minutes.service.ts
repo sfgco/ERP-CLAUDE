@@ -1,4 +1,4 @@
-import type { ClientSession } from 'mongoose';
+import type { ClientSession, Types } from 'mongoose';
 import {
   MEETING_MINUTES_CLASSIFICATION,
   MEETING_MINUTES_DOCUMENT_TYPE,
@@ -16,7 +16,7 @@ import {
   type MeetingMinutesState,
   type RoleAssignment,
 } from '@eayni/shared';
-import { withTransaction } from '../../db';
+import { withTransaction, type Id } from '../../db';
 import { actorFrom, type AuthedRequest } from '../http/context';
 import { badRequest, conflict, forbidden, notFound } from '../http/errors';
 import { recordAudit } from '../audit/service';
@@ -45,9 +45,9 @@ import { MeetingMinutes, MeetingMinutesEvent, type MeetingMinutesDoc } from './m
  * Every write is audited (`calendar.minutes`) and logged in the minutes' own append-only history (M9).
  */
 
-type Minutes = MeetingMinutesDoc & { _id: unknown };
+type Minutes = MeetingMinutesDoc;
 type EventRow = {
-  _id: unknown;
+  _id: Types.ObjectId;
   number?: string | null;
   title: string;
   type?: string | null;
@@ -305,11 +305,11 @@ const searchTextOf = (m: {
 
 async function minutesEvent(
   e: {
-    minutesId: unknown;
+    minutesId: Id;
     type: string;
     code?: string;
     note?: string;
-    byUserId?: unknown;
+    byUserId?: Id | null;
     byName?: string;
     at: Date;
   },

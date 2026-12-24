@@ -1,4 +1,4 @@
-import { OPS_VISIT_TYPE_AR, type OpsVisitType } from '@eayni/shared';
+import { OPS_VISIT_TYPE_AR, type OpsSourceType, type OpsVisitType } from '@eayni/shared';
 import type { AuthedRequest } from '../../core/http/context';
 import { forbidden } from '../../core/http/errors';
 import { notify } from '../../core/notifications/service';
@@ -8,6 +8,7 @@ import { OID, dayEnd, dayStart, opsReach, riyadhDay } from './access';
 import { OpsJob, OpsVisit } from './model';
 import { Material, WeightReceipt } from './weights/model';
 import { materialNames } from './weights/materials';
+import type { Types } from 'mongoose';
 
 const monthBounds = (now = new Date()): { from: string; to: string } => {
   const d = riyadhDay(now);
@@ -27,7 +28,7 @@ const isFinance = (req: AuthedRequest) => req.auth.roleCodes.includes('finance_s
 
 /** Told once per request when Operations finished its part: weights and documents, no amount (golden rule 5). */
 export async function noticeFinance(jobId: unknown): Promise<boolean> {
-  const job = await OpsJob.findOneAndUpdate({ _id: jobId, financeNotifiedAt: null }, { $set: { financeNotifiedAt: new Date() } }, { new: true }).lean();
+  const job = await OpsJob.findOneAndUpdate({ _id: jobId, financeNotifiedAt: null }, { $set: { financeNotifiedAt: new Date() } }, { returnDocument: 'after' }).lean();
   if (!job) return false;
   const kg = (await WeightReceipt.aggregate<{ kg: number }>([{ $match: { supersededById: null, sourceId: job.sourceId } }, { $group: { _id: null, kg: { $sum: '$totalKg' } } }]))[0]?.kg ?? 0;
   await notify({ userIds: await financeUserIds(), type: 'ops.finance.notice', bodyAr: `${job.number} — ${job.serviceAr ?? ''} — ${job.beneficiary?.name ?? ''}${kg ? ` — ${kg} كجم` : ''}`, link: `/ops/finance?number=${encodeURIComponent(job.number)}`, data: { sourceType: job.sourceType, sourceId: String(job.sourceId) } });
@@ -95,7 +96,7 @@ export interface JobWeights {
   totalKg: number;
   materials: { materialCode: string; nameAr: string; kg: number; salesPriceItemId: string | null }[];
 }
-async function weightsOf(jobs: { _id: unknown; number: string; sourceType: string; sourceId: unknown; serviceAr?: string | null; beneficiary?: { name?: string | null; customerId?: unknown } | null; financeNotifiedAt?: Date | null }[]): Promise<JobWeights[]> {
+async function weightsOf(jobs: { _id: unknown; number: string; sourceType: string; sourceId: Types.ObjectId; serviceAr?: string | null; beneficiary?: { name?: string | null; customerId?: unknown } | null; financeNotifiedAt?: Date | null }[]): Promise<JobWeights[]> {
   if (!jobs.length) return [];
   const [receipts, materials] = await Promise.all([
     WeightReceipt.find({ sourceId: { $in: jobs.map((j) => j.sourceId) }, supersededById: null }).select('sourceId lines').lean(),
@@ -110,7 +111,7 @@ async function weightsOf(jobs: { _id: unknown; number: string; sourceType: strin
   });
 }
 /** Finished requests of a source type that carry weights — what Finance may invoice by weight. */
-export async function finishedJobsWithWeights(sourceTypes: readonly string[]): Promise<JobWeights[]> {
+export async function finishedJobsWithWeights(sourceTypes: readonly OpsSourceType[]): Promise<JobWeights[]> {
   const jobs = await OpsJob.find({ sourceType: { $in: sourceTypes }, phase: 'completed', financeNotifiedAt: { $ne: null } }).sort({ financeNotifiedAt: -1 }).limit(500).lean();
   return (await weightsOf(jobs)).filter((j) => j.totalKg > 0);
 }

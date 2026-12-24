@@ -13,6 +13,7 @@ import {
 import { addDays, dayTime, recomputeRange, scheduleFor } from './modules/hr/attendance.service';
 import { DEFAULT_LEAVE_POLICIES } from '@eayni/shared';
 import { serviceYears } from './modules/hr/leave.service';
+import { isPresent } from './db';
 
 /**
  * Sample attendance data [HR §3.4] for local testing — shifts (Q1 provisional hours), a second operating site, field
@@ -29,7 +30,7 @@ export async function seedAttendance(): Promise<{ shifts: number; punches: numbe
     {
       code: 'standard',
       nameAr: 'الدوام الأساسي',
-      kind: 'fixed',
+      kind: 'fixed' as const,
       periods: [{ start: '08:00', end: '16:00', crossesMidnight: false }],
       ramadanPeriods: [{ start: '10:00', end: '16:00', crossesMidnight: false }],
       workDays: [0, 1, 2, 3, 4],
@@ -38,7 +39,7 @@ export async function seedAttendance(): Promise<{ shifts: number; punches: numbe
     {
       code: 'field',
       nameAr: 'الدوام الميداني',
-      kind: 'field',
+      kind: 'field' as const,
       periods: [{ start: '07:00', end: '15:00', crossesMidnight: false }],
       ramadanPeriods: [{ start: '09:00', end: '15:00', crossesMidnight: false }],
       workDays: [0, 1, 2, 3, 4],
@@ -48,7 +49,7 @@ export async function seedAttendance(): Promise<{ shifts: number; punches: numbe
     {
       code: 'evening',
       nameAr: 'الوردية المسائية (نموذج)',
-      kind: 'rotating',
+      kind: 'rotating' as const,
       periods: [{ start: '15:00', end: '23:00', crossesMidnight: false }],
       ramadanPeriods: [],
       workDays: [6, 0, 1, 2, 3],
@@ -87,7 +88,7 @@ export async function seedAttendance(): Promise<{ shifts: number; punches: numbe
     await ShiftAssignment.create({
       employeeId: e._id,
       shiftId: shifts.get('field')!._id,
-      siteIds: [mainSite?._id, sortingSite?._id].filter(Boolean),
+      siteIds: [mainSite?._id, sortingSite?._id].filter(isPresent),
       branchId: e.branchId ?? undefined,
       fromDay: addDays(today, -90),
       toDay: null,

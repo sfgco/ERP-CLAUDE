@@ -29,7 +29,7 @@ draftsRouter.put(
     const doc = await Draft.findOneAndUpdate(
       { userId: req.auth.user._id, formKey: body.formKey, recordId: body.recordId ?? '' },
       { $set: { data: body.data } },
-      { upsert: true, new: true },
+      { upsert: true, returnDocument: 'after' },
     ).lean();
     res.json(doc);
   }),

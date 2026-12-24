@@ -1,4 +1,4 @@
-import type { FilterQuery } from 'mongoose';
+import type { QueryFilter } from 'mongoose';
 import {
   OPEN_TICKET_STATES,
   TICKET_FORM_NAMES_AR,
@@ -20,7 +20,7 @@ import { applyTransition, availableTransitions, getWorkflow, initWorkflow } from
 import { WorkflowDef } from '../../core/workflow/model';
 import { effectivePermission } from '../../core/rbac/service';
 import { claimAttachments } from '../../core/files/service';
-import { withTransaction } from '../../db';
+import { withTransaction, type FieldsOf, type Id } from '../../db';
 import { Department } from '../../core/org/model';
 import { teamUserIdsOf } from '../hr/service';
 import type { UserDoc } from '../../core/auth/model';
@@ -149,7 +149,7 @@ export async function createTicket(req: AuthedRequest, input: CreateTicketInput)
     .lean();
   const workflowType = await workflowTypeFor(target.code);
   const def = await getWorkflow(workflowType);
-  const wf = await initWorkflow(def);
+  const wf = await initWorkflow<FieldsOf<typeof Ticket>['state']>(def);
   // Record and attachment claims commit together (review E7): a foreign file leaves nothing behind.
   const ticket = await withTransaction(async (session) => {
     const [doc] = await Ticket.create(
@@ -273,7 +273,7 @@ export async function relationsFor(user: UserDoc, ticket: TicketDoc): Promise<st
   return [...rel];
 }
 
-export async function visibilityFilter(user: UserDoc, authz: Authz): Promise<FilterQuery<unknown>> {
+export async function visibilityFilter(user: UserDoc, authz: Authz): Promise<QueryFilter<unknown>> {
   if (authz.scope === 'all') return {};
   const own: Record<string, unknown>[] = [{ requesterUserId: user._id }, { assigneeId: user._id }];
   // A direct manager sees the tickets assigned to their reports (EP §16, go-live follow-up 5): the same clause the
@@ -287,7 +287,7 @@ export async function visibilityFilter(user: UserDoc, authz: Authz): Promise<Fil
 }
 
 /** Tickets assigned to the caller's direct reports — ONE filter for the dashboard card and `tickets?view=team` (follow-up 5). */
-export async function teamTicketsFilter(userId: string, open = false): Promise<FilterQuery<unknown>> {
+export async function teamTicketsFilter(userId: string, open = false): Promise<QueryFilter<unknown>> {
   const team = await teamUserIdsOf(userId);
   return {
     deletedAt: null,
@@ -398,7 +398,7 @@ export async function transition(ticket: TicketDoc, code: string, opts: Transiti
         if (Object.keys(unset).length) update.$unset = unset;
         if (set.$incReopen) update.$inc = { reopenCount: 1 };
         doc = await Ticket.findOneAndUpdate({ _id: ticket._id, state: fromState, deletedAt: null }, update, {
-          new: true,
+          returnDocument: 'after',
           session,
         });
         return !!doc;
@@ -563,7 +563,7 @@ export async function findVisible(req: AuthedRequest, id: string): Promise<Ticke
 }
 
 /** Open tickets per assignee (team page). */
-export async function openTicketCounts(userIds: unknown[]): Promise<Map<string, number>> {
+export async function openTicketCounts(userIds: Id[]): Promise<Map<string, number>> {
   const docs = await Ticket.find({
     assigneeId: { $in: userIds },
     deletedAt: null,

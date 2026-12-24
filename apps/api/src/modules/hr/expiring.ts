@@ -1,4 +1,4 @@
-import type { FilterQuery } from 'mongoose';
+import type { QueryFilter } from 'mongoose';
 import { DocumentRecord } from '../../core/documents/model';
 import { badRequest } from '../../core/http/errors';
 import { Contract, Employee } from './model';
@@ -37,7 +37,7 @@ export interface ExpiringRow {
 export async function expiringRows(
   kinds: ExpiringKind[],
   within: number,
-  employeeFilter: FilterQuery<unknown>,
+  employeeFilter: QueryFilter<unknown>,
   now = new Date(),
 ): Promise<ExpiringRow[]> {
   for (const k of kinds) if (!EXPIRING_KINDS.includes(k)) throw badRequest('نوع غير معروف');

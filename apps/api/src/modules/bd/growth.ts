@@ -26,7 +26,7 @@ import { OID, bdReach } from './access';
 import { BdDocument, BdGrowth } from './model';
 import { escapeRegex, logBdEvent, userNames } from './records';
 import { refuse } from './errors';
-import { getRecord, type RegisterKind } from './registers';
+import { getRecord, type BdRow, type RegisterKind } from './registers';
 
 /**
  * b5 [BD §1.7; DECISIONS §35 Q22, Q26]: «الفرص والشراكات — فرص نمو الجمعية» and «الأرشيف — الدراسات والمستندات».
@@ -35,7 +35,7 @@ import { getRecord, type RegisterKind } from './registers';
  * never edits the owner's record and keeps no second copy; it shows the owner's state read live.
  */
 const str = (v: unknown) => (v == null ? '' : String(v));
-const M = <T>(m: T) => m as unknown as Model<Record<string, unknown>>;
+const M = <T>(m: T) => m as unknown as Model<BdRow>;
 const RECORD = 'bd_growth';
 async function deptExists(id: unknown, path = 'departmentId') {
   if (id && !(await Department.exists({ _id: id, deletedAt: null }))) throw refuse([{ path, message: 'الإدارة غير موجودة' }]);
@@ -43,7 +43,7 @@ async function deptExists(id: unknown, path = 'departmentId') {
 const issues = (e: { issues: { code?: string; path: PropertyKey[]; message: string }[] }) => zodIssues(e.issues).map((i) => ({ path: i.path.join('.'), message: i.message }));
 
 /** The owner's record of a handed-over opportunity, read live from the owning module. */
-async function ownerState(d: Record<string, unknown>) {
+async function ownerState(d: BdRow) {
   const h = d.handover as { to: string } | null;
   if (!h) return null;
   if (h.to === 'sales') {
@@ -195,7 +195,7 @@ export const DOCUMENT: RegisterKind = {
 export async function addVersion(req: AuthedRequest, id: string, input: { fileId: string; note?: string | null }) {
   const r = bdReach(req);
   if (!r.member) throw forbidden(r.executive ? 'الإدارة التنفيذية تطّلع على الأرشيف ولا تعدّله' : 'الأرشيف لقسم تطوير الأعمال فقط');
-  const d = OID.test(id) ? ((await BdDocument.findOne({ _id: id, deletedAt: null }).lean()) as Record<string, unknown> | null) : null;
+  const d = OID.test(id) ? ((await BdDocument.findOne({ _id: id, deletedAt: null }).lean()) as BdRow | null) : null;
   if (!d) throw notFound('المستند غير موجود');
   const v = await createDocument(req, { ownerType: DOC_TYPE, ownerId: id, type: DOC_TYPE, titleAr: str(d.title), attachmentId: input.fileId, sensitive: false });
   await logBdEvent({ recordType: 'document', recordId: d._id, type: 'version_added', note: input.note ?? '', data: { version: v.version }, byUserId: r.userId, byName: r.nameAr });

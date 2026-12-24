@@ -7,7 +7,7 @@ import { nextNumber } from '../../core/numbering/service';
 import { Party } from '../../core/parties/model';
 import { getSetting } from '../../core/settings/service';
 import { getWorkflow, initWorkflow } from '../../core/workflow/engine';
-import { withTransaction } from '../../db';
+import { withTransaction, type FieldsOf } from '../../db';
 import { OID, departmentNames, finReach, logRequestEvent } from './access';
 import { syncOne } from './cases.service';
 import { FinRequest } from './requests.model';
@@ -90,7 +90,7 @@ export async function raisePurchaseInvoice(req: AuthedRequest, o: PurchaseOrderR
   const def = await getWorkflow(FIN_REQUEST_WORKFLOW);
   const me = req.auth.user;
   return withTransaction(async (session) => {
-    const wf = await initWorkflow(def);
+    const wf = await initWorkflow<FieldsOf<typeof FinRequest>['state']>(def);
     const number = await nextNumber('financialRequest', session);
     const [made] = await FinRequest.create(
       [
