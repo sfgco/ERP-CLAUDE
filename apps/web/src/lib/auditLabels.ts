@@ -20,6 +20,22 @@ export function auditResourceLabel(resource: string, names: LabelMap, modules: L
   return module ?? resource;
 }
 
+/**
+ * What names the record of an entry on the screen (QA ADM-1, owner 2026-12-24): its document number when the API found
+ * one (`documentNumber`), else a short form of the internal id — the last six characters of a database id, or the id
+ * itself when it is a key (a setting's key, a period) — so a long id never fills the column. Null when there is none.
+ */
+export function auditRecordRef(row: {
+  documentNumber?: string | null;
+  resourceId?: string | null;
+}): { kind: 'number' | 'id'; text: string } | null {
+  if (row.documentNumber) return { kind: 'number', text: row.documentNumber };
+  const id = row.resourceId ?? '';
+  if (!id) return null;
+  if (/^[0-9a-f]{24}$/i.test(id)) return { kind: 'id', text: `…${id.slice(-6)}` };
+  return { kind: 'id', text: id.length > 40 ? `${id.slice(0, 39)}…` : id };
+}
+
 /** The departments for the filter: one option per Arabic name, carrying every code prefix that has that name. */
 export function auditModuleOptions(modules: LabelMap): { value: string; label: string }[] {
   const byLabel = new Map<string, string[]>();
