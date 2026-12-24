@@ -5,7 +5,9 @@ import {
   INVALID_DATE,
   NOT_A_CALENDAR_DAY,
   calendarDaySchema,
+  optionalAr,
   paginationSchema,
+  partialAr,
   requiredAr,
   strictDateSchema,
   zodIssues,
@@ -189,6 +191,21 @@ describe('zod 4 — what zod 3 did that zod 4 does otherwise, kept as zod 3 did 
     expect(departmentUpdateSchema.parse({ active: false })).toEqual({ active: false });
     expect(updateNewsSchema.parse({})).toEqual({});
     expect(bdProjectUpdateSchema.parse({ reason: 'تعديل الموعد' })).toEqual({ reason: 'تعديل الموعد' });
+  });
+
+  it('`optionalAr` / `partialAr` refuse a check written after `.default()` — it would leave with the default', () => {
+    const listed = z
+      .array(z.string())
+      .default([])
+      .refine((v) => v.length <= 1, 'عنصر واحد بالكثير');
+    expect(() => optionalAr(listed)).toThrow('a check written after a default');
+    expect(() => z.object({ tags: listed }).apply(partialAr)).toThrow('a check written after a default');
+    const before = z
+      .array(z.string())
+      .refine((v) => v.length <= 1, 'عنصر واحد بالكثير')
+      .default([]);
+    expect(optionalAr(before).safeParse(['a', 'b']).success).toBe(false);
+    expect(optionalAr(before).parse(undefined)).toBeUndefined();
   });
 
   it('a setting’s value may be left out at the route; the setting’s own schema answers for it', () => {

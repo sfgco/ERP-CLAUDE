@@ -67,8 +67,11 @@ const DATE_TIME_OFFSET = new RegExp(`^${DATE_TIME_DAY}T([01]\\d|2[0-3]):[0-5]\\d
 export const dateTimeAr = (schema: z.ZodString, message?: string) => schema.refine((v) => DATE_TIME_OFFSET.test(v), message);
 /** The schema under its `.default()`: zod 3's optional field never reached it. */
 function withoutDefault(schema: z.ZodType): z.ZodType {
-  const def = schema._zod.def as { type: string; innerType?: z.ZodType };
-  return (def.type === 'default' || def.type === 'prefault') && def.innerType ? withoutDefault(def.innerType) : schema;
+  const def = schema._zod.def as { type: string; innerType?: z.ZodType; checks?: unknown[] };
+  if ((def.type !== 'default' && def.type !== 'prefault') || !def.innerType) return schema;
+  // A check written after `.default()` sits on the default itself and would leave with it: refused, so a test meets it.
+  if (def.checks?.length) throw new Error('optionalAr: a check written after a default');
+  return withoutDefault(def.innerType);
 }
 /**
  * zod 3's `.optional()` on a field with a `.default()` (DECISIONS §48 «zod 4»): left out, the field stays out. zod 4's
