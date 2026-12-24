@@ -6,6 +6,7 @@ import {
   renameClassificationSchema,
   type AddClassificationInput,
   type RoleAssignment,
+  zodIssues,
 } from '@eayni/shared';
 import type { z } from 'zod';
 import { recordAudit } from '../audit/service';
@@ -221,7 +222,7 @@ async function someActiveHolder(roles: string[]): Promise<boolean> {
 export async function setRegistryEditors(raw: unknown, actor: Actor) {
   const parsed = codingRegistryEditorsSchema.safeParse(raw);
   if (!parsed.success) {
-    const details = parsed.error.issues.map((i) => ({
+    const details = zodIssues(parsed.error.issues).map((i) => ({
       path: ['value', ...i.path].join('.'),
       message: i.message,
     }));

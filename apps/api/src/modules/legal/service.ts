@@ -23,6 +23,7 @@ import {
   type LegalState,
   type NotificationType,
   type SettingKey,
+  zodIssues,
 } from '@eayni/shared';
 import { Types, type ClientSession } from 'mongoose';
 import { withTransaction } from '../../db';
@@ -531,7 +532,7 @@ export async function setLegalSetting(req: AuthedRequest, key: string, value: un
   if (!(LEGAL_SETTING_KEYS as readonly string[]).includes(key)) throw notFound('الإعداد غير موجود');
   if (value === undefined) throw refuse([{ path: 'value', message: 'القيمة مطلوبة' }]);
   const parsed = SETTING_DEFINITIONS[key as SettingKey].schema.safeParse(value);
-  if (!parsed.success) throw refuse(parsed.error.issues.map((i) => ({ path: ['value', ...i.path].join('.'), message: i.message })), 'القيمة غير صحيحة');
+  if (!parsed.success) throw refuse(zodIssues(parsed.error.issues).map((i) => ({ path: ['value', ...i.path].join('.'), message: i.message })), 'القيمة غير صحيحة');
   if (key === 'legal.senderDepartmentCodes') await checkSenderDepartmentCodes(parsed.data as string[]);
   await setSetting(key as SettingKey, parsed.data as never, actorFrom(req));
   // Where requests are emailed changed: every member of Legal is told (plan §5.3 rule 4).

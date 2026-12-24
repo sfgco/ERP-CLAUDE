@@ -208,7 +208,7 @@ export const HR_REQUEST_DETAIL_SCHEMAS = {
 
 export const createHrRequestSchema = z.object({
   type: z.enum(HR_REQUEST_TYPES),
-  details: z.record(z.unknown()),
+  details: z.record(z.string(), z.unknown()),
   attachmentIds: z.array(objectIdSchema).default([]),
   notes: z.string().trim().max(1000).optional(),
 });
@@ -218,7 +218,7 @@ export const hrRequestTransitionSchema = z.object({
   transition: z.string().min(1),
   reason: z.string().trim().max(1000).optional(),
   /** Requester edits when resubmitting after "يحتاج استكمال". */
-  details: z.record(z.unknown()).optional(),
+  details: z.record(z.string(), z.unknown()).optional(),
   attachmentIds: z.array(objectIdSchema).optional(),
 });
 
@@ -256,7 +256,7 @@ export interface HrRequestRoute {
   /** `manager`: the direct manager's approval is final (overtime, DECISIONS §21 Q16) — HR is not in the route. */
   finalApprover: 'hr' | 'hr_then_finance' | 'manager';
 }
-export const hrRequestRoutesSchema = z.record(
+export const hrRequestRoutesSchema = z.partialRecord(
   z.enum(HR_REQUEST_TYPES),
   z.object({ viaManager: z.boolean(), finalApprover: z.enum(['hr', 'hr_then_finance', 'manager']) }),
 );

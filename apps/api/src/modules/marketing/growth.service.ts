@@ -15,6 +15,7 @@ import {
   type MktTrackingKind,
   type MktTrackingMetric,
   type ReferMktLeadInput,
+  zodIssues,
 } from '@eayni/shared';
 import { badRequest, conflict, forbidden, notFound } from '../../core/http/errors';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
@@ -190,7 +191,7 @@ export async function referLead(req: AuthedRequest, input: ReferMktLeadInput) {
   }
   // The same validation as any referral (phone format, lengths); the lead is one shared record in the CRM core.
   const parsed = createLeadSchema.safeParse({ customerName: input.customerName, contactName: input.contactName, phone: input.phone || undefined, email: input.email || undefined, interest: input.interest, notes: input.notes, channel: `التسويق — ${label}`.slice(0, 60), targetDepartment: 'sales', attachmentIds: [] });
-  if (!parsed.success) throw badRequest('بيانات العميل المحتمل غير صحيحة', parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })));
+  if (!parsed.success) throw badRequest('بيانات العميل المحتمل غير صحيحة', zodIssues(parsed.error.issues).map((i) => ({ path: i.path.join('.'), message: i.message })));
   const lead = await createLead(req, parsed.data, { campaignId, projectId: String(project._id), label });
   await logEvent(req, { recordType: campaignId ? 'campaign' : 'project', recordId: campaignId ?? project._id, projectId: project._id, type: 'lead_referred', note: `${lead.number} — ${lead.customerName}` });
   return { _id: String(lead._id), number: lead.number };

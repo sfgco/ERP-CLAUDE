@@ -16,6 +16,7 @@ import {
   type ItSupportListQuery,
   type ItTargetHours,
   type SettingKey,
+  zodIssues,
 } from '@eayni/shared';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { forbidden, notFound } from '../../core/http/errors';
@@ -359,7 +360,7 @@ export async function setItSetting(req: AuthedRequest, key: string, value: unkno
   if (!KEYS.includes(key)) throw notFound();
   if (value === undefined) throw refuse([{ path: 'value', message: 'القيمة مطلوبة' }]);
   const parsed = SETTING_DEFINITIONS[key as SettingKey].schema.safeParse(value);
-  if (!parsed.success) throw refuse(parsed.error.issues.map((i) => ({ path: ['value', ...i.path].join('.'), message: i.message })), 'القيمة غير صحيحة');
+  if (!parsed.success) throw refuse(zodIssues(parsed.error.issues).map((i) => ({ path: ['value', ...i.path].join('.'), message: i.message })), 'القيمة غير صحيحة');
   if (key === 'it.assets.deviceRequestTypes') {
     const known = new Set((await prcRequestTypes()).map((x) => x.code));
     const bad = (parsed.data as string[]).findIndex((c) => !known.has(c));

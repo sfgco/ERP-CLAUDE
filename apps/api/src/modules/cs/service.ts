@@ -1,4 +1,4 @@
-import { MKT_SEGMENTS, MKT_SEGMENT_AR, CS_CHANNELS, CS_CHANNEL_AR, CS_CONVERSATION_TYPES, CS_CONVERSATION_TYPE_AR, CS_MANAGER_SETTINGS, CS_OPEN_CONVERSATION_STATES, SETTING_DEFINITIONS, type CreateCsCustomerInput, type CustomerKind, type SettingKey } from '@eayni/shared';
+import { MKT_SEGMENTS, MKT_SEGMENT_AR, CS_CHANNELS, CS_CHANNEL_AR, CS_CONVERSATION_TYPES, CS_CONVERSATION_TYPE_AR, CS_MANAGER_SETTINGS, CS_OPEN_CONVERSATION_STATES, SETTING_DEFINITIONS, type CreateCsCustomerInput, type CustomerKind, type SettingKey, zodIssues } from '@eayni/shared';
 import { badRequest, forbidden, notFound } from '../../core/http/errors';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { getSetting, getSettingMeta, setSetting } from '../../core/settings/service';
@@ -77,7 +77,7 @@ export async function setCsSetting(req: AuthedRequest, key: string, value: unkno
   if (!(await wide(req, 'cs.lists', 'edit'))) throw forbidden('إعدادات القسم لمدير خدمة العملاء');
   if (!MANAGER_KEYS.includes(key)) throw notFound();
   const parsed = SETTING_DEFINITIONS[key as SettingKey].schema.safeParse(value);
-  if (!parsed.success) throw badRequest('القيمة غير صحيحة', parsed.error.issues.map((i) => ({ path: ['value', ...i.path].join('.'), message: i.message })));
+  if (!parsed.success) throw badRequest('القيمة غير صحيحة', zodIssues(parsed.error.issues).map((i) => ({ path: ['value', ...i.path].join('.'), message: i.message })));
   await setSetting(key as SettingKey, parsed.data as never, actorFrom(req));
   return listCsSettings(req);
 }

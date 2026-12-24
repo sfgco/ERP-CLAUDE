@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { calendarDaySchema, objectIdSchema } from './common';
+import { calendarDaySchema, objectIdSchema, partialAr } from './common';
 
 /** Org structure [HR §3.1]. */
 export const departmentSchema = z.object({
@@ -15,14 +15,14 @@ export const departmentSchema = z.object({
   managerUserId: objectIdSchema.nullable().optional(),
   active: z.boolean().default(true),
 });
-export const departmentUpdateSchema = departmentSchema.partial();
+export const departmentUpdateSchema = departmentSchema.apply(partialAr);
 
 export const unitSchema = z.object({
   departmentId: objectIdSchema,
   nameAr: z.string().trim().min(2),
   active: z.boolean().default(true),
 });
-export const unitUpdateSchema = unitSchema.partial();
+export const unitUpdateSchema = unitSchema.apply(partialAr);
 
 export const branchSchema = z.object({
   code: z.string().trim().min(2).max(30),
@@ -32,7 +32,7 @@ export const branchSchema = z.object({
   address: z.string().trim().optional(),
   active: z.boolean().default(true),
 });
-export const branchUpdateSchema = branchSchema.partial();
+export const branchUpdateSchema = branchSchema.apply(partialAr);
 
 /** Operating site with an optional geofence [HR §3.4 second]. Radius policy is a phase 2 setting (DECISIONS §7). */
 export const siteSchema = z.object({
@@ -45,7 +45,7 @@ export const siteSchema = z.object({
   geofenceRadiusM: z.number().int().positive().nullable().optional(),
   active: z.boolean().default(true),
 });
-export const siteUpdateSchema = siteSchema.partial();
+export const siteUpdateSchema = siteSchema.apply(partialAr);
 
 export const positionSchema = z.object({
   code: z.string().trim().min(2).max(30),
@@ -55,7 +55,7 @@ export const positionSchema = z.object({
   descriptionAr: z.string().trim().optional(),
   active: z.boolean().default(true),
 });
-export const positionUpdateSchema = positionSchema.partial();
+export const positionUpdateSchema = positionSchema.apply(partialAr);
 
 /** T7 (art. 53 as amended): the four official holidays excluded from probation are typed so the rule never guesses from the name. */
 export const HOLIDAY_KINDS = ['eid_fitr', 'eid_adha', 'national_day', 'founding_day', 'other'] as const;

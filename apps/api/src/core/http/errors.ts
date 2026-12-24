@@ -1,5 +1,6 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { ZodError } from 'zod';
+import { zodIssues } from '@eayni/shared';
 import { logger } from '../../logger';
 
 export class AppError extends Error {
@@ -29,8 +30,8 @@ export const conflict = (message: string, details?: unknown) =>
  * field message the schema wrote in Arabic, with the line it belongs to; zod's own English defaults keep the generic
  * «بيانات غير صالحة». Every message stays in `details[]` on its field.
  */
-function headlineOf(err: ZodError): string {
-  const issue = err.issues.find((i) => /[\u0600-\u06FF]/.test(i.message));
+function headlineOf(issues: ZodError['issues']): string {
+  const issue = issues.find((i) => /[\u0600-\u06FF]/.test(i.message));
   if (!issue) return 'بيانات غير صالحة';
   const index = issue.path.find((p) => typeof p === 'number');
   return typeof index === 'number' ? `${issue.message} (البند ${index + 1})` : issue.message;
@@ -49,14 +50,14 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
   if (err instanceof ZodError) {
     // The first MAX_DETAILS issues only, with their count: a list of thousands of bad items must not become an answer
     // of megabytes (DECISIONS §48 «رسائل الأخطاء»).
-    const total = err.issues.length;
+    // The issues as zod 3 listed them (DECISIONS §48 «zod 4»): a wrong kind of value answers once, not once more for its length.
+    const issues = zodIssues(err.issues);
+    const total = issues.length;
     res.status(400).json({
       error: {
         code: 'validation_error',
-        message: headlineOf(err),
-        details: err.issues
-          .slice(0, MAX_DETAILS)
-          .map((i) => ({ path: i.path.join('.'), message: i.message })),
+        message: headlineOf(issues),
+        details: issues.slice(0, MAX_DETAILS).map((i) => ({ path: i.path.join('.'), message: i.message })),
         ...(total > MAX_DETAILS ? { detailsTotal: total } : {}),
       },
     });

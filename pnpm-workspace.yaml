@@ -21,6 +21,5 @@ overrides:
 # here. Each one needs a major upgrade that breaks the code (measured in DECISIONS §48 «pnpm audit»); remove its line
 # in the slice that makes the upgrade. Never add a line without its reason in DECISIONS §48.
 auditConfig:
-  ignoreGhsas:
-    # zod <4.6.6 (high, memory exhaustion on oversized arrays): the fix is zod 4 — 326 type errors in packages/shared.
-    - GHSA-mrhx-c7xc-m3w5
+  # Empty since zod 4 (infra-deps-zod4) and mongoose 9 (infra-deps-mongoose9), 2026-12-24 — DECISIONS §48.
+  ignoreGhsas: []

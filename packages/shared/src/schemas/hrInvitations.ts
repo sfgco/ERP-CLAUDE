@@ -121,7 +121,7 @@ export const invitationPhotoSchema = z
     token: tokenField,
     fileName: z.string().trim().min(1).max(255),
     mimeType: z.enum(INVITATION_PHOTO_MIME_TYPES, {
-      errorMap: () => ({ message: 'الصورة بصيغة JPG أو PNG أو WEBP' }),
+      error: 'الصورة بصيغة JPG أو PNG أو WEBP',
     }),
     size: z.number().int().positive().max(INVITATION_PHOTO_MAX_BYTES, 'حجم الصورة أكبر من 5 ميغابايت'),
   })
@@ -139,7 +139,7 @@ export const activateInvitationSchema = z
     confirmPassword: z.string().min(1, 'أعد كتابة كلمة المرور').max(128),
     photoAttachmentId: objectIdSchema.optional(),
     contact: updateMyContactSchema.strict().optional(),
-    privacyAccepted: z.literal(true, { errorMap: () => ({ message: 'يلزم الموافقة على إشعار الخصوصية' }) }),
+    privacyAccepted: z.literal(true, { error: 'يلزم الموافقة على إشعار الخصوصية' }),
     privacyVersion: z.string().max(60),
   })
   .strict();

@@ -22,6 +22,7 @@ import {
   type RoleAssignment,
   type SalesReportFilters,
   type SalesServiceType,
+  zodIssues,
 } from '@eayni/shared';
 import { badRequest } from '../../core/http/errors';
 import type { Authz, AuthedRequest } from '../../core/http/context';
@@ -102,7 +103,7 @@ interface Ctx {
 async function contextOf(filters: Record<string, unknown>, userId: string, limit: number, reader?: 'oversight'): Promise<Ctx> {
   const parsed = salesReportFiltersSchema.safeParse(filters);
   // Each refused filter keeps its own message on its field (a day the calendar does not have says so) [SAL §12].
-  if (!parsed.success) throw badRequest('فلاتر التقرير غير صحيحة', parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })));
+  if (!parsed.success) throw badRequest('فلاتر التقرير غير صحيحة', zodIssues(parsed.error.issues).map((i) => ({ path: i.path.join('.'), message: i.message })));
   const user = await User.findById(userId);
   if (!user) throw badRequest('المستخدم غير موجود');
   // An oversight reader (Governance's hub, Business Development's door) reads as the executive reads Sales — every

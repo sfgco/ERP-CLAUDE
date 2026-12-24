@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { normalizeArabic } from '../arabic';
-import { requiredAr } from './common';
+import { requiredAr, zodMessages, strictAr } from './common';
 import type { SusAgreementKind } from './sustainability';
 
 /**
@@ -66,7 +66,7 @@ export function defaultAgreementClassification(
 
 /** An agreement's classification as the form sends it: `CTR-XXX` or `MOU-XXX` (the registry decides the rest). */
 export const susAgreementClassificationSchema = z
-  .string({ invalid_type_error: 'تصنيف الوثيقة غير صالح' })
+  .string(zodMessages(undefined, 'تصنيف الوثيقة غير صالح'))
   .trim()
   .toUpperCase()
   .regex(/^(CTR|MOU)-[A-Z]{3}$/, 'تصنيف الوثيقة من تصنيفات العقود CTR أو المذكرات MOU في «سجل الترميز»');
@@ -104,11 +104,11 @@ const reason = (required: string) =>
 /** «إصدار نهائي»: the month `YYYY-MM` of the monthly report, the year `YYYY` of the annual one; a re-issue gives its reason. */
 export const issueSusReportSchema = z
   .object({
-    kind: z.enum(SUS_ISSUED_REPORT_KINDS, { errorMap: () => ({ message: 'اختر التقرير' }) }),
+    kind: z.enum(SUS_ISSUED_REPORT_KINDS, { error: 'اختر التقرير' }),
     period: z.string(requiredAr('الفترة مطلوبة', 'الفترة نص')).trim(),
     reason: reason('السبب مطلوب').optional(),
   })
-  .strict('حقل غير معروف: النظام هو المرجع الوحيد للأرقام')
+  .apply(strictAr, 'حقل غير معروف: النظام هو المرجع الوحيد للأرقام')
   .superRefine((v, ctx) => {
     if (!(v.kind === 'monthly' ? MONTH : YEAR).test(v.period))
       ctx.addIssue({
@@ -122,7 +122,7 @@ export type IssueSusReportInput = z.infer<typeof issueSusReportSchema>;
 /** «إلغاء الإصدار»: the reason is required; the code stays, «ملغي». */
 export const cancelSusIssuedReportSchema = z
   .object({ reason: reason('سبب الإلغاء مطلوب').min(1, 'سبب الإلغاء مطلوب') })
-  .strict('حقل غير معروف');
+  .apply(strictAr, 'حقل غير معروف');
 export type CancelSusIssuedReportInput = z.infer<typeof cancelSusIssuedReportSchema>;
 
 export const listSusIssuedReportsQuerySchema = z

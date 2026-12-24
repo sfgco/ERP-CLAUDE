@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { zodMessages, optionalAr } from './common';
 import { govBlank, govDay, govFiles, govFlag, govId, govLimit, govNeed, govOptText, govPage, govText } from './governance';
 
 /**
@@ -121,7 +122,7 @@ export const bdProjectUpdateSchema = z.object(
     startDate: govDay('تاريخ البداية').optional(),
     endDate: govDay('تاريخ النهاية').optional(),
     plannedBudgetHalalas: money('الميزانية المخططة'),
-    attachmentIds: govFiles().optional(),
+    attachmentIds: optionalAr(govFiles()),
     reason: govText('اذكر سبب التعديل', 3, 1000, 'سبب التعديل لا يتجاوز 1000 حرف', 'سبب التعديل قصير: 3 أحرف على الأقل'),
   },
   govNeed('بيانات التعديل مطلوبة'),
@@ -145,7 +146,7 @@ export const bdProgressSchema = z.object(
 export const bdNoteSchema = z.object({ note: govOptText(2000, 'الملاحظة').optional() }, govNeed('البيانات مطلوبة'));
 export const bdProjectListQuerySchema = z.object({
   q: govOptText(200, 'نص البحث').optional(),
-  state: govBlank(z.enum(BD_PROJECT_STATES, { errorMap: () => ({ message: 'حالة المشروع غير معروفة' }) })),
+  state: govBlank(z.enum(BD_PROJECT_STATES, { error: 'حالة المشروع غير معروفة' })),
   departmentId: govBlank(govId('الإدارة غير صالحة')),
   late: govFlag,
   page: govPage,
@@ -164,8 +165,8 @@ export const bdTaskInputSchema = z.object(
     departmentId: govId('اختر الإدارة'),
     assigneeUserId: govId('اختر الموظف المسؤول'),
     dueDate: govDay('تاريخ التسليم'),
-    priority: z.enum(BD_TASK_PRIORITIES, { errorMap: () => ({ message: 'اختر الأولوية: منخفضة أو متوسطة أو مرتفعة أو عاجلة' }) }).default('medium'),
-    sourceType: govBlank(z.enum(BD_TASK_SOURCE_TYPES, { errorMap: () => ({ message: 'نوع السجل المرتبط غير معروف' }) })),
+    priority: z.enum(BD_TASK_PRIORITIES, { error: 'اختر الأولوية: منخفضة أو متوسطة أو مرتفعة أو عاجلة' }).default('medium'),
+    sourceType: govBlank(z.enum(BD_TASK_SOURCE_TYPES, { error: 'نوع السجل المرتبط غير معروف' })),
     sourceId: govBlank(govId('السجل المرتبط غير صالح')),
   },
   govNeed('بيانات المهمة مطلوبة'),
@@ -173,9 +174,9 @@ export const bdTaskInputSchema = z.object(
 export type BdTaskInput = z.infer<typeof bdTaskInputSchema>;
 export const BD_TASK_VIEWS = ['open', 'waiting_review', 'late', 'done', 'all'] as const;
 export const bdTaskListQuerySchema = z.object({
-  view: govBlank(z.enum(BD_TASK_VIEWS, { errorMap: () => ({ message: 'العرض غير معروف' }) })),
+  view: govBlank(z.enum(BD_TASK_VIEWS, { error: 'العرض غير معروف' })),
   departmentId: govBlank(govId('الإدارة غير صالحة')),
-  sourceType: govBlank(z.enum(BD_TASK_SOURCE_TYPES, { errorMap: () => ({ message: 'نوع السجل المرتبط غير معروف' }) })),
+  sourceType: govBlank(z.enum(BD_TASK_SOURCE_TYPES, { error: 'نوع السجل المرتبط غير معروف' })),
   page: govPage,
   limit: govLimit,
 });
@@ -188,7 +189,7 @@ export const BD_PLAN_STATE_AR: Record<BdPlanState, string> = { draft: 'مسود�
 export const BD_ACTIVITY_STATES = ['planned', 'running', 'done', 'not_done', 'cancelled'] as const;
 export type BdActivityState = (typeof BD_ACTIVITY_STATES)[number];
 export const BD_ACTIVITY_STATE_AR: Record<BdActivityState, string> = { planned: 'مخطط', running: 'قيد التنفيذ', done: 'منفذ', not_done: 'غير منفذ', cancelled: 'ملغى' };
-const yearOf = z.preprocess((v) => (v === undefined || v === null || v === '' ? undefined : Number(v)), z.number({ required_error: 'السنة مطلوبة', invalid_type_error: 'السنة رقم' }).int('السنة عدد صحيح').min(2020, 'السنة من 2020').max(2100, 'السنة حتى 2100'));
+const yearOf = z.preprocess((v) => (v === undefined || v === null || v === '' ? undefined : Number(v)), z.number(zodMessages('السنة مطلوبة', 'السنة رقم')).int('السنة عدد صحيح').min(2020, 'السنة من 2020').max(2100, 'السنة حتى 2100'));
 export const bdPlanInputSchema = z.object(
   {
     year: yearOf,
@@ -222,7 +223,7 @@ export const bdActivityInputSchema = z
 export type BdActivityInput = z.infer<typeof bdActivityInputSchema>;
 export const bdActivityStateSchema = z.object(
   {
-    state: z.enum(['running', 'done', 'not_done', 'cancelled'], { errorMap: () => ({ message: 'اختر حالة النشاط: قيد التنفيذ أو منفذ أو غير منفذ أو ملغى' }) }),
+    state: z.enum(['running', 'done', 'not_done', 'cancelled'], { error: 'اختر حالة النشاط: قيد التنفيذ أو منفذ أو غير منفذ أو ملغى' }),
     note: govBlank(govOptText(2000, 'الملاحظة')),
   },
   govNeed('بيانات النشاط مطلوبة'),
@@ -247,7 +248,7 @@ export const bdImprovementInputSchema = z.object(
     description: govText('وصف الفرصة مطلوب', 3, 5000, 'الوصف لا يتجاوز 5000 حرف', 'الوصف قصير: 3 أحرف على الأقل'),
     kind: govText('اختر نوع الفرصة', 1, 40),
     departmentId: govId('اختر الإدارة المعنية'),
-    source: z.enum(BD_IMPROVEMENT_SOURCES, { errorMap: () => ({ message: 'اختر مصدر الفرصة' }) }),
+    source: z.enum(BD_IMPROVEMENT_SOURCES, { error: 'اختر مصدر الفرصة' }),
     expectedBenefit: govOptText(2000, 'الفائدة المتوقعة').optional(),
     durationBeforeDays: days('مدة الإجراء قبل التحسين'),
     attachmentIds: govFiles(),
@@ -270,7 +271,7 @@ export const DEFAULT_BD_RISK_LEVELS = [
 ];
 export const bdRiskInputSchema = z.object(
   {
-    kind: z.enum(BD_RISK_KINDS, { errorMap: () => ({ message: 'اختر النوع: خطر أو تحدٍ أو معوق' }) }),
+    kind: z.enum(BD_RISK_KINDS, { error: 'اختر النوع: خطر أو تحدٍ أو معوق' }),
     title: govText('العنوان مطلوب', 3, 200, 'العنوان لا يتجاوز 200 حرف', 'العنوان قصير: 3 أحرف على الأقل'),
     description: govText('الوصف مطلوب', 3, 5000, 'الوصف لا يتجاوز 5000 حرف', 'الوصف قصير: 3 أحرف على الأقل'),
     departmentId: govId('اختر الإدارة المعنية'),
@@ -295,7 +296,7 @@ export const BD_RECOMMENDATION_SOURCE_AR: Record<(typeof BD_RECOMMENDATION_SOURC
 export const bdRecommendationInputSchema = z.object(
   {
     text: govText('نص التوصية مطلوب', 3, 5000, 'التوصية لا تتجاوز 5000 حرف', 'التوصية قصيرة: 3 أحرف على الأقل'),
-    source: z.enum(BD_RECOMMENDATION_SOURCES, { errorMap: () => ({ message: 'اختر مصدر التوصية' }) }),
+    source: z.enum(BD_RECOMMENDATION_SOURCES, { error: 'اختر مصدر التوصية' }),
     sourceId: govBlank(govId('السجل المصدر غير صالح')),
     departmentId: govId('اختر الإدارة المعنية بالتنفيذ'),
     responsibleUserId: govId('اختر المسؤول عن التنفيذ'),
@@ -325,7 +326,7 @@ export const bdRegisterQuerySchema = z.object({
   state: govBlank(z.string().max(40, 'الحالة غير صالحة')),
   departmentId: govBlank(govId('الإدارة غير صالحة')),
   kind: govBlank(z.string().max(40, 'النوع غير صالح')),
-  year: govBlank(z.coerce.number({ invalid_type_error: 'السنة رقم' }).int('السنة عدد صحيح').min(2020, 'السنة من 2020').max(2100, 'السنة حتى 2100')),
+  year: govBlank(z.coerce.number(zodMessages(undefined, 'السنة رقم')).int('السنة عدد صحيح').min(2020, 'السنة من 2020').max(2100, 'السنة حتى 2100')),
   page: govPage,
   limit: govLimit,
 });
@@ -348,7 +349,7 @@ export const BD_HANDOVER_TARGETS = ['sales', 'sustainability'] as const;
 export const BD_HANDOVER_TARGET_AR: Record<(typeof BD_HANDOVER_TARGETS)[number], string> = { sales: 'المبيعات — عميل محتمل', sustainability: 'التنمية المستدامة — شراكة محتملة' };
 export const bdGrowthInputSchema = z.object(
   {
-    kind: z.enum(BD_GROWTH_KINDS, { errorMap: () => ({ message: 'اختر نوع الفرصة' }) }),
+    kind: z.enum(BD_GROWTH_KINDS, { error: 'اختر نوع الفرصة' }),
     title: govText('عنوان الفرصة مطلوب', 3, 200, 'العنوان لا يتجاوز 200 حرف', 'العنوان قصير: 3 أحرف على الأقل'),
     description: govText('وصف الفرصة مطلوب', 3, 5000, 'الوصف لا يتجاوز 5000 حرف', 'الوصف قصير: 3 أحرف على الأقل'),
     /** An organization only — never a person's contact data (answer c). */
@@ -361,13 +362,13 @@ export const bdGrowthInputSchema = z.object(
   govNeed('بيانات الفرصة مطلوبة'),
 );
 /** Owner's walk 2026-12-09, point 4: the entity's other live opportunities, asked while the form is filled. */
-export const bdSamePartyQuerySchema = z.object({ partyName: z.string({ errorMap: () => ({ message: 'اسم الجهة نص' }) }).max(200, 'اسم الجهة لا يتجاوز 200 حرف').default('') });
+export const bdSamePartyQuerySchema = z.object({ partyName: z.string({ error: 'اسم الجهة نص' }).max(200, 'اسم الجهة لا يتجاوز 200 حرف').default('') });
 export type BdGrowthInput = z.infer<typeof bdGrowthInputSchema>;
 /** The hand-over (checked by the action itself, after the gate): Sales needs nothing more; Sustainability its entity and owner. */
 export const bdHandoverSchema = z
   .object(
     {
-      to: z.enum(BD_HANDOVER_TARGETS, { errorMap: () => ({ message: 'اختر جهة الإحالة: المبيعات أو التنمية المستدامة' }) }),
+      to: z.enum(BD_HANDOVER_TARGETS, { error: 'اختر جهة الإحالة: المبيعات أو التنمية المستدامة' }),
       entityId: govBlank(govId('الجهة غير صالحة')),
       ownerUserId: govBlank(govId('المسؤول غير صالح')),
       note: govBlank(govOptText(2000, 'الملاحظة')),
@@ -388,10 +389,10 @@ export const BD_RECORD_TYPES = ['bd_project', 'bd_plan', 'bd_improvement', 'bd_r
 export const bdDocumentInputSchema = z.object(
   {
     title: govText('عنوان المستند مطلوب', 3, 200, 'العنوان لا يتجاوز 200 حرف', 'العنوان قصير: 3 أحرف على الأقل'),
-    kind: z.enum(BD_DOCUMENT_KINDS, { errorMap: () => ({ message: 'اختر نوع المستند' }) }),
+    kind: z.enum(BD_DOCUMENT_KINDS, { error: 'اختر نوع المستند' }),
     departmentId: govBlank(govId('الإدارة غير صالحة')),
     year: z.number(govNeed('السنة رقم')).int('السنة عدد صحيح').min(2020, 'السنة من 2020').max(2100, 'السنة حتى 2100'),
-    linkedType: govBlank(z.enum(BD_RECORD_TYPES, { errorMap: () => ({ message: 'نوع السجل المرتبط غير صالح' }) })),
+    linkedType: govBlank(z.enum(BD_RECORD_TYPES, { error: 'نوع السجل المرتبط غير صالح' })),
     linkedId: govBlank(govId('السجل المرتبط غير صالح')),
     summary: govOptText(2000, 'الملخص').optional(),
     fileId: govId('أرفق ملف المستند'),
@@ -402,7 +403,7 @@ export type BdDocumentInput = z.infer<typeof bdDocumentInputSchema>;
 export const bdDocumentVersionSchema = z.object({ fileId: govId('أرفق ملف النسخة الجديدة'), note: govBlank(govOptText(1000, 'الملاحظة')) }, govNeed('بيانات النسخة مطلوبة'));
 export const bdArchiveFilesQuerySchema = z.object({
   q: govOptText(200, 'نص البحث').optional(),
-  type: govBlank(z.enum(BD_RECORD_TYPES, { errorMap: () => ({ message: 'نوع السجل غير صالح' }) })),
+  type: govBlank(z.enum(BD_RECORD_TYPES, { error: 'نوع السجل غير صالح' })),
   page: govPage,
   limit: govLimit,
 });
@@ -448,7 +449,7 @@ export const bdAlertsQuerySchema = z.object({
   page: govPage,
   limit: govLimit,
 });
-const optInt = (label: string, max: number) => z.number({ invalid_type_error: `${label} رقم` }).int(`${label} عدد صحيح`).min(0, `${label} لا يقل عن صفر`).max(max, `${label} حتى ${max}`).nullable();
+const optInt = (label: string, max: number) => z.number(zodMessages(undefined, `${label} رقم`)).int(`${label} عدد صحيح`).min(0, `${label} لا يقل عن صفر`).max(max, `${label} حتى ${max}`).nullable();
 export const bdOptBpSchema = optInt('النسبة', 1_000_000);
 export const bdOptCountSchema = optInt('العدد', 100_000);
 export const bdOptDaysSchema = optInt('عدد الأيام', 3650);
@@ -460,7 +461,7 @@ export const BD_SAVING_STATE_AR: Record<(typeof BD_SAVING_STATES)[number], strin
 export const bdSavingDecisionSchema = z
   .object(
     {
-      decision: z.enum(['confirmed', 'rejected'], { errorMap: () => ({ message: 'اختر: تأكيد الوفر أو عدم تأكيده' }) }),
+      decision: z.enum(['confirmed', 'rejected'], { error: 'اختر: تأكيد الوفر أو عدم تأكيده' }),
       confirmedHalalas: money('الوفر المؤكد'),
       note: govBlank(govOptText(2000, 'الملاحظة')),
     },
@@ -476,7 +477,7 @@ export const BD_LOG_RECORD_TYPES = ['project', 'plan', 'improvement', 'risk', 'r
 export const BD_LOG_RECORD_TYPE_AR: Record<(typeof BD_LOG_RECORD_TYPES)[number], string> = { project: 'مشروع تطويري', plan: 'خطة تشغيلية', improvement: 'فرصة تطوير', risk: 'خطر أو تحدٍ', recommendation: 'توصية', growth: 'فرصة نمو', document: 'مستند' };
 export const bdLogQuerySchema = z.object({
   q: govOptText(200, 'نص البحث').optional(),
-  type: govBlank(z.enum(BD_LOG_RECORD_TYPES, { errorMap: () => ({ message: 'نوع السجل غير صالح' }) })),
+  type: govBlank(z.enum(BD_LOG_RECORD_TYPES, { error: 'نوع السجل غير صالح' })),
   from: govBlank(govDay('من تاريخ')),
   to: govBlank(govDay('إلى تاريخ')),
   page: govPage,
@@ -485,7 +486,7 @@ export const bdLogQuerySchema = z.object({
 export type BdLogQuery = z.infer<typeof bdLogQuerySchema>;
 export type BdSavingDecision = z.infer<typeof bdSavingDecisionSchema>;
 export const bdSavingsQuerySchema = z.object({
-  state: govBlank(z.enum(BD_SAVING_STATES, { errorMap: () => ({ message: 'حالة الوفر غير صالحة' }) })),
+  state: govBlank(z.enum(BD_SAVING_STATES, { error: 'حالة الوفر غير صالحة' })),
   page: govPage,
   limit: govLimit,
 });

@@ -5,6 +5,7 @@ import {
   govLetterInputSchema,
   govLetterListQuerySchema,
   govReturnSchema,
+  zodMessages,
 } from '@eayni/shared';
 import { asyncHandler } from '../../core/http/async';
 import { validate } from '../../core/http/validate';
@@ -53,12 +54,7 @@ r.put(
   '/settings/:key',
   ...authed,
   gate((req) => requireManager(req, 'تعديل إعدادات الخطابات الصادرة')),
-  validate(
-    z.object(
-      { value: z.unknown() },
-      { required_error: 'القيمة مطلوبة', invalid_type_error: 'القيمة مطلوبة' },
-    ),
-  ),
+  validate(z.object({ value: z.unknown().optional() }, zodMessages('القيمة مطلوبة', 'القيمة مطلوبة'))),
   json((req) => letters.setLetterSetting(req, req.params.key, (req.body as { value: unknown }).value)),
 );
 

@@ -68,13 +68,29 @@ export function collectRoutes(app: Express): RouteInfo[] {
   return out;
 }
 
-/** zod → JSON Schema for the shapes this code base uses (objects, strings, numbers, enums, arrays, unions…). */
+/** One check of a zod 4 schema, as its definition reads: `min_length`, `string_format`, `greater_than`… */
+interface CheckDef {
+  check: string;
+  format?: string;
+  pattern?: RegExp;
+  minimum?: number;
+  maximum?: number;
+  value?: number;
+}
+const checksOf = (def: Record<string, unknown>): CheckDef[] =>
+  ((def.checks as { _zod: { def: CheckDef } }[] | undefined) ?? []).map((c) => c._zod.def);
+
+/**
+ * zod → JSON Schema for the shapes this code base uses (objects, strings, numbers, enums, arrays, unions…), read from zod
+ * 4's definitions (`schema._zod.def.type`). The document says what zod 3's reading said (DECISIONS §48 «zod 4»): a
+ * refine adds nothing, a transform documents its input, a preprocess the schema after it.
+ */
 export function zodToJsonSchema(schema: ZodTypeAny): JsonSchema {
-  const def = schema._def as { typeName: string } & Record<string, unknown>;
+  const def = schema._zod.def as unknown as { type: string } & Record<string, unknown>;
   const desc = schema.description ? { description: schema.description } : {};
-  switch (def.typeName) {
-    case 'ZodObject': {
-      const shape = (schema as unknown as { shape: Record<string, ZodTypeAny> }).shape;
+  switch (def.type) {
+    case 'object': {
+      const shape = def.shape as Record<string, ZodTypeAny>;
       const properties: Record<string, JsonSchema> = {};
       const required: string[] = [];
       for (const [k, v] of Object.entries(shape)) {
@@ -83,72 +99,68 @@ export function zodToJsonSchema(schema: ZodTypeAny): JsonSchema {
       }
       return { type: 'object', properties, ...(required.length ? { required } : {}), ...desc };
     }
-    case 'ZodString': {
-      const checks = (def.checks as { kind: string; value?: number; regex?: RegExp }[]) ?? [];
+    case 'string': {
       const out: JsonSchema = { type: 'string', ...desc };
-      for (const c of checks) {
-        if (c.kind === 'min') out.minLength = c.value;
-        if (c.kind === 'max') out.maxLength = c.value;
-        if (c.kind === 'email') out.format = 'email';
-        if (c.kind === 'url') out.format = 'uri';
-        if (c.kind === 'regex' && c.regex) out.pattern = c.regex.source;
+      for (const c of checksOf(def)) {
+        if (c.check === 'min_length') out.minLength = c.minimum;
+        if (c.check === 'max_length') out.maxLength = c.maximum;
+        if (c.check === 'string_format' && c.format === 'email') out.format = 'email';
+        if (c.check === 'string_format' && c.format === 'url') out.format = 'uri';
+        if (c.check === 'string_format' && c.format === 'regex' && c.pattern) out.pattern = c.pattern.source;
       }
       return out;
     }
-    case 'ZodNumber': {
-      const checks = (def.checks as { kind: string; value?: number }[]) ?? [];
-      const out: JsonSchema = { type: checks.some((c) => c.kind === 'int') ? 'integer' : 'number', ...desc };
+    case 'number': {
+      const checks = checksOf(def);
+      const integer = checks.some((c) => c.check === 'number_format' && /int/.test(c.format ?? ''));
+      const out: JsonSchema = { type: integer ? 'integer' : 'number', ...desc };
       for (const c of checks) {
-        if (c.kind === 'min') out.minimum = c.value;
-        if (c.kind === 'max') out.maximum = c.value;
+        if (c.check === 'greater_than') out.minimum = c.value;
+        if (c.check === 'less_than') out.maximum = c.value;
       }
       return out;
     }
-    case 'ZodBoolean':
+    case 'boolean':
       return { type: 'boolean', ...desc };
-    case 'ZodDate':
+    case 'date':
       return { type: 'string', format: 'date-time', ...desc };
-    case 'ZodEnum':
-      return { type: 'string', enum: def.values as string[], ...desc };
-    case 'ZodNativeEnum':
-      return { enum: Object.values(def.values as object), ...desc };
-    case 'ZodLiteral':
-      return { enum: [def.value], ...desc };
-    case 'ZodArray':
-      return { type: 'array', items: zodToJsonSchema(def.type as ZodTypeAny), ...desc };
-    case 'ZodRecord':
+    case 'enum':
+      return { type: 'string', enum: Object.values(def.entries as object), ...desc };
+    case 'literal':
+      return { enum: def.values as unknown[], ...desc };
+    case 'array':
+      return { type: 'array', items: zodToJsonSchema(def.element as ZodTypeAny), ...desc };
+    case 'record':
       return { type: 'object', additionalProperties: zodToJsonSchema(def.valueType as ZodTypeAny), ...desc };
-    case 'ZodUnion':
-    case 'ZodDiscriminatedUnion': {
-      const options = (def.options as ZodTypeAny[] | Map<unknown, ZodTypeAny>) ?? [];
-      const list = options instanceof Map ? [...options.values()] : options;
-      return { oneOf: list.map(zodToJsonSchema), ...desc };
-    }
-    case 'ZodIntersection':
+    case 'union':
+      return { oneOf: ((def.options as ZodTypeAny[]) ?? []).map(zodToJsonSchema), ...desc };
+    case 'intersection':
       return { allOf: [zodToJsonSchema(def.left as ZodTypeAny), zodToJsonSchema(def.right as ZodTypeAny)] };
-    case 'ZodOptional':
-    case 'ZodNullable':
-    case 'ZodReadonly':
-    case 'ZodBranded':
-    case 'ZodCatch': {
-      const inner = zodToJsonSchema((def.innerType ?? def.type) as ZodTypeAny);
-      return def.typeName === 'ZodNullable' ? { ...inner, nullable: true } : inner;
+    case 'optional':
+    case 'nullable':
+    case 'readonly':
+    case 'catch': {
+      const inner = zodToJsonSchema(def.innerType as ZodTypeAny);
+      return def.type === 'nullable' ? { ...inner, nullable: true } : inner;
     }
-    case 'ZodDefault': {
+    case 'default':
+    case 'prefault': {
       const inner = zodToJsonSchema(def.innerType as ZodTypeAny);
       let value: unknown;
       try {
-        value = (def.defaultValue as () => unknown)();
+        value = def.defaultValue;
       } catch {
         value = undefined;
       }
       return value === undefined ? inner : { ...inner, default: value };
     }
-    case 'ZodEffects':
-      return zodToJsonSchema(def.schema as ZodTypeAny);
-    case 'ZodPipeline':
-      return zodToJsonSchema(def.in as ZodTypeAny);
-    case 'ZodLazy':
+    case 'pipe': {
+      // `.transform()` is `pipe(schema, transform)` and documents the schema; `z.preprocess()` is
+      // `pipe(transform, schema)` and documents the schema after the transform.
+      const from = def.in as ZodTypeAny;
+      return zodToJsonSchema(from._zod.def.type === 'transform' ? (def.out as ZodTypeAny) : from);
+    }
+    case 'lazy':
       return zodToJsonSchema((def.getter as () => ZodTypeAny)());
     default:
       return { ...desc };

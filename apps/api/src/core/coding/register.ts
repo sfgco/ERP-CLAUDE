@@ -1,5 +1,10 @@
 import type { QueryFilter } from 'mongoose';
-import { arabicSearchRegex, codingRegisterQuerySchema, type CodingRegisterQuery } from '@eayni/shared';
+import {
+  arabicSearchRegex,
+  codingRegisterQuerySchema,
+  type CodingRegisterQuery,
+  zodIssues,
+} from '@eayni/shared';
 import type { Authz } from '../http/context';
 import { badRequest } from '../http/errors';
 import { resolveTeamUserIds } from '../rbac/scope';
@@ -24,7 +29,7 @@ export function parseRegisterFilters(raw: unknown): RegisterFilters {
   if (!r.success)
     throw badRequest(
       'عوامل تصفية سجل الترميز غير صالحة',
-      r.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
+      zodIssues(r.error.issues).map((i) => ({ path: i.path.join('.'), message: i.message })),
     );
   return r.data;
 }

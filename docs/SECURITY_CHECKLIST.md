@@ -43,7 +43,7 @@
 |---|---|---|
 | فحص المكتبات (`pnpm audit --prod --audit-level high`) يفشّل CI على العالية والحرجة | منجز | `.github/workflows/ci.yml` (`security`) |
 | إصلاح الموجود بالتحديث: mongoose 8.24.15، mongodb 6.22.0، unzipper 0.12.5، vite 6.4.6، cross-spawn 7.1.2؛ ثم mongoose 9.13.6 ومشغّل mongodb 7.9.1 (`infra-deps-mongoose9`) | منجز | `apps/api/package.json`، `apps/web/package.json`، `pnpm-workspace.yaml` (`overrides`) |
-| ثغرتان ما تنحلّان إلا بترقية كبرى: zod 4 (GHSA-mrhx-c7xc-m3w5) وmongoose 9 (GHSA-qmhq-mh7j-xr7c)، مستثناتان بسببهما المكتوب — mongoose 9 منجز وخرجت ثغرته من الاستثناء (`infra-deps-mongoose9`) | جزئي | `pnpm-workspace.yaml` (`auditConfig.ignoreGhsas`)، DECISIONS §48 «فحص المكتبات» |
+| ثغرتان ما كانت تنحلّان إلا بترقية كبرى: zod 4 (GHSA-mrhx-c7xc-m3w5) وmongoose 9 (GHSA-qmhq-mh7j-xr7c) — انحلّتا بالترقيتين (`infra-deps-zod4`، `infra-deps-mongoose9`، 2026-12-24) وقائمة الاستثناء فاضية | منجز | `pnpm-workspace.yaml` (`auditConfig.ignoreGhsas`)، DECISIONS §48 «فحص المكتبات» |
 | Dependabot أسبوعي للمكتبات وGitHub Actions | منجز | `.github/dependabot.yml` |
 | ملف القفل ثابت في CI (`--frozen-lockfile`)، وسكربتات التثبيت لحزمتين مسمّاتين فقط | منجز | `.github/workflows/ci.yml`، `pnpm-workspace.yaml` (`allowBuilds`) |
 | gitleaks مثبّت الإصدار ومتحقق من بصمته (SHA-256) قبل تشغيله | منجز | `.github/workflows/ci.yml` (`GITLEAKS_SHA256`) |

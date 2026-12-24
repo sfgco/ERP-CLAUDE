@@ -1,4 +1,4 @@
-import { SETTING_DEFINITIONS, type SettingKey, type SettingValue } from '@eayni/shared';
+import { SETTING_DEFINITIONS, type SettingKey, type SettingValue, zodIssues } from '@eayni/shared';
 import { badRequest } from '../http/errors';
 import type { Actor } from '../http/context';
 import { recordAudit } from '../audit/service';
@@ -60,7 +60,7 @@ export async function setSetting<K extends SettingKey>(
   const def = SETTING_DEFINITIONS[key];
   if (!def) throw badRequest(`إعداد غير معروف: ${key}`);
   const parsed = def.schema.safeParse(raw);
-  if (!parsed.success) throw badRequest('قيمة غير صالحة للإعداد', parsed.error.issues);
+  if (!parsed.success) throw badRequest('قيمة غير صالحة للإعداد', zodIssues(parsed.error.issues));
   const before = await Setting.findOne({ key }).lean();
   const doc = await Setting.findOneAndUpdate(
     { key },
