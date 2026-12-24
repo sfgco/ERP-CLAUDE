@@ -4925,6 +4925,8 @@
       "requests": "طلبات الجمع والزيارات وحالة الخدمة",
       "noRequests": "لا توجد طلبات",
       "visitAt": "الزيارة",
+      "visitOf": "زيارة {{type}}",
+      "visitReason": "السبب",
       "completedAt": "التنفيذ",
       "certificates": "الشهادات والتقارير القابلة للمشاركة",
       "noCertificates": "لا توجد شهادات",
