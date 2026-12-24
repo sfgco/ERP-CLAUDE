@@ -50,11 +50,16 @@ export async function recordFirstVisit(
   );
 }
 
-/** Called when a visit becomes «تمت», «لم تتم» or «ملغاة». Only the request's first visit counts, and only once. */
+/**
+ * Called when a visit becomes «تمت», «لم تتم» or «ملغاة». Only the request's first visit counts, and only once. A visit the
+ * system cancelled because its source closed the request (QA owner FLW-13, `bySource`) is stored as `source_cancelled`: no
+ * Operations failure — the monthly report leaves it out of the on-time rate and shows it as cancelled by the source.
+ */
 export async function recordFirstVisitOutcome(
   visit: { _id: unknown; jobId: unknown },
   to: string,
   at: Date,
+  opts: { session?: ClientSession; bySource?: boolean } = {},
 ): Promise<void> {
   if (!['done', 'not_done', 'cancelled'].includes(to)) return;
   const job = await OpsJob.findOne({
@@ -63,12 +68,15 @@ export async function recordFirstVisitOutcome(
     'onTime.outcome': null,
   })
     .select('onTime')
+    .session(opts.session ?? null)
     .lean();
   if (!job?.onTime?.visitDay) return;
   const grace = ((await getSetting('ops.lateGraceHours')) as number | null) ?? 0;
   const doneOnDay = to === 'done' && at.getTime() <= dayEnd(job.onTime.visitDay).getTime() + grace * 3600_000;
+  const outcome = to === 'cancelled' && opts.bySource ? 'source_cancelled' : to;
   await OpsJob.updateOne(
     { _id: job._id, 'onTime.outcome': null },
-    { $set: { 'onTime.outcome': to, 'onTime.outcomeAt': at, 'onTime.doneOnDay': doneOnDay } },
+    { $set: { 'onTime.outcome': outcome, 'onTime.outcomeAt': at, 'onTime.doneOnDay': doneOnDay } },
+    { session: opts.session },
   );
 }

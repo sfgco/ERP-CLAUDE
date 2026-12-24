@@ -57,7 +57,7 @@ interface Cell {
   current: Version | null;
   versions: Version[];
 }
-type Fact = 'yes' | 'no' | 'pending' | 'unknown';
+type Fact = 'yes' | 'no' | 'pending' | 'unknown' | 'source';
 interface BlockRequest {
   number: string;
   link: string;
@@ -82,6 +82,7 @@ interface Block {
   total: number | null;
   onTime: number | null;
   unknown: number;
+  bySource: number;
   onTimeBp: number | null;
   errors: number | null;
   complaints: number;
@@ -712,6 +713,9 @@ function BlockCard({ b, period, canWrite }: { b: Block; period: string; canWrite
       {b.errorTarget && <TargetLine label={t('ops.monthly.blocks.errorTarget')} target={b.errorTarget} />}
       {b.unknown > 0 && (
         <p className="mt-1 text-xs text-amber-700">{t('ops.monthly.blocks.unknown', { n: b.unknown })}</p>
+      )}
+      {b.bySource > 0 && (
+        <p className="mt-1 text-xs text-slate-500">{t('ops.monthly.blocks.bySource', { n: b.bySource })}</p>
       )}
       {b.complaints > 0 && (
         <p className="mt-1 text-xs text-slate-500">
