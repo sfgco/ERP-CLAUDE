@@ -12,3 +12,5 @@ import './modules/hr/print';
 import './modules/it/print';
 import './modules/sales/print';
 import './modules/procurement/print';
+import './modules/marketing/print';
+import './modules/sustainability/print';

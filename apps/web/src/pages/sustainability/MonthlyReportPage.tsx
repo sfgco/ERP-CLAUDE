@@ -20,6 +20,7 @@ import {
   Textarea,
 } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
+import { PdfButton } from '@/shared/ui/PdfButton';
 import { SusTabs, TAP } from './_ui';
 import { IssuedReportPanel, type IssuedMeta, type IssuedPanelData } from './_coding';
 
@@ -138,6 +139,12 @@ export function MonthlyReportPage() {
               <Button variant="secondary" onClick={() => download.mutate()} loading={download.isPending}>
                 {t('sus.monthly.excel')}
               </Button>
+            )}
+            {/* The issued copy's figures as issued, or the live month's [DECISIONS §52 ط]. */}
+            {issuedId ? (
+              <PdfButton kind="sustainability.monthly-issued" id={issuedId} />
+            ) : (
+              <PdfButton kind="sustainability.monthly" id={period} />
             )}
           </>
         }
