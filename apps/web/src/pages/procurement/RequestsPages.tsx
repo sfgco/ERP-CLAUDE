@@ -19,8 +19,9 @@ import { DepartmentFigures } from './DashboardPages';
 const LIMIT = 20;
 
 /**
- * «طلبات الشراء» [PRC §2, §9; EP §9.1]: a department manager's (and his delegate's) own requests; for Procurement and
- * the executive, everything that was sent. One list — the server decides which rows each one receives.
+ * «طلبات الشراء» [PRC §2, §9; EP §9.1]: a department manager's requests, and for his delegates their drafts and every
+ * request of the department once sent (FLW-4, read only); for Procurement and the executive, everything that was sent.
+ * One list — the server decides which rows each one receives.
  */
 export function PurchaseRequestsPage() {
   const { t } = useTranslation();
@@ -535,6 +536,8 @@ export function PurchaseRequestPage() {
               </div>
             )}
             {r.state === 'draft' && r.side === 'delegate' && <p className="mt-2 text-sm text-slate-500">{t('prc.request.delegateDraft')}</p>}
+            {/* FLW-4 [DECISIONS §50]: the department's delegate reads every sent request of his department; the server offers him no step. */}
+            {r.departmentReader && <p className="mt-2 text-sm text-slate-500">{t('prc.request.delegateReadOnly')}</p>}
             {r.completion && (
               <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
                 <div className="font-medium text-amber-900">{t('prc.request.completionAsked', { name: r.completion.askedByName })}</div>

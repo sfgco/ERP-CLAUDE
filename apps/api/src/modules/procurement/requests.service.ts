@@ -33,7 +33,6 @@ import { departmentSideUserIds } from '../finance/access';
 import { assertFinanceStep, requiredApproval } from '../finance/authority';
 import { activeCostCentres } from '../finance/lists.service';
 import { User } from '../../core/auth/model';
-import { departmentManagerUserIds } from '../../core/tasks/jobs';
 import { OID, departmentNames, logPrcEvent, prcEventsOf, prcReach, procurementUserIds, userNames, type PrcReach } from './access';
 import { PrcCase, PrcRequest, type PrcRequestDoc } from './model';
 import { PRC_REQUEST_WORKFLOW } from './workflows';
@@ -88,7 +87,10 @@ export async function departmentRule(departmentId: unknown): Promise<{ allowed: 
 }
 
 // ---- Who is who on one request ----------------------------------------------------------------------------
-/** The department side of a request: its manager, or a delegate who prepared it or is answering a completion request. */
+/**
+ * The department side of a request — who takes the department's steps on it: its manager, or a delegate who prepared it
+ * or is answering a completion request. FLW-4 widens what a delegate reads (`delegateReads`), never this.
+ */
 export function side(r: PrcReach, d: Pick<Doc, 'departmentId' | 'requesterUserId' | 'state'> & { answeredByUserIds?: unknown[] | null; completion?: { askedBy?: string | null } | null }): 'manager' | 'delegate' | null {
   const dept = String(d.departmentId);
   if (r.managed.includes(dept)) return 'manager';
@@ -100,11 +102,17 @@ export function side(r: PrcReach, d: Pick<Doc, 'departmentId' | 'requesterUserId
   return null;
 }
 /**
+ * FLW-4 [PRC §2, §9; EP §9.1; DECISIONS §50, widening §29 Q5 and §31 Q2]: a delegate the manager named reads every
+ * purchase request of the department once it was sent, read only — the department's page, its files and its log, not
+ * Procurement's file. A draft stays with who prepared it and the manager («مؤقت حتى اعتماد المالك»).
+ */
+const delegateReads = (r: PrcReach, d: Pick<Doc, 'departmentId' | 'state'>) => r.delegated.includes(String(d.departmentId)) && d.state !== 'draft';
+/**
  * Procurement and the executive read every request that has been sent; a draft is the department's alone. P2: the
  * Finance roles read the requests that reached Finance (FIN §11 — the same record, never a copy).
  */
 const canRead = (r: PrcReach, d: Parameters<typeof side>[1] & { finance?: { sentAt?: Date | null } | null }) =>
-  !!side(r, d) || (r.reader && d.state !== 'draft') || ((r.financeStaff || r.financeManager) && !!d.finance?.sentAt);
+  !!side(r, d) || delegateReads(r, d) || (r.reader && d.state !== 'draft') || ((r.financeStaff || r.financeManager) && !!d.finance?.sentAt);
 /** Whoever raised, prepared or sent a request takes no Procurement step on it (plan §5.3 rule 1). */
 export const ownRequest = (r: PrcReach, d: Pick<Doc, 'requesterUserId' | 'sentByUserId'>) => String(d.requesterUserId) === r.userId || String(d.sentByUserId ?? '') === r.userId;
 
@@ -127,10 +135,11 @@ export function listScope(r: PrcReach): Record<string, unknown> | null {
   const or: Record<string, unknown>[] = [];
   if (r.reader) or.push({ state: { $ne: 'draft' } });
   if (r.managed.length) or.push({ departmentId: { $in: r.managed.map((x) => new Types.ObjectId(x)) } });
+  // FLW-4: the delegate's own drafts and every request of the department once sent (`delegateReads`).
   if (r.delegated.length)
     or.push({
       departmentId: { $in: r.delegated.map((x) => new Types.ObjectId(x)) },
-      $or: [{ requesterUserId: new Types.ObjectId(r.userId) }, { state: 'needs_info', 'completion.askedBy': 'procurement' }, { answeredByUserIds: new Types.ObjectId(r.userId) }],
+      $or: [{ requesterUserId: new Types.ObjectId(r.userId) }, { state: { $ne: 'draft' } }],
     });
   return or.length ? { $or: or } : null;
 }
@@ -242,6 +251,8 @@ async function fullOf(ctx: Ctx, r: PrcReach, d: Doc) {
     rejection: d.rejection?.at ? { reason: d.rejection.reason ?? '', byName: d.rejection.byName ?? '', at: d.rejection.at } : null,
     withdrawal: d.withdrawal?.at ? { reason: d.withdrawal.reason ?? '', byName: d.withdrawal.byName ?? '', at: d.withdrawal.at } : null,
     side: s,
+    // FLW-4: the department's delegate reading a request he takes no step on — the page says it is read only.
+    departmentReader: !s && delegateReads(r, d),
     // P2 [PRC §4, §9]: the department follows Finance's decision and reads the comparison without editing it.
     finance: d.finance?.sentAt
       ? {
@@ -405,8 +416,9 @@ export async function updateRequest(req: AuthedRequest, id: string, input: PrcRe
 /** A draft no one sent may be deleted by who prepared it or the department's manager (soft delete). */
 export async function deleteDraft(req: AuthedRequest, id: string) {
   const { r, d } = await loadRequest(req, id);
-  if (d.state !== 'draft') throw badRequest('تُحذف المسودة فقط؛ الطلب المرسل يُسحب بسبب');
+  // 403 before 400: FLW-4's reading delegate (and any other reader) is refused before the request's own rule.
   if (side(r, d) !== 'manager' && String(d.requesterUserId) !== r.userId) throw forbidden();
+  if (d.state !== 'draft') throw badRequest('تُحذف المسودة فقط؛ الطلب المرسل يُسحب بسبب');
   await withTransaction(async (session) => {
     await PrcRequest.updateOne({ _id: d._id, state: 'draft' }, { $set: { deletedAt: new Date() } }, { session });
     await logPrcEvent(req, { sourceType: 'prc_request', sourceId: d._id, type: 'deleted' }, session);
@@ -455,14 +467,14 @@ async function move(
 
 const by = (req: AuthedRequest, now: Date) => ({ byUserId: req.auth.user._id, byName: req.auth.user.displayNameAr, at: now });
 /**
- * The department side told of a step: who raised or sent the request, the department's managers and the delegates who
- * prepared or answered it — the people `side` lets open it. FLW-2 [PRC §9; DECISIONS §31 Q2]: every delegate the manager
- * named only while Procurement's completion request is open (`everyDelegate`), the one state each of them may open it in;
- * before, every delegate was told of Finance's decision, a refusal or a cancellation, and its link answered him 404.
+ * The department side told of a step: who raised or sent the request, the delegates who answered it, the department's
+ * managers and every delegate the manager names at the moment of the step — the people who may open it. FLW-2 [PRC §9;
+ * DECISIONS §31 Q2] told every delegate only of Procurement's completion request, while the others answered them 404;
+ * FLW-4 [DECISIONS §50] lets every delegate read the department's sent requests, so Finance's decision, a refusal and a
+ * cancellation reach them all, once each.
  */
-async function departmentSide(d: Doc, everyDelegate = false): Promise<string[]> {
-  const department = everyDelegate ? await departmentSideUserIds(d.departmentId) : await departmentManagerUserIds(String(d.departmentId));
-  return [...new Set([String(d.requesterUserId), ...(d.sentByUserId ? [String(d.sentByUserId)] : []), ...(d.answeredByUserIds ?? []).map(String), ...department])];
+async function departmentSide(d: Doc): Promise<string[]> {
+  return [...new Set([String(d.requesterUserId), ...(d.sentByUserId ? [String(d.sentByUserId)] : []), ...(d.answeredByUserIds ?? []).map(String), ...(await departmentSideUserIds(d.departmentId))])];
 }
 async function buyerOrProcurement(d: Doc): Promise<string[]> {
   const c = await PrcCase.findOne({ sourceType: 'prc_request', sourceId: d._id }).select('buyerUserId').lean();
@@ -475,6 +487,8 @@ const caseLinkOf = (d: Doc) => `/procurement/requests/prc_request/${d._id}`;
 /** The department's steps: «إرسال» (manager), «الرد على طلب الاستكمال» (manager or delegate), «سحب الطلب» (manager). */
 export async function requestAction(req: AuthedRequest, id: string, input: PrcRequestActionInput) {
   const { r, d } = await loadRequest(req, id);
+  // The department's steps are the department side's; FLW-4's reading delegate and every other reader get 403 first.
+  if (!side(r, d)) throw forbidden('إجراءات القسم على طلب الشراء لمدير القسم، وللموظف المفوض على ما أعدّه أو طُلب استكماله');
   const me = r.userId;
   const now = new Date();
   const others = (ids: string[]) => [...new Set(ids)].filter((u) => u !== me);
@@ -532,7 +546,7 @@ export async function procurementStep(req: AuthedRequest, id: string, input: Prc
         reason: input.reason,
         set: { completion: { askedBy: 'procurement', reason: input.reason?.trim(), askedByUserId: req.auth.user._id, askedByName: req.auth.user.displayNameAr, askedAt: now } },
       });
-      await notify({ userIds: others(await departmentSide(d, true)), type: 'procurement.request.returned', bodyAr: bodyOf(d, input.reason?.trim()), link: linkOf(d), data: { requestId: id } });
+      await notify({ userIds: others(await departmentSide(d)), type: 'procurement.request.returned', bodyAr: bodyOf(d, input.reason?.trim()), link: linkOf(d), data: { requestId: id } });
       break;
     case 'procurement_reject':
       await move(req, r, d, 'procurement_reject', { reason: input.reason, set: { rejection: { reason: input.reason?.trim(), ...by(req, now) } } });

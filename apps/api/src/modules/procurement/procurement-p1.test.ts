@@ -89,7 +89,7 @@ describe('Procurement P1 — roles and the department side of «طلب الشر�
     expect(sent.body.log.map((e: { type: string }) => e.type)).toEqual(['created', 'updated', 'send']);
   });
 
-  it('a department sees only its own requests; Procurement and the executive read what was sent, never a draft; a delegate reads what he prepared', async () => {
+  it('a department sees only its own requests; Procurement and the executive read what was sent, never a draft; a delegate reads his drafts and every request of his department once sent (FLW-4)', async () => {
     const fx = await prcSetup();
     const sent = await sentRequest(fx.t.khalid);
     const draft = await api(fx.t.khalid).post('/procurement/requests', requestBody());
@@ -103,7 +103,10 @@ describe('Procurement P1 — roles and the department side of «طلب الشر�
     expect(await numbers(fx.t.talal)).toEqual([sent.number, marketing.number].sort());
     expect(await numbers(fx.t.ceo)).toEqual([sent.number, marketing.number].sort());
     expect((await api(fx.t.talal).get(`/procurement/requests/${draft.body._id}`)).status).toBe(404);
-    expect(await numbers(fx.t.turki)).toEqual([]);
+    // FLW-4 [DECISIONS §50]: khalid's delegate reads what khalid sent, never khalid's draft nor Marketing's request.
+    expect(await numbers(fx.t.turki)).toEqual([sent.number]);
+    expect((await api(fx.t.turki).get(`/procurement/requests/${draft.body._id}`)).status).toBe(404);
+    expect((await api(fx.t.turki).get(`/procurement/requests/${marketing._id}`)).status).toBe(404);
     // Filters and search.
     expect((await api(fx.t.khalid).get('/procurement/requests?state=draft')).body.items.map((x: { number: string }) => x.number)).toEqual([draft.body.number]);
     expect((await api(fx.t.talal).get(`/procurement/requests?q=${encodeURIComponent('حامل')}`)).body.items.map((x: { number: string }) => x.number)).toEqual([marketing.number]);
@@ -171,7 +174,8 @@ describe('Procurement P1 — the workflow up to review, completion, refusal and 
       const r = await sentRequest(fx.t.khalid);
       if (at !== 'new') await inboxAct(fx.t.talal, 'prc_request', r._id, { action: 'take' });
       if (at === 'needs_info') await inboxAct(fx.t.talal, 'prc_request', r._id, { action: 'ask_department', reason: 'الكمية غير واضحة' });
-      expect((await deptAct(fx.t.turki, r._id, { action: 'withdraw', reason: 'لم نعد نحتاجه' })).status, at).toBe(at === 'needs_info' ? 403 : 404);
+      // FLW-4: the delegate reads the request in every state now, and withdrawing stays the manager's (403).
+      expect((await deptAct(fx.t.turki, r._id, { action: 'withdraw', reason: 'لم نعد نحتاجه' })).status, at).toBe(403);
       expect((await deptAct(fx.t.khalid, r._id, { action: 'withdraw' })).status, at).toBe(400);
       const w = await deptAct(fx.t.khalid, r._id, { action: 'withdraw', reason: 'لم نعد نحتاجه' });
       expect(w.body, at).toMatchObject({ state: 'cancelled', stateAr: 'ملغي', withdrawal: { reason: 'لم نعد نحتاجه', byName: 'khalid' } });
