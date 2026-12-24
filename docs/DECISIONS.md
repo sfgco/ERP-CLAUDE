@@ -3167,7 +3167,7 @@ The rulings below are the builder's on what the owner's request and the specs le
   | الطلب المالي للقسم | المالية | `/financial-requests/:id` | أُضيف في infra-notes-pdf |
   | الكشف الدوري للفواتير (FIN §4) | المالية | `/financial-requests/statements/:id` | أُضيف في infra-notes-pdf |
   | تقارير المالية | المالية | `/finance/reports` | كان موجوداً |
-  | شاشة مراجعة المالية | المالية | `/finance/review/:sourceType/:id` | لم يُبنَ بعد (`infra-qa-owner-finance` دُمج؛ شاشة عمل المالية فوق مصادر عدة — المستند نفسه «الطلب المالي» له PDF) |
+  | شاشة مراجعة المالية | المالية | `/finance/review/:sourceType/:id` | قيد البناء على `finance-notes-pdf` (`infra-qa-owner-finance` دُمج) |
   | أمر الشراء | المشتريات | `/procurement/orders/:id` › «المستند» | كان موجوداً |
   | محضر الاستلام | المشتريات | `/procurement/orders/:id` | كان موجوداً (المستند المرفوع مع المحضر) |
   | مقارنة عروض الأسعار والتوصية | المشتريات | `/procurement/requests/:type/:id` › العروض | أُضيف في infra-notes-pdf |
