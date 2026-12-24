@@ -172,6 +172,16 @@ async function loadVisible(req: AuthedRequest, id: string) {
   return { l, r };
 }
 
+/** «سجل الترميز» [DECISIONS §52 ز]: the number's link opens for whoever opens the letter's page — the page's own check. */
+export async function canOpenLetter(req: AuthedRequest, id: string): Promise<boolean> {
+  if (!OID.test(id)) return false;
+  const [l, r] = await Promise.all([
+    GovLetter.findById(id).lean() as unknown as Promise<Letter | null>,
+    letterReach(req),
+  ]);
+  return !!l && canRead(l, r);
+}
+
 /** The gate of a step on a letter: 404 when the letter is out of sight, 403 with the reason when the step is someone else's. */
 export async function requireStep(
   req: AuthedRequest,

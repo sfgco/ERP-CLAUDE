@@ -104,8 +104,9 @@ const DEPARTMENTS: { code: string; roles: string[]; endpoints: string[]; permiss
     code: 'portal',
     roles: ['employee'],
     // NUM2 [DECISIONS §47 NUM2 M8, M10]: «محاضر الاجتماعات» — every employee reads the minutes that concern him.
-    endpoints: ['/hr/requests/types', '/hr/requests', '/hr/attendance/policy', '/tickets/targets', '/tickets', '/news', '/tasks', '/calendar/events?from=2026-01-01&to=2026-01-31', '/calendar/minutes', '/notifications'],
-    permissions: ['hr.requests', 'tickets', 'news', 'tasks', 'calendar', 'calendar.minutes', 'notifications'],
+    // §52 ز: «سجل الترميز» — every department's employee reads the whole register, read only.
+    endpoints: ['/hr/requests/types', '/hr/requests', '/hr/attendance/policy', '/tickets/targets', '/tickets', '/news', '/tasks', '/calendar/events?from=2026-01-01&to=2026-01-31', '/calendar/minutes', '/notifications', '/coding/meta', '/coding/register'],
+    permissions: ['hr.requests', 'tickets', 'news', 'tasks', 'calendar', 'calendar.minutes', 'notifications', 'coding.register'],
   },
 ];
 

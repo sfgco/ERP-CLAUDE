@@ -4,9 +4,10 @@ import { registerCalendarSource } from '../../core/calendar/sources';
 import { registerRecordResolver } from '../../core/records/resolvers';
 import { registerNumberLookup, singleHit } from '../../core/records/numberSearch';
 import { registerTaskSourceResolver } from '../../core/tasks/service';
-import { SUS_KPIS } from '@eayni/shared';
+import { SUS_CODING_DOCUMENT_TYPES, SUS_KPIS } from '@eayni/shared';
+import { registerCodedDocumentAccess } from '../../core/coding';
 import { registerKpiDefinitions } from '../../core/kpi/registry';
-import { OID, perm } from './access';
+import { OID, perm, wide } from './access';
 import { canReadCertificateFile, initiativeRevenueOfMonth } from './outcomes.service';
 import { awarenessInitiativesOf, communityEventsOf, communityPartnershipsOf } from './monthlyReport';
 import { registerSustainabilityReports } from './reports';
@@ -86,6 +87,21 @@ export function registerSustainabilityModule(): void {
     return a ? [{ id: String(a._id), linkId: String(a.partnershipId), label: `${a.number} — ${a.title}` }] : [];
   });
   registerTaskSourceResolver('sustainability_grant', grantLabel);
+  // «سجل الترميز» [DECISIONS §52 ز]: a number's link opens for whoever opens its document's page — the page's own checks.
+  // An agreement opens on its partnership's page (both checks), a certificate on its initiative's, an issued report on
+  // the report's page for the report's readers (the department and the executive).
+  registerCodedDocumentAccess(SUS_CODING_DOCUMENT_TYPES.agreement, async (req, id) => {
+    if (!OID.test(id)) return false;
+    const a = await SusAgreement.findById(id).select('partnershipId').lean();
+    return !!a && (await canReadAgreement(req, id)) && canReadPartnership(req, String(a.partnershipId));
+  });
+  registerCodedDocumentAccess(SUS_CODING_DOCUMENT_TYPES.certificate, async (req, id) => {
+    if (!OID.test(id)) return false;
+    const c = await SusCertificate.findById(id).select('initiativeId').lean();
+    return !!c && canReadRequest(req, 'initiative', String(c.initiativeId));
+  });
+  for (const type of [SUS_CODING_DOCUMENT_TYPES.monthlyReport, SUS_CODING_DOCUMENT_TYPES.annualReport])
+    registerCodedDocumentAccess(type, (req) => wide(req, 'sustainability.reports', 'view'));
   registerJob('sustainability.partnerships.reviews', (now) => runPartnershipReviewJob(now), 'daily');
   registerJob('sustainability.agreements.expiry', (now) => runAgreementExpiryJob(now), 'daily');
   registerJob('sustainability.grants.deadlines', (now) => runGrantDeadlineJob(now), 'daily');

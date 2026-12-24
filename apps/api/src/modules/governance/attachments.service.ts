@@ -166,6 +166,20 @@ async function loadVisible(r: PlaceReach, id: string, opts: { live?: boolean } =
   return d;
 }
 
+/**
+ * «سجل الترميز» [DECISIONS §52 ز]: the page on which the caller opens an approved attachment — the page's own check. BD's
+ * desk page is for BD and the executive; every other reader opens it through Governance's door, every employee's.
+ */
+export async function approvedAttachmentPageFor(req: AuthedRequest, id: string): Promise<boolean | string> {
+  const r = placeReach(req);
+  const visible = await loadVisible(r, id).then(
+    () => true,
+    () => false,
+  );
+  if (!visible) return false;
+  return r.bd || r.executive ? true : `/governance/attachments/${id}`;
+}
+
 async function checkDepartments(ids: string[]): Promise<string[]> {
   const uniq = [...new Set(ids)];
   if (!uniq.length) return [];

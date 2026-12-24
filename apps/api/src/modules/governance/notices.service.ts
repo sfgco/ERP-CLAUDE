@@ -40,6 +40,11 @@ const NOTICE_PAGE: Record<NoticeDesk['sender'], string> = {
   governance: '/governance/notices',
   business_development: '/bd/notices',
 };
+/** A recipient's own page of a notice («تعاميمي»), per sending desk. */
+const MY_NOTICE_PAGE: Record<NoticeDesk['sender'], string> = {
+  governance: '/governance/my-notices',
+  business_development: '/bd/my-notices',
+};
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
@@ -288,6 +293,25 @@ export async function listMyNotices(req: AuthedRequest, desk: NoticeDesk = GOV_N
 }
 
 /** Files of a notice: Governance, the executive and its recipients (a News reader of a circular is a recipient). */
+/**
+ * «سجل الترميز» [DECISIONS §52 ز]: the page on which the caller opens a circular — the sending desk's page for its readers
+ * (that desk's members and the executive), «تعاميمي» for a recipient — or false. The pages' own checks.
+ */
+export async function noticePageFor(req: AuthedRequest, id: string): Promise<string | false> {
+  if (!OID.test(id)) return false;
+  const n = await GovNotice.findById(id).select('senderDepartmentCode').lean();
+  if (!n) return false;
+  const sender = (n.senderDepartmentCode ?? 'governance') as NoticeDesk['sender'];
+  const r = govReach(req);
+  const codes = req.auth.roleCodes ?? [];
+  const deskReader =
+    sender === 'business_development'
+      ? codes.includes('bd_staff') || codes.includes('bd_manager') || r.executive
+      : r.member || r.executive;
+  if (deskReader) return `${NOTICE_PAGE[sender]}/${id}`;
+  return (await GovNotice.exists({ _id: id, deliveredUserIds: r.userId })) ? `${MY_NOTICE_PAGE[sender]}/${id}` : false;
+}
+
 export async function canReadNoticeFiles(req: AuthedRequest, id: string): Promise<boolean> {
   if (!OID.test(id)) return false;
   const r = govReach(req);

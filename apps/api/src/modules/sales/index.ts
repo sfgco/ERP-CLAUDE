@@ -5,6 +5,8 @@ import { registerNumberLookup, singleHit } from '../../core/records/numberSearch
 import { registerTagRenamer } from '../../core/tags/service';
 import { registerTaskSourceResolver } from '../../core/tasks/service';
 import { registerSharedCalendarLink } from '../../core/calendar/sharedRules';
+import { registerCodedDocumentAccess } from '../../core/coding';
+import { SALES_CODING_DOCUMENT_TYPES } from '@eayni/shared';
 import {
   permissionOn,
   registerCustomerContractsReader,
@@ -200,6 +202,15 @@ export function registerSalesModule(): void {
     return c ? [c] : [];
   });
   registerJob('sales.contracts.alerts', (now) => runContractAlerts(now), 'daily');
+  // «سجل الترميز» [DECISIONS §52 ز]: a number's link opens for whoever opens its document's page — the page's own checks.
+  // A cooperation certificate opens on its contract's page, behind the contract's check.
+  registerCodedDocumentAccess(SALES_CODING_DOCUMENT_TYPES.contract, (req, id) => canAccessContract(req, id));
+  registerCodedDocumentAccess(SALES_CODING_DOCUMENT_TYPES.quote, (req, id) => canAccessQuote(req, id));
+  registerCodedDocumentAccess(SALES_CODING_DOCUMENT_TYPES.certificate, async (req, id) => {
+    if (!/^[0-9a-f]{24}$/i.test(id)) return false;
+    const c = await CooperationCertificate.findById(id).select('contractId').lean();
+    return !!c && canAccessContract(req, String(c.contractId));
+  });
   // «التقويم المشترك» by the linked request [EP §13; DECISIONS §40 Q23]: what holds for a linked request or contract, and
   // who reads it there; a request's readers are its record access, a contract's add the readers of its request.
   registerSharedCalendarLink('sales_request', { conditions: salesRequestCalendarConditions });

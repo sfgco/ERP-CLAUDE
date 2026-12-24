@@ -3,13 +3,17 @@ import { ApiError, get } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 
 /**
- * «الترميز» [POL-ADM-001; DECISIONS §47]: what the register and the registry screen read from `/api/v1/coding`. The API
- * decides who reads what (Governance and the executive every number, a department manager his department's); the pages
- * only show its answer.
+ * «الترميز» [POL-ADM-001; DECISIONS §47, §52 ز]: what the register and the registry screen read from `/api/v1/coding`.
+ * The API decides who reads what — every department's staff read the whole register; a row's link and its content come
+ * only for one who may open its document (or, for its content, a reader of the register's details) — and the pages only
+ * show its answer.
  */
+export type CodingScope = 'all' | 'department' | 'team' | 'own';
 export interface CodingMeta {
   register: boolean;
-  scope: 'all' | 'department' | 'team' | 'own' | null;
+  scope: CodingScope | null;
+  /** The rows read in full whatever each document's own check: Governance and the executive `all`, a manager `department`. */
+  details: CodingScope | null;
   registry: boolean;
   editor: boolean;
   departments: { id: string; nameAr: string }[];
@@ -26,7 +30,10 @@ export interface CodeRow {
   classificationAr: string;
   title: string;
   departmentNameAr: string;
-  link: string;
+  /** Only when the caller may open the document itself (§52 ز); null otherwise. */
+  link: string | null;
+  /** The row shows only its code, type, department, dates and state: the caller may not open its document. */
+  restricted: boolean;
   issuedAt: string;
   issuedBy: { userId: string | null; nameAr: string };
   state: CodeState;

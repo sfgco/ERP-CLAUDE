@@ -10,7 +10,8 @@ import { registerNumberLookup, singleHit } from '../../core/records/numberSearch
 import { OpsJob } from './model';
 import { registerTaskSourceResolver, registerWorkSource } from '../../core/tasks/service';
 import { canOpenVisit, canReadVisit, migrateLegacyVisits, runVisitLateAlerts, runVisitReminders, visitCalendarItems, visitLabel, visitSharedItems, visitWorkItems } from './visits.service';
-import { OPS_KPIS } from '@eayni/shared';
+import { OPS_CODING_DOCUMENT_TYPES, OPS_KPIS } from '@eayni/shared';
+import { registerCodedDocumentAccess } from '../../core/coding';
 import { registerKpiDefinitions, registerKpiReader } from '../../core/kpi/registry';
 import { canReadReportFiles, opsKpiMonth } from './monthlyReport';
 import { registerSummarySource } from '../../core/insights/weeklySummary';
@@ -72,4 +73,6 @@ export function registerOpsModule(): void {
   registerKpiDefinitions(OPS_KPIS.map((k) => ({ code: k.code, nameAr: k.nameAr, unit: k.unit, direction: k.direction, module: 'ops' })));
   registerKpiReader('ops', (month) => opsKpiMonth(month));
   registerRecordAccess('ops_monthly_report', (req) => canReadReportFiles(req));
+  // «سجل الترميز» [DECISIONS §52 ز]: an issued monthly report opens for the report's readers — its page's own check.
+  registerCodedDocumentAccess(OPS_CODING_DOCUMENT_TYPES.monthlyReport, (req) => canReadReportFiles(req));
 }

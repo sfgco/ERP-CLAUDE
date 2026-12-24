@@ -948,12 +948,39 @@ describe('Scenario 6 — outgoing letter: Governance drafts → review → execu
       documentId: id2,
     });
     expect(await registerTotal()).toBe(2);
-    // The Sales manager reads his department's code only; staff and the system admin don't read the register.
+    // §52 ز: every department reads the whole register, read only. The Sales manager reads his department's code in full
+    // with its link (he wrote that letter); Governance's code shows only its number, type, department, date and state.
+    type Row = { code: string; restricted: boolean; title: string; link: string | null };
     const sales = await api(t.sultan).get('/coding/register');
     expect(sales.status).toBe(200);
-    expect(sales.body.items.map((r: { code: string }) => r.code)).toEqual([LTR(2)]);
-    expect((await api(t.sultan).get(`/coding/register/${LTR(1)}`)).status).toBe(404);
-    expect((await api(t.reem).get('/coding/register')).status).toBe(403);
+    const salesRows = new Map((sales.body.items as Row[]).map((r) => [r.code, r]));
+    expect([...salesRows.keys()].sort()).toEqual([LTR(1), LTR(2)]);
+    expect(salesRows.get(LTR(2))).toMatchObject({
+      restricted: false,
+      title: 'خطاب تجريبي ثان',
+      link: `/governance/letters/${id2}`,
+    });
+    expect(salesRows.get(LTR(1))).toMatchObject({
+      restricted: true,
+      title: '',
+      link: null,
+      departmentNameAr: 'الحوكمة والرقابة',
+      state: 'approved',
+    });
+    expect((await api(t.sultan).get(`/coding/register/${LTR(1)}`)).body).toMatchObject({
+      restricted: true,
+      title: '',
+      link: null,
+    });
+    // A Sales staff member reads both numbers; neither letter is his to open, so neither shows a title or a link, and the
+    // letter's own route still refuses him. The system admin, with no department, is still refused.
+    const staff = await api(t.reem).get('/coding/register');
+    expect(staff.status).toBe(200);
+    expect((staff.body.items as Row[]).map((r) => [r.code, r.restricted, r.title, r.link]).sort()).toEqual([
+      [LTR(1), true, '', null],
+      [LTR(2), true, '', null],
+    ]);
+    expect((await api(t.reem).get(`/governance/letters/${id2}`)).status).toBe(404);
     expect((await api(t.admin).get('/coding/register')).status).toBe(403);
 
     // The register refuses every write, whoever asks [POL-ADM-001 controls 1–4]: no manual number, no edit, no delete.

@@ -1,6 +1,7 @@
 export { IT_EXECUTIVE_GRANTS, IT_ROLES, IT_STAFF_GRANTS } from './roles';
 export { itRouter } from './routes';
-import { IT_KPIS } from '@eayni/shared';
+import { IT_CODING_DOCUMENT_TYPES, IT_KPIS } from '@eayni/shared';
+import { registerCodedDocumentAccess } from '../../core/coding';
 import { registerJob } from '../../core/jobs/registry';
 import { registerKpiDefinitions } from '../../core/kpi/registry';
 import { subscribe } from '../../core/outbox/service';
@@ -44,6 +45,9 @@ export function registerItModule(): void {
   registerRecordResolver('it_contract', resolveContract);
   // The search by number [DECISIONS §45 Q15–Q19].
   registerNumberLookup('it_contract', 'it', singleHit(resolveContract));
+  // «سجل الترميز» [DECISIONS §52 ز]: a vendor contract's number opens for the readers of the contracts' page (IT and the
+  // executive) — the page's own check; Finance reads the contract's files, not this page.
+  registerCodedDocumentAccess(IT_CODING_DOCUMENT_TYPES.contract, async (req) => itReach(req).reader);
   // One registry serves Finance's «المشروع أو العقد» and the tasks store's source (registerTaskSourceResolver is the same).
   registerRecordResolver('it_project', resolveProject);
   registerNumberLookup('it_project', 'it', singleHit(resolveProject));
