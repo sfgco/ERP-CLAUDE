@@ -6,6 +6,7 @@ import {
   quoteDecisionSchema,
   quoteResponseSchema,
   quoteSendSchema,
+  requireDiscountReason,
   riyadhDaySchema,
   updateQuoteSchema,
   type CreateQuoteInput,
@@ -29,7 +30,8 @@ quotesRouter.post(
   '/',
   requireAuth(),
   authorize('sales.quotes', 'create'),
-  validate(createQuoteSchema),
+  // DECISIONS §52 أ: a discount carries its reason (the service asks again, and on an edit or a submit).
+  validate(createQuoteSchema.superRefine(requireDiscountReason)),
   asyncHandler(async (req: AuthedRequest, res) => {
     res.status(201).json(await svc.createQuote(req, req.body as CreateQuoteInput));
   }),

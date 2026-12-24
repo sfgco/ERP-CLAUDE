@@ -44,6 +44,17 @@ import { SalesRequest } from './requests.model';
 import { transitionRequest } from './requests.service';
 import { requestBilling } from './billing';
 import { cancelDocumentCode, issueQuoteCode } from './coding';
+import {
+  assertExecutiveDecides,
+  discountApprovalLevel,
+  discountApprovalOf,
+  discountFacts,
+  discountNoticeAr,
+  discountReasonForNew,
+  discountReasonOnEdit,
+  discountView,
+  submitLevelFor,
+} from './quotes.discount';
 
 type QuoteHydrated = HydratedDocument<QuoteDoc>;
 const isManagerScope = (s: string) => s === 'department' || s === 'all';
@@ -127,6 +138,7 @@ export async function computeLines(lines: CreateQuoteInput['lines']) {
 /**
  * مصفوفة صلاحيات الخصم والاعتماد [SAL §7.2; DECISIONS §20 Q1/Q2/change 7]: limits come from `sales.discountLimitBp`;
  * while either limit is unset every discount needs the executive and the quote carries «حدود الخصم غير محددة».
+ * Amended by DECISIONS §52 أ (قرار المالك): any discount needs the executive, whatever the limits (`quotes.discount.ts`).
  */
 export async function approvalLevelFor(
   maxDiscountBp: number,
@@ -136,12 +148,8 @@ export async function approvalLevelFor(
     getSetting('sales.quoteApprovalMode'),
   ]);
   const limitsUnset = limits.rep === null || limits.manager === null;
-  if (maxDiscountBp === 0) return { level: mode === 'always' ? 'manager' : 'none', limitsUnset };
-  if (limitsUnset) return { level: 'executive', limitsUnset: true };
-  if (maxDiscountBp <= limits.rep!)
-    return { level: mode === 'always' ? 'manager' : 'none', limitsUnset: false };
-  if (maxDiscountBp <= limits.manager!) return { level: 'manager', limitsUnset: false };
-  return { level: 'executive', limitsUnset: false };
+  // DECISIONS §52 أ (قرار المالك): every discount, whatever its size, goes to the executive — the limits no longer lower it.
+  return { level: discountApprovalLevel(maxDiscountBp, mode), limitsUnset };
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -195,7 +203,15 @@ function seesInternal(req: AuthedRequest, q: QuoteDoc, eff: { scope: string }): 
     codes.includes('executive')
   );
 }
-const INTERNAL_KEYS = ['discountTotalHalalas', 'maxDiscountBp', 'approval', 'internalNotes'] as const;
+const INTERNAL_KEYS = [
+  'discountTotalHalalas',
+  'maxDiscountBp',
+  'approval',
+  'internalNotes',
+  // DECISIONS §52 أ: the discount's reason and its approval summary are as internal as the discount.
+  'discountReason',
+  'discountApproval',
+] as const;
 function serialize(
   req: AuthedRequest,
   q: QuoteDoc & { _id: unknown },
@@ -281,6 +297,8 @@ export async function createQuote(
   const computed = await computeLines(input.lines);
   const { level, limitsUnset } = await approvalLevelFor(computed.maxDiscountBp);
   const validityDays = input.validityDays ?? (await getSetting('sales.quoteValidityDays'));
+  // DECISIONS §52 أ: a discount carries its reason (a new version keeps its previous one's); none → 400.
+  const discountReason = await discountReasonForNew(computed, input.discountReason, opts.previousQuoteId);
   const actor = actorFrom(req);
   const departmentId = req.auth.user.departmentId ?? (await salesDepartmentId());
   const q = await withTransaction(async (session) => {
@@ -303,6 +321,7 @@ export async function createQuote(
           ...(opts.directSale ? { directSale: true } : {}),
           notesForCustomer: input.notesForCustomer,
           internalNotes: input.internalNotes,
+          ...(discountReason ? { discountReason } : {}),
           attachmentIds: input.attachmentIds,
         },
       ],
@@ -318,7 +337,7 @@ export async function createQuote(
           toState: 'draft',
           byUserId: actor.userId,
           byEmail: actor.email,
-          data: { maxDiscountBp: computed.maxDiscountBp, level },
+          data: { maxDiscountBp: computed.maxDiscountBp, level, discountReason },
         },
       ],
       { session, ordered: true },
@@ -329,7 +348,12 @@ export async function createQuote(
         action: 'create',
         resource: 'sales.quotes',
         resourceId: String(doc._id),
-        after: { number: doc.number, total: doc.totalHalalas, maxDiscountBp: computed.maxDiscountBp },
+        after: {
+          number: doc.number,
+          total: doc.totalHalalas,
+          maxDiscountBp: computed.maxDiscountBp,
+          discountReason,
+        },
       },
       session,
     );
@@ -368,6 +392,8 @@ export async function updateQuote(req: AuthedRequest, id: string, input: Partial
     if (input.requestId !== undefined) set.requestId = input.requestId;
   }
   const actor = actorFrom(req);
+  // DECISIONS §52 أ: a draft that keeps a discount keeps its reason (400 without one); no discount, no reason.
+  Object.assign(set, discountReasonOnEdit(q, set, input));
   await withTransaction(async (session) => {
     if (input.attachmentIds?.length)
       await claimAttachments(input.attachmentIds, 'quote', id, req.auth.user._id, session);
@@ -391,8 +417,12 @@ export async function updateQuote(req: AuthedRequest, id: string, input: Partial
         action: 'update',
         resource: 'sales.quotes',
         resourceId: id,
-        before: { total: q.totalHalalas, maxDiscountBp: q.maxDiscountBp },
-        after: { total: set.totalHalalas, maxDiscountBp: set.maxDiscountBp },
+        before: { total: q.totalHalalas, maxDiscountBp: q.maxDiscountBp, discountReason: q.discountReason },
+        after: {
+          total: set.totalHalalas,
+          maxDiscountBp: set.maxDiscountBp,
+          discountReason: set.discountReason,
+        },
       },
       session,
     );
@@ -465,6 +495,8 @@ export async function listQuotes(req: AuthedRequest, query: ListQuotesQuery) {
         ownerName: names.get(String(r.ownerUserId)) ?? '',
         customerName: customers.get(String(r.customerId))?.nameAr ?? '',
         customerNumber: customers.get(String(r.customerId))?.number,
+        // «الخصم والاعتماد» [DECISIONS §52 أ]: what the request page shows of each of its quotes, read from the quote.
+        discountApproval: discountApprovalOf(r),
       }),
     ),
     total,
@@ -532,6 +564,12 @@ export async function getQuote(req: AuthedRequest, id: string) {
     rejectionReasons,
     // R6 (Q14): what Finance has not entered yet of the seller's lines; the page names them above the document.
     sellerMissing: (await sellerForDocuments()).missing,
+    // «الخصم والاعتماد» [DECISIONS §52 أ]: the discount, its reason, who approved it and when — the executive alone decides.
+    ...discountView(
+      q,
+      codes,
+      events.map((e) => ({ ...e, byName: e.byUserId ? eventNames.get(String(e.byUserId)) : undefined })),
+    ),
   });
 }
 
@@ -633,6 +671,8 @@ export async function submitQuote(req: AuthedRequest, id: string) {
   const { limitsUnset } = matrix;
   let level = matrix.level;
   const escalationUnset = ['approval.escalatedFrom', 'approval.escalationReason', 'approval.approvedLevel'];
+  // DECISIONS §52 أ: a discount — even one priced before the rule — needs its reason and goes to the executive.
+  level = submitLevelFor(q, level);
   if (level === 'none') {
     await approveWithCode(
       q,
@@ -678,13 +718,14 @@ export async function submitQuote(req: AuthedRequest, id: string) {
     level,
     limitsUnset,
     maxDiscountBp: q.maxDiscountBp,
+    ...discountFacts(q),
     ...(escalatedFrom ? { escalatedFrom, escalationReason: 'author_is_only_approver' } : {}),
   });
   const approvers = (await approversFor(level, q)).filter((u) => !excluded.has(u));
   await notify({
     userIds: approvers,
     type: 'sales.quote.approval_requested',
-    bodyAr: `${q.number} — خصم ${((q.maxDiscountBp ?? 0) / 100).toFixed(1)}%${limitsUnset ? ' (حدود الخصم غير محددة)' : ''}${escalatedFrom ? ' — مُصعَّد إليك لأن مُعِدّ العرض هو المعتمد الوحيد في مستواه' : ''}`,
+    bodyAr: `${q.number} — خصم ${((q.maxDiscountBp ?? 0) / 100).toFixed(1)}%${discountNoticeAr(q)}${escalatedFrom ? ' — مُصعَّد إليك لأن مُعِدّ العرض هو المعتمد الوحيد في مستواه' : ''}`,
     link: `/sales/quotes/${q._id}`,
     data: { quoteId: id },
   });
@@ -708,6 +749,8 @@ export async function decideQuote(
   if (q.state !== 'pending_approval') throw conflict('العرض ليس بانتظار الاعتماد');
   const level = q.approval?.requiredLevel ?? 'none';
   const codes = req.auth.roleCodes;
+  // DECISIONS §52 أ: a discount is the executive's to approve or refuse, whatever level the quote was sent at.
+  assertExecutiveDecides(q, codes);
   const asManager =
     level === 'manager' &&
     codes.includes('sales_manager') &&
@@ -734,11 +777,15 @@ export async function decideQuote(
         'approval.note': note,
       },
       [],
-      { type: 'approved', note, data: { level, approvedLevel } },
+      { type: 'approved', note, data: { level, approvedLevel, ...discountFacts(q) } },
     );
   else {
     await moveState(q, 'pending_approval', 'draft', { 'approval.note': note });
-    await logAndAudit(q, 'approval_rejected', 'pending_approval', 'draft', req, note, { level, approvedLevel });
+    await logAndAudit(q, 'approval_rejected', 'pending_approval', 'draft', req, note, {
+      level,
+      approvedLevel,
+      ...discountFacts(q),
+    });
   }
   await notify({
     userIds: [String(q.ownerUserId)].filter((u) => u !== String(req.auth.user._id)),
@@ -761,7 +808,7 @@ export async function approvalsLog(
   const eff = await permissionOn(req, 'sales.quotes', 'view');
   if (!eff) throw forbidden();
   const quotes = await Quote.find(quoteListFilter(req, eff, {}))
-    .select('number customerId ownerUserId maxDiscountBp totalHalalas approval state')
+    .select('number customerId ownerUserId maxDiscountBp totalHalalas approval state discountReason')
     .lean();
   const byId = new Map(quotes.map((q) => [String(q._id), q]));
   const at: Record<string, Date> = {};
@@ -791,6 +838,8 @@ export async function approvalsLog(
         quoteNumber: q.number,
         customer: customers.get(String(q.customerId))?.nameAr ?? '',
         maxDiscountBp: q.maxDiscountBp ?? 0,
+        // DECISIONS §52 أ: the discount's reason beside the decision.
+        discountReason: q.discountReason ?? '',
         totalHalalas: q.totalHalalas,
         requiredLevel: data.level ?? q.approval?.requiredLevel ?? 'none',
         approvedLevel: data.approvedLevel ?? null,
@@ -1300,7 +1349,13 @@ export async function cancelQuote(req: AuthedRequest, id: string, reason: string
 export async function directSale(req: AuthedRequest, customerId: string, input: DirectSaleInput) {
   const created = (await createQuote(
     req,
-    { customerId, lines: input.lines, notesForCustomer: input.notesForCustomer, attachmentIds: [] },
+    {
+      customerId,
+      lines: input.lines,
+      notesForCustomer: input.notesForCustomer,
+      discountReason: input.discountReason,
+      attachmentIds: [],
+    },
     { directSale: true },
   )) as { _id: unknown };
   const id = String(created._id);

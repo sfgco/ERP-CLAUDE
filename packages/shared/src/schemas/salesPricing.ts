@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { contractClassificationSchema } from './salesCoding';
 import { calendarDaySchema, emailSchema, objectIdSchema, paginationSchema, riyadhDaySchema } from './common';
 import { SALES_SERVICE_TYPES } from './sales';
+import { discountReasonSchema } from './salesDiscount';
 
 /**
  * Pricing, quotes, orders, contracts and the invoice register [SAL §3 م2–م6, §6.3, §7]. Money is integer halalas,
@@ -93,6 +94,8 @@ export const createQuoteSchema = z.object({
   internalNotes: z.string().trim().max(2000).optional(),
   attachmentIds: z.array(objectIdSchema).max(20).default([]),
   contactId: objectIdSchema.optional(),
+  /** Internal: why the discount is asked; required with any discount, which only the executive approves [DECISIONS §52 أ]. */
+  discountReason: discountReasonSchema.optional(),
 });
 export type CreateQuoteInput = z.infer<typeof createQuoteSchema>;
 /**
@@ -104,6 +107,8 @@ export const directSaleSchema = z.object({
   lines: createQuoteSchema.shape.lines,
   notesForCustomer: z.string().trim().max(2000).optional(),
   note: z.string().trim().max(1000).optional(),
+  /** As on any quote: a discount carries its reason and waits for the executive [DECISIONS §52 أ]. */
+  discountReason: discountReasonSchema.optional(),
 });
 export type DirectSaleInput = z.infer<typeof directSaleSchema>;
 /**

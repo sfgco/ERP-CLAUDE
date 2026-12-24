@@ -447,6 +447,7 @@ export async function seedSales(): Promise<{ customers: number; leads: number }>
     requestId: String(csr._id),
     lines: [{ itemId: String(containerSale!._id), quantity: 50, discountPercentBp: 400 }],
     attachmentIds: [],
+    discountReason: 'كمية كبيرة لعميل منتظم (بيانات تجريبية)',
   } as never);
   await submitQuote(reemQuotes, String(quoteA._id)); // limits unset → pending the executive
   const quoteB = await createQuote(reemQuotes, {
