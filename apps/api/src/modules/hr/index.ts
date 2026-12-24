@@ -4,6 +4,7 @@ import { registerHrStaleSource } from './stale';
 import { registerSummarySource } from '../../core/insights/weeklySummary';
 import { weeklyFigures } from './dashboard.routes';
 import { registerTeamResolver } from '../../core/rbac/scope';
+import { registerEmployeeFileResolver } from '../../core/auth/service';
 import { registerExpiryRecipients } from '../../core/documents/service';
 import {
   registerRecordAccess,
@@ -70,6 +71,8 @@ export function registerHrModule(): void {
   registered = true;
 
   registerTeamResolver(teamUserIdsOf);
+  // QA HR-5: `/auth/me` tells the portal whether «ملفي» has a file behind it — the lookup `employeeOfUser` makes.
+  registerEmployeeFileResolver(async (userId) => !!(await Employee.exists({ userId, deletedAt: null })));
   registerHrApiAccess();
   // «الطلبات الواقفة» [DECISIONS §45 Q7, Q8; INSIGHTS_PLAN §3.5].
   registerHrStaleSource();

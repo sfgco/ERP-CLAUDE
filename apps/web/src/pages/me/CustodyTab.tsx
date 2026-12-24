@@ -4,6 +4,7 @@ import { get } from '@/lib/api';
 import { usePrefs } from '@/lib/preferences';
 import { Badge, Card, EmptyState, PageHeader, QueryError, Spinner } from '@/shared/ui';
 import { riyals } from '../hr/_h3a';
+import { NoEmployeeFile, useHasEmployeeFile } from './employeeFile';
 
 interface HrItem {
   _id: string;
@@ -38,10 +39,13 @@ interface FinItem {
 export function MyCustodyTab() {
   const { t } = useTranslation();
   const { formatDate } = usePrefs();
+  const hasFile = useHasEmployeeFile(); // QA HR-5
   const q = useQuery({
     queryKey: ['me', 'custody'],
     queryFn: () => get<{ items: HrItem[]; finance: FinItem[] }>('/hr/me/custody'),
+    enabled: hasFile,
   });
+  if (!hasFile) return <NoEmployeeFile title={t('nav.portal.tabs.custody')} />;
   return (
     <>
       <PageHeader title={t('nav.portal.tabs.custody')} subtitle={t('profile.custody.hint')} />

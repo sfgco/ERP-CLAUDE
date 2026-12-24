@@ -12,6 +12,7 @@ import { useToast } from '@/shared/ui/Toast';
 import { NewRequestDialog } from '../requests/NewRequestDialog';
 import { clock, dayStatusTone, hm, hours, useAttendancePolicy, type AttendanceDayRow, type DaysSummary, type PunchRow } from '../hr/_attendance';
 import { readLocation, sendPunch, type Verdict } from './punch';
+import { NoEmployeeFile, useHasEmployeeFile } from './employeeFile';
 
 interface Me {
   today: string;
@@ -35,7 +36,9 @@ export function AttendancePage() {
   const { formatDate } = usePrefs();
   const toast = useToast();
   const qc = useQueryClient();
-  const me = useQuery({ queryKey: ['attendance', 'me'], queryFn: () => get<Me>('/hr/attendance/me'), refetchInterval: 60_000 });
+  // QA HR-5: the punches belong to an employee file; without one the page asks nothing.
+  const hasFile = useHasEmployeeFile();
+  const me = useQuery({ queryKey: ['attendance', 'me'], queryFn: () => get<Me>('/hr/attendance/me'), refetchInterval: 60_000, enabled: hasFile });
   const policy = useAttendancePolicy();
   const [tick, setTick] = useState(() => new Date());
   useEffect(() => {
@@ -54,6 +57,7 @@ export function AttendancePage() {
       const from = range === 'month' ? `${today.slice(0, 7)}-01` : riyadhToday(new Date(Date.now() - 30 * 86_400_000));
       return get<{ items: AttendanceDayRow[]; summary: DaysSummary }>(`/hr/attendance/me/days?from=${from}&to=${today}`);
     },
+    enabled: hasFile,
   });
   const punch = useMutation({
     mutationFn: async (type: 'in' | 'out') => {
@@ -79,6 +83,7 @@ export function AttendancePage() {
   });
 
   const clockFmt = useMemo(() => new Intl.DateTimeFormat('ar-SA-u-nu-latn', { timeZone: 'Asia/Riyadh', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }), []);
+  if (!hasFile) return <NoEmployeeFile title={t('attendance.title')} />;
   if (me.isError) return <QueryError error={me.error} onRetry={() => me.refetch()} />;
   if (!me.data) return <Spinner />;
   const d = me.data;
