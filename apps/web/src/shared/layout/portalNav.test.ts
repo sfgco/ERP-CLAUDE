@@ -112,9 +112,34 @@ describe('the seven sections (DECISIONS §40 «The menu», Q29)', () => {
     // The grants without a file: there is nothing of mine to list (Q29).
     const noFile = ctx({ grants: own('hr.discipline:view', 'hr.custody:view'), employee: false });
     expect(tabs('profile', noFile)).toEqual(['/me/profile/security']);
-    // Payslips alone, without a file, still open «المالية».
+    // QA HR-5 (owner 2026-12-24): the payslips are the file's too — without one, «المالية» leaves the menu.
     expect(tabs('profile', ctx({ grants: own('hr.payslips:view'), employee: false }))).toEqual([
+      '/me/profile/security',
+    ]);
+  });
+
+  it('QA HR-5: an account with the employee grants but no employee file keeps only what needs no file', () => {
+    // The seeded system admin holds «employee» beside «system_admin», and has no file.
+    const admin = ctx({
+      grants: { ...EMPLOYEE, 'users:view': 'all', 'tickets:view': 'all', 'calendar:view': 'all' },
+      roles: ['system_admin', 'employee'],
+      employee: false,
+    });
+    // «طلباتي» stays for the tickets I opened; the data, finance, attendance, performance, warnings and custody leave.
+    expect(tabs('profile', admin)).toEqual(['/me/profile/requests', '/me/profile/security']);
+    expect(landingOf(sectionByKey('profile'), admin)).toBe('/me/profile/requests');
+    // Without the tickets grant, «طلباتي» has nothing either: an HR request and a resignation need the file.
+    const noTickets = Object.fromEntries(Object.entries(EMPLOYEE).filter(([k]) => k !== 'tickets:view'));
+    expect(tabs('profile', ctx({ grants: noTickets, employee: false }))).toEqual(['/me/profile/security']);
+    // The same grants with a file: every tab, as before.
+    expect(tabs('profile', { ...admin, employee: true })).toEqual([
+      '/me/profile/data',
       '/me/profile/finance',
+      '/me/profile/requests',
+      '/me/profile/attendance',
+      '/me/profile/performance',
+      '/me/profile/warnings',
+      '/me/profile/custody',
       '/me/profile/security',
     ]);
   });

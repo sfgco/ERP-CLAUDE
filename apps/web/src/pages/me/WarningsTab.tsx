@@ -22,6 +22,7 @@ import {
 import { useToast } from '@/shared/ui/Toast';
 import { disciplineTone, type DisciplinaryRow } from '../hr/_h3a';
 import { TAP } from '../_phone';
+import { NoEmployeeFile, useHasEmployeeFile } from './employeeFile';
 
 /**
  * «الإنذارات» [HR §3.7; Labor Law art. 72] (DECISIONS §40 Q13): the actions delivered to me, read-only except the two
@@ -33,9 +34,11 @@ export function MyWarningsTab() {
   const { formatDate } = usePrefs();
   const toast = useToast();
   const qc = useQueryClient();
+  const hasFile = useHasEmployeeFile(); // QA HR-5
   const q = useQuery({
     queryKey: ['discipline', 'me'],
     queryFn: () => get<{ items: DisciplinaryRow[] }>('/hr/discipline/me'),
+    enabled: hasFile,
   });
   const [appeal, setAppeal] = useState<{ id: string; note: string } | null>(null);
   const step = useMutation({
@@ -48,6 +51,7 @@ export function MyWarningsTab() {
     },
     onError: (e) => toast(errorMessage(e), 'error'),
   });
+  if (!hasFile) return <NoEmployeeFile title={t('nav.portal.tabs.warnings')} />;
   return (
     <>
       <PageHeader title={t('nav.portal.tabs.warnings')} subtitle={t('discipline.myTabHint')} />

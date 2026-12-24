@@ -25,6 +25,7 @@ import { TONE_BADGE, taskTone, type Task, type TeamMember } from './tasks/_data'
 import { eventStatusLabel } from './calendar/eventStatus';
 import { clock } from './hr/_attendance';
 import { readLocation, sendPunch } from './me/punch';
+import { useHasEmployeeFile } from './me/employeeFile';
 
 interface MyProfile {
   fullNameAr: string;
@@ -85,7 +86,15 @@ export function DashboardPage() {
   const [reportOpen, setReportOpen] = useState(false);
   // EP4 (DECISIONS §40 Q3): answering a report the executive asked for.
   const [answering, setAnswering] = useState<ReportRequestRow | null>(null);
-  const me = useQuery({ queryKey: ['me', 'profile'], queryFn: () => get<MyProfile>('/hr/me'), retry: false });
+  // QA HR-5: an account without an employee file (the system admin) is greeted by its account name, asks nothing of
+  // `/hr/me`, and has none of the quick actions that need a file (punch, «رفع طلب», «رفع تقرير»).
+  const hasFile = useHasEmployeeFile();
+  const me = useQuery({
+    queryKey: ['me', 'profile'],
+    queryFn: () => get<MyProfile>('/hr/me'),
+    retry: false,
+    enabled: hasFile,
+  });
   const p = me.data;
   const photo = useQuery({
     queryKey: ['files', 'url', p?.photoAttachmentId],
@@ -96,9 +105,9 @@ export function DashboardPage() {
   const now = new Date();
   const name = p?.fullNameAr ?? user?.displayNameAr ?? '';
   const role = p ? [p.labels.position, p.labels.department].filter(Boolean).join(' · ') : '';
-  const canPunch = can('hr.attendance', 'create');
-  const canRequest = can('hr.requests', 'create');
-  const canReport = can('hr.reports', 'create');
+  const canPunch = hasFile && can('hr.attendance', 'create');
+  const canRequest = hasFile && can('hr.requests', 'create');
+  const canReport = hasFile && can('hr.reports', 'create');
 
   return (
     <>

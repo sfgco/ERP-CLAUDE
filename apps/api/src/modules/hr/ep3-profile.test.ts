@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { Types } from 'mongoose';
-import { activateAccount, auth, loginAs, makeDepartment, makeUser, testApp } from '../../test/helpers';
+import {
+  activateAccount,
+  auth,
+  loginAs,
+  makeDepartment,
+  makeUser,
+  PASSWORD,
+  testApp,
+} from '../../test/helpers';
 import { setSetting } from '../../core/settings/service';
 import { SYSTEM_ACTOR } from '../../core/http/context';
 import { FinCustody } from '../finance/payments.model';
@@ -132,6 +140,39 @@ describe('EP3 «العهدة» — GET /hr/me/custody [HR §3.3; FIN §3; DECISI
   it('a user with the grant but no employee file gets 404, never an empty list that looks like «no custody»', async () => {
     const { hr } = await setup();
     expect((await api(hr).get('/hr/me/custody')).status).toBe(404);
+  });
+});
+
+describe('QA HR-5 — `/auth/me` says whether the account has an employee file [EP §4, §5; DECISIONS §40 Q29]', () => {
+  it('true for an employee HR registered, false for the system admin and any account without a file — by the same lookup the «ملفي» endpoints answer 404 by', async () => {
+    const { admin, hr, a } = await setup();
+    // The seeded admin holds «employee» beside «system_admin»: the grants alone say nothing about a file.
+    await makeUser('seeded.admin@eayni.local', [{ role: 'system_admin' }, { role: 'employee' }]);
+    const seeded = await loginAs('seeded.admin@eayni.local');
+    for (const [who, token, has] of [
+      ['employee', a.token, true],
+      ['hr (account only)', hr, false],
+      ['system admin', admin, false],
+      ['seeded admin', seeded, false],
+    ] as const) {
+      const meRes = await api(token).get('/auth/me');
+      expect(meRes.status, who).toBe(200);
+      expect(meRes.body.user.hasEmployeeFile, who).toBe(has);
+      // The server's own answers are unchanged: the file's endpoints answer 404 without one.
+      expect((await api(token).get('/hr/me')).status, who).toBe(has ? 200 : 404);
+      expect((await api(token).get('/hr/employees/me')).status, who).toBe(has ? 200 : 404);
+    }
+    // An account whose stored link names an employee that has no account link back is still without a file.
+    await makeUser('linked@eayni.local', [{ role: 'employee' }], { employeeId: new Types.ObjectId() });
+    const linked = await api(await loginAs('linked@eayni.local')).get('/auth/me');
+    expect(linked.body.user).toMatchObject({ hasEmployeeFile: false });
+    expect(linked.body.user.employeeId).toBeTruthy();
+    // The login answer carries it too.
+    const login = await request(testApp())
+      .post('/api/v1/auth/login')
+      .send({ email: 'a@eayni.local', password: PASSWORD });
+    expect(login.status).toBe(200);
+    expect(login.body.user.hasEmployeeFile).toBe(true);
   });
 });
 
