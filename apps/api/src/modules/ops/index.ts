@@ -16,6 +16,7 @@ import { canReadReportFiles, opsKpiMonth } from './monthlyReport';
 import { registerSummarySource } from '../../core/insights/weeklySummary';
 import { weeklyFigures } from './dashboard.service';
 import { arrivalHeatmap } from './reads';
+import { sweepClosedSourceVisits } from './sourceClosed';
 
 export { OPS_EXECUTIVE_GRANTS, OPS_ROLES } from './roles';
 
@@ -59,6 +60,8 @@ export function registerOpsModule(): void {
   registerJob('ops.visits.reminders', (now) => runVisitReminders(now), 'frequent');
   registerJob('ops.visits.late', (now) => runVisitLateAlerts(now), 'frequent');
   registerJob('ops.visits.migrate', () => migrateLegacyVisits(), 'daily');
+  // QA owner FLW-13 (DECISIONS §50): the daily net for a visit left open on a request already closed for Operations.
+  registerJob('ops.visits.closed_sources', () => sweepClosedSourceVisits(), 'daily');
   // O3 [OPS §2.3]: photos of containers and the supplier's receipt document; rentals past their period, told once.
   registerRecordAccess('ops_container', (req) => canReadContainerFiles(req));
   registerRecordAccess('ops_stock_receipt', (req) => canReadContainerFiles(req));

@@ -15,7 +15,8 @@ import {
 import { upload } from './test/salesFixtures';
 import { registerOpsSubscribers } from './modules/ops/events';
 import { rebuildJobs } from './modules/ops/jobs.service';
-import { OpsVehicleBooking, OpsVisit, OpsVisitEvent } from './modules/ops/model';
+import { OpsJob, OpsVehicleBooking, OpsVisit, OpsVisitEvent } from './modules/ops/model';
+import { sweepClosedSourceVisits } from './modules/ops/sourceClosed';
 import { SalesRequest } from './modules/sales/requests.model';
 import { SusInitiative } from './modules/sustainability/model';
 
@@ -522,5 +523,28 @@ describe('QA owner FLW-13 — a withdrawn or cancelled request takes its open vi
     expect(await notices(t.turki)).toEqual([]);
     // Still worked as usual: the field employee starts the pickup.
     expect((await act(t.fahad, pickup._id, { action: 'start', location: here })).status).toBe(200);
+  });
+
+  it('the daily net: a visit left open on a request the index already read as closed (closed before the rule) goes the same way, once [OPS §2.1, §2.4]', async () => {
+    const fx = await opsSetup();
+    const { t } = fx;
+    const ini = await initiativeAtOps(fx);
+    const v = await visit(fx, 'sus_initiative', ini.id, { type: 'collect', scheduledStart: inHours(5) });
+    // As before the rule: the initiative cancelled and the index closed, the visit left «مجدولة».
+    await SusInitiative.updateOne({ _id: ini.id }, { $set: { state: 'cancelled' } });
+    await OpsJob.updateOne(
+      { sourceType: 'sus_initiative', sourceId: ini.id },
+      { $set: { phase: 'closed', state: 'cancelled' } },
+    );
+    expect((await visitRow(v._id)).state).toBe('scheduled');
+    expect(await sweepClosedSourceVisits()).toEqual({ cancelled: 1 });
+    expect((await visitRow(v._id)).state).toBe('cancelled');
+    expect((await autoCancel(v._id)).events[0].cause).toMatchObject({
+      rule: 'FLW-13',
+      event: 'ops.visits.closed_sources',
+      sourceNumber: ini.number,
+    });
+    expect(await links(t.fahad)).toEqual([page(v._id)]);
+    expect(await sweepClosedSourceVisits()).toEqual({ cancelled: 0 });
   });
 });

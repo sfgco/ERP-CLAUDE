@@ -11,7 +11,7 @@ import { recordAudit } from '../../core/audit/service';
 import { SYSTEM_ACTOR } from '../../core/http/context';
 import { notify } from '../../core/notifications/service';
 import { withTransaction } from '../../db';
-import { OpsTeam, OpsVisit, OpsVisitEvent } from './model';
+import { OpsJob, OpsTeam, OpsVisit, OpsVisitEvent } from './model';
 import { recordFirstVisitOutcome } from './onTime';
 import { opsDeskUserIds } from './people';
 import type { OpsSourceClosure, OpsSourceRow } from './ports';
@@ -148,4 +148,22 @@ export async function cancelVisitsOfClosedSource(
     });
   }
   return cancelled;
+}
+
+/**
+ * The daily net of FLW-13: a visit still open on a request the index already reads as closed — closed before this rule, or
+ * whose closing event and reads were missed — goes the same way, on its request read fresh from its source.
+ */
+export async function sweepClosedSourceVisits(): Promise<{ cancelled: number }> {
+  const jobIds = await OpsVisit.distinct('jobId', { state: { $in: OPEN }, deletedAt: null });
+  if (!jobIds.length) return { cancelled: 0 };
+  const closed = await OpsJob.find({ _id: { $in: jobIds }, phase: 'closed' })
+    .select('sourceType sourceId')
+    .lean();
+  let cancelled = 0;
+  for (const j of closed) {
+    const [row] = await PORTS[j.sourceType].rows({ ids: [String(j.sourceId)] });
+    if (row) cancelled += await cancelVisitsOfClosedSource(row, { event: 'ops.visits.closed_sources' });
+  }
+  return { cancelled };
 }
