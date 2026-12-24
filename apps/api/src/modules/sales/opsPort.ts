@@ -67,7 +67,7 @@ const num = (v: unknown) => (typeof v === 'number' ? v : null);
  * and the named materials (Q14). The periodic contract is the request's own (SAL §7.4), its items without a price.
  * Returns the legacy free-text material keys it used, so the flat facts do not show them twice.
  */
-async function salesFactsOf(r: SalesRequestDoc & { _id: unknown; typeAr: string }): Promise<{ facts: OpsSalesFacts; usedKeys: string[] }> {
+async function salesFactsOf(r: SalesRequestDoc & { _id: Types.ObjectId; typeAr: string }): Promise<{ facts: OpsSalesFacts; usedKeys: string[] }> {
   const d = details(r);
   const [contract, names] = await Promise.all([
     SalesContract.findOne({ requestId: r._id, deletedAt: null, state: { $ne: 'draft' } })
@@ -212,7 +212,7 @@ export const salesOpsPort: OpsSourcePort = {
   },
   async detail(req, id): Promise<OpsSourceDetail> {
     const r = (await getRequest(req, id)) as unknown as SalesRequestDoc & {
-      _id: unknown;
+      _id: Types.ObjectId;
       typeAr: string;
       customerName?: string;
       ownerName: string;

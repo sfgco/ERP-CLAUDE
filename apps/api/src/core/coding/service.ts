@@ -322,7 +322,7 @@ export async function cancelCode(
   const after = await DocumentCode.findOneAndUpdate(
     { _id: before._id, state: 'approved' },
     { $set: { state: 'cancelled', cancelledAt: now, cancelledBy: by, cancelReason: why } },
-    { new: true, ...inSession(session) },
+    { returnDocument: 'after', ...inSession(session) },
   ).lean();
   if (!after) throw conflict(`الرقم ${before.code} تغيّرت حالته للتو؛ أعد المحاولة`);
   await event({ code: after.code, type: 'cancelled', at: now, by, reason: why }, session);
@@ -381,7 +381,7 @@ export async function issueAmendedCode(
   const superseded = await DocumentCode.findOneAndUpdate(
     { _id: original._id, state: 'approved' },
     { $set: { state: 'superseded', amendedBy: code, supersededAt: now } },
-    { new: true, ...inSession(session) },
+    { returnDocument: 'after', ...inSession(session) },
   ).lean();
   if (!superseded) throw conflict(`الرقم ${original.code} تغيّرت حالته للتو؛ أعد المحاولة`);
   const [created] = await DocumentCode.create(

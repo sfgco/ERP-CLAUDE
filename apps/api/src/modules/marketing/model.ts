@@ -1,4 +1,4 @@
-import { Schema, model, type InferSchemaType } from 'mongoose';
+import { Schema, model, type InferSchemaType, type Types } from 'mongoose';
 import {
   MKT_ACTUAL_SOURCES,
   MKT_ASSET_KINDS,
@@ -632,7 +632,7 @@ const campaignFileSchema = new Schema(
 // One file per campaign: a second upload is a new version of the same file (nothing in this slice removes a file).
 campaignFileSchema.index({ campaignId: 1 }, { unique: true });
 export type MktCampaignFileDoc = InferSchemaType<typeof campaignFileSchema> & {
-  _id: unknown;
+  _id: Types.ObjectId;
   createdAt?: Date;
   updatedAt?: Date;
 };
@@ -682,7 +682,7 @@ const teamFileSchema = new Schema(
 // One file per name on a shelf (and folder): a second upload under the same name is a new version of it.
 teamFileSchema.index({ kind: 1, folder: 1, nameKey: 1 }, { unique: true });
 export type MktTeamFileDoc = InferSchemaType<typeof teamFileSchema> & {
-  _id: unknown;
+  _id: Types.ObjectId;
   createdAt?: Date;
   updatedAt?: Date;
 };

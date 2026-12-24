@@ -28,7 +28,7 @@ import { nextNumber } from '../../core/numbering/service';
 import { resolveRecord } from '../../core/records/resolvers';
 import { riyadhDate } from '../../core/dates/businessDays';
 import { applyTransition, availableTransitions, getWorkflow, initWorkflow } from '../../core/workflow/engine';
-import { withTransaction } from '../../db';
+import { withTransaction, type FieldsOf } from '../../db';
 import { departmentSideUserIds } from '../finance/access';
 import { assertFinanceStep, requiredApproval } from '../finance/authority';
 import { activeCostCentres } from '../finance/lists.service';
@@ -364,7 +364,7 @@ export async function createRequest(req: AuthedRequest, input: PrcRequestInput) 
           requesterUserId: req.auth.user._id,
           requesterName: req.auth.user.displayNameAr,
           attachmentIds: input.attachmentIds ?? [],
-          ...(await initWorkflow(def, now)),
+          ...(await initWorkflow<FieldsOf<typeof PrcRequest>['state']>(def, now)),
         },
       ],
       { session },

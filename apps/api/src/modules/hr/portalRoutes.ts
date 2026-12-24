@@ -27,12 +27,13 @@ import { openTicketCounts } from '../tickets/service';
 import { custodiesHeldBy } from '../finance/reads';
 import { HrRequest } from './requests.model';
 import { OPEN_TASK_STATUSES, type RoleAssignment } from '@eayni/shared';
-import { withTransaction } from '../../db';
+import { isPresent, withTransaction } from '../../db';
 import { decrypt, encrypt } from '../../core/auth/crypto';
 import { Branch, Department, Position, Site, Unit } from '../../core/org/model';
 import { Contract, Custody, Employee } from './model';
 import { ProfileChangeRequest } from './profileChanges.model';
 import { ON_DUTY_STATUSES, employeeOfUser, hrUserIds, serializeEmployee, updateEmployee } from './service';
+import type { Types } from 'mongoose';
 
 export const portalRouter = Router();
 
@@ -228,7 +229,7 @@ portalRouter.post(
     const pcr = await ProfileChangeRequest.findOneAndUpdate(
       { _id: req.params.id, employeeId: e._id, state: 'pending' },
       { $set: { state: 'cancelled', decidedAt: new Date() } },
-      { new: true },
+      { returnDocument: 'after' },
     );
     if (!pcr) throw conflict('الطلب غير موجود أو تم البت فيه');
     await recordAudit(actorFrom(req), {
@@ -419,8 +420,8 @@ async function teamPopulation(req: AuthedRequest) {
 const TEAM_FIELDS =
   'fullNameAr employeeNumber positionId departmentId directManagerId status secondment workEmail mobile userId';
 type TeamDoc = {
-  _id: unknown;
-  userId?: unknown;
+  _id: Types.ObjectId;
+  userId?: Types.ObjectId | null;
   fullNameAr: string;
   employeeNumber: string;
   positionId?: unknown;
@@ -444,7 +445,7 @@ type TeamDoc = {
  * assignee list of a board that assigns across the organisation never carries them [DECISIONS §35 BD-r (a); §34 b].
  */
 async function teamRows(reports: TeamDoc[], meId: unknown, personal: boolean) {
-  const userIds = reports.map((r) => r.userId).filter(Boolean);
+  const userIds = reports.map((r) => r.userId).filter(isPresent);
   const now = new Date();
   const [taskDocs, requestDocs] = await Promise.all([
     Task.find({ assigneeId: { $in: userIds }, deletedAt: null, status: { $in: [...OPEN_TASK_STATUSES] } })
@@ -457,7 +458,7 @@ async function teamRows(reports: TeamDoc[], meId: unknown, personal: boolean) {
       : [],
   ]);
   // Away until (follow-up 3): secondment end, or the end of the latest approved leave that is still running.
-  const onLeave = reports.filter((r) => r.status === 'on_leave').map((r) => r.userId).filter(Boolean);
+  const onLeave = reports.filter((r) => r.status === 'on_leave').map((r) => r.userId).filter(isPresent);
   const leaves = onLeave.length
     ? await HrRequest.find({
         requesterUserId: { $in: onLeave },
@@ -626,7 +627,7 @@ async function decide(req: AuthedRequest, approve: boolean) {
           decisionReason: reason,
         },
       },
-      { new: true, session },
+      { returnDocument: 'after', session },
     );
     if (!won) throw conflict('تم البت في هذا الطلب من مستخدم آخر، حدّث الصفحة');
     if (approve && won.type === 'bank' && won.payload?.ibanEnc) {

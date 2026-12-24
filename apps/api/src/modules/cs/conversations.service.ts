@@ -27,7 +27,7 @@ import { publish } from '../../core/outbox/service';
 import { getSetting } from '../../core/settings/service';
 import { createTask, lookupAssignee } from '../../core/tasks/service';
 import { applyTransition, availableTransitions, getWorkflow } from '../../core/workflow/engine';
-import { withTransaction } from '../../db';
+import { withTransaction, type Id } from '../../db';
 import { csCustomerBase, csCustomerCards, csCustomersByPhone, csPhoneDigits, csSearchCustomers } from '../crm/service';
 import { OID, csAgents, csDepartmentId, csManagerUserIds, dayEnd, dayStart, eventsOf, logEvent, perm, isWide, userNames } from './access';
 import { addWorkingMinutes, deadlines, loadClock, workingMinutesBetween } from './clock';
@@ -206,9 +206,9 @@ async function previousOf(id: string | null | undefined, type: string, customerI
 interface NewConversation {
   input: CreateCsConversationInput;
   actor: Actor;
-  byUserId?: unknown;
+  byUserId?: Id;
   byName: string;
-  assigneeUserId?: unknown;
+  assigneeUserId?: Id;
   external?: { adapter: string; threadId: string };
 }
 async function insertConversation(n: NewConversation, session?: ClientSession) {
@@ -275,7 +275,7 @@ export async function createConversation(req: AuthedRequest, input: CreateCsConv
 // ------------------------------------------------------------------------------------------------
 // Reading
 // ------------------------------------------------------------------------------------------------
-export async function messagesOf(conversationId: unknown) {
+export async function messagesOf(conversationId: Id) {
   const rows = await CsMessage.find({ conversationId }).sort({ occurredAt: 1, at: 1 }).lean();
   return rows.map((m) => ({
     _id: String(m._id),

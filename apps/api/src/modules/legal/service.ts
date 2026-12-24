@@ -65,9 +65,10 @@ export async function requirePlace(req: AuthedRequest): Promise<LegalReach> {
   if (!hasLegalPlace(r)) throw forbidden(await noPlaceMessage(r));
   return r;
 }
-export async function requireSender(req: AuthedRequest): Promise<LegalReach> {
+const sends = (r: LegalReach): r is LegalReach & { senderDepartmentId: string } => !!r.senderDepartmentId;
+export async function requireSender(req: AuthedRequest): Promise<LegalReach & { senderDepartmentId: string }> {
   const r = await legalReach(req);
-  if (r.senderDepartmentId) return r;
+  if (sends(r)) return r;
   throw forbidden(await cannotSendMessage(r));
 }
 /** Why the caller may not send (also shown on «طلب قانوني جديد» instead of the form). */
@@ -133,7 +134,7 @@ const MAIL_EVENT: Record<LegalDeliveryResult['delivery'], string> = { sent: 'mai
  */
 export async function mailRepresentative(
   req: AuthedRequest,
-  doc: LegalRequestDoc & { _id: unknown },
+  doc: LegalRequestDoc & { _id: Types.ObjectId },
   kind: Extract<LegalMessageKind, 'request' | 'resend' | 'send_again'>,
   changeNote?: string,
 ): Promise<LegalDeliveryResult> {
@@ -261,7 +262,7 @@ function circleFilter(r: LegalReach): Record<string, unknown> {
   return { $or: [{ requesterUserId: r.userId }, ...(r.managedDepartmentIds.length ? [{ departmentId: { $in: r.managedDepartmentIds } }] : [])] };
 }
 
-export function rowOf(d: LegalRequestDoc & { _id: unknown }, deptNames: Map<string, string>) {
+export function rowOf(d: LegalRequestDoc & { _id: Types.ObjectId }, deptNames: Map<string, string>) {
   return {
     _id: String(d._id),
     number: d.number,
@@ -351,7 +352,7 @@ export function actionsOf(r: LegalReach, d: { state: string; replyCount?: number
   };
 }
 
-export async function requestView(r: LegalReach, d: LegalRequestDoc & { _id: unknown }) {
+export async function requestView(r: LegalReach, d: LegalRequestDoc & { _id: Types.ObjectId }) {
   const [names, versions, messages, events] = await Promise.all([
     departmentNames([d.departmentId]),
     LegalVersion.find({ requestId: d._id }).sort({ version: -1 }).lean(),

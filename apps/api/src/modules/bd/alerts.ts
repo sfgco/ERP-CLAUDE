@@ -14,6 +14,8 @@ import { approvedSupplierInvoicesHalalas } from '../finance/reads';
 import { lateInitiatives } from '../sustainability/reads';
 import { bdUserIds, requireReader } from './access';
 import { BdAlert } from './model';
+import type { Id } from '../../db';
+import type { Types } from 'mongoose';
 
 /**
  * «التنبيهات الذكية» [BD §5; plan §13; DECISIONS §35 Q27–Q33]: the daily job `bd.smartAlerts` reads each rule's figure from
@@ -22,7 +24,7 @@ import { BdAlert } from './model';
  * once per rule, period and scope (the register's unique index) and the alert stays in the register (Q28). Sales revenue
  * below target and late IT projects reach BD through Governance's own alerts (port P4).
  */
-type Hit = { rule: BdAlertRule; period: string; scope: string; scopeLabel?: string; departmentId?: unknown; value: number | null; threshold: number | null; unit: string; messageAr: string; link: string };
+type Hit = { rule: BdAlertRule; period: string; scope: string; scopeLabel?: string; departmentId?: Id; value: number | null; threshold: number | null; unit: string; messageAr: string; link: string };
 const pct = (bp: number) => `${(bp / 100).toLocaleString('ar-SA', { maximumFractionDigits: 1 })}٪`;
 const sar = (h: number) => `${(h / 100).toLocaleString('ar-SA', { maximumFractionDigits: 2 })} ر.س`;
 const rise = (cur: number, prev: number) => (prev > 0 ? Math.round(((cur - prev) / prev) * 10_000) : null);
@@ -85,7 +87,7 @@ async function evaluate(now: Date): Promise<Hit[]> {
     const depts = await Department.find({ deletedAt: null }).select('nameAr').lean();
     const name = new Map(depts.map((d) => [String(d._id), d.nameAr]));
     if (s.onTimeMin !== null) {
-      const rows = await Task.aggregate<{ _id: unknown; due: number; onTime: number }>([
+      const rows = await Task.aggregate<{ _id: Types.ObjectId; due: number; onTime: number }>([
         { $match: { deletedAt: null, status: { $ne: 'cancelled' }, departmentId: { $ne: null }, dueAt: { $gte: new Date(`${month.from}T00:00:00+03:00`), $lte: new Date(`${month.to}T23:59:59.999+03:00`) } } },
         { $group: { _id: '$departmentId', due: { $sum: 1 }, onTime: { $sum: { $cond: [{ $and: [{ $eq: ['$status', 'done'] }, { $lte: ['$completedAt', '$dueAt'] }] }, 1, 0] } } } },
       ]);

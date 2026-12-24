@@ -2,6 +2,7 @@ import type { ClientSession } from 'mongoose';
 import { badRequest } from '../http/errors';
 import { isSensitiveOwnerType } from '../access/registry';
 import { Attachment } from './model';
+import type { Id } from '../../db';
 
 /**
  * Attach uploaded files to the record that owns them (security review A3). Only files the actor
@@ -12,7 +13,7 @@ export async function claimAttachments(
   attachmentIds: readonly unknown[],
   ownerType: string,
   ownerId: string,
-  uploadedBy: unknown,
+  uploadedBy: Id | undefined,
   session?: ClientSession,
 ): Promise<void> {
   const ids = [...new Set(attachmentIds.map(String))];

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Types, type FilterQuery } from 'mongoose';
+import { Types, type QueryFilter } from 'mongoose';
 import { COLLECTION_STATE_AR, INVOICE_DOC_TYPE_AR, INVOICE_NOTE_STATE_AR, invoiceNoteState, type InvoiceNoteState, INVOICE_ISSUER_AR, INVOICE_SOURCE_AR, INVOICE_STATUS_AR, PAYMENT_METHOD_AR, PRICE_UNITS, PRICE_UNIT_AR, VAT_RATE_BP, ZATCA_STATE_AR, type InvoiceDocType, type InvoiceIssuer, type InvoiceSource, type InvoiceStatus, type PriceUnit } from '@eayni/shared';
 import { badRequest, conflict, forbidden, notFound } from '../../core/http/errors';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
@@ -37,7 +37,7 @@ const isFinance = (req: AuthedRequest) =>
 export function scopeFilter(
   req: AuthedRequest,
   eff: { scope: string; departmentIds: string[] },
-): FilterQuery<unknown> {
+): QueryFilter<unknown> {
   if (eff.scope === 'all') return {};
   if (eff.scope === 'department')
     return {
@@ -568,8 +568,8 @@ export interface ListInvoicesQuery {
  * `filter.salesOwnerUserId = …` on a filter built from an own scope replaced the scope's key of the same name, so a
  * Sales representative who put a colleague's id in the address read that colleague's invoices [SAL §15; FIN §12].
  */
-function andAlso(filter: FilterQuery<unknown>, cond: FilterQuery<unknown>): void {
-  filter.$and = [...((filter.$and as FilterQuery<unknown>[] | undefined) ?? []), cond];
+function andAlso(filter: QueryFilter<unknown>, cond: QueryFilter<unknown>): void {
+  filter.$and = [...((filter.$and as QueryFilter<unknown>[] | undefined) ?? []), cond];
 }
 /**
  * The invoice list filter, shared by the list and the Sales dashboard so a card's number is exactly the list it opens
@@ -580,11 +580,11 @@ export function invoiceListFilter(
   eff: { scope: string; departmentIds: string[] },
   query: Partial<ListInvoicesQuery>,
   now = new Date(),
-): FilterQuery<unknown> {
+): QueryFilter<unknown> {
   // Issued records only, unless Finance asks for its drafts (F5, Q2): every card, KPI and report reads this filter.
   const finance = isFinance(req);
   const notes = query.docType === 'note' || query.docType === 'credit_note' || query.docType === 'debit_note';
-  const filter: FilterQuery<unknown> = { deletedAt: null, ...(query.status && finance ? { status: query.status } : ISSUED), ...scopeFilter(req, eff) };
+  const filter: QueryFilter<unknown> = { deletedAt: null, ...(query.status && finance ? { status: query.status } : ISSUED), ...scopeFilter(req, eff) };
   // «الإشعارات الدائنة والمدينة» (walk point 1): Finance sees every note in every state, or one state; others, issued ones.
   if (notes && finance && !query.status) {
     delete filter.status;
@@ -674,7 +674,7 @@ export async function collectedInvoiceFacts(
   to: Date,
   query: { ownerUserId?: string; serviceType?: string } = {},
 ) {
-  const filter: FilterQuery<unknown> = {
+  const filter: QueryFilter<unknown> = {
     ...invoiceListFilter(req, eff, { ownerUserId: query.ownerUserId, collectionState: 'collected' }),
     'payments.paidAt': { $gte: from, $lt: to },
   };

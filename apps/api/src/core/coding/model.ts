@@ -45,30 +45,29 @@ export function freeze(
 ): void {
   const hit = (path: string) =>
     fields.some((f) => path === f || path.startsWith(`${f}.`) || f.startsWith(`${path}.`));
-  schema.pre('save', function (next) {
-    if (this.isNew) return next();
-    if (opts.noUpdates) return next(new Error(`${what}: سجل لا يُعدَّل بعد إدراجه`));
+  // mongoose 9 hooks have no `next()`: a hook refuses by throwing (DECISIONS §48).
+  schema.pre('save', function () {
+    if (this.isNew) return;
+    if (opts.noUpdates) throw new Error(`${what}: سجل لا يُعدَّل بعد إدراجه`);
     const changed = fields.filter((f) => this.isModified(f));
-    if (changed.length) return next(new Error(`${what}: لا يُعدَّل ${changed.join('، ')} بعد صدوره`));
-    next();
+    if (changed.length) throw new Error(`${what}: لا يُعدَّل ${changed.join('، ')} بعد صدوره`);
   });
   schema.pre(
     ['updateOne', 'updateMany', 'findOneAndUpdate', 'replaceOne', 'findOneAndReplace'],
     { document: false, query: true },
-    function (next) {
+    function () {
       const options = this.getOptions() as { overwriteImmutable?: boolean };
       const { paths, replacement } = targetedPaths(this.getUpdate());
       if (opts.noUpdates && (paths.length || replacement))
-        return next(new Error(`${what}: سجل لا يُعدَّل بعد إدراجه`));
+        throw new Error(`${what}: سجل لا يُعدَّل بعد إدراجه`);
       if (replacement || options.overwriteImmutable)
-        return next(new Error(`${what}: لا يُستبدل السجل ولا تُتجاوز حمايته`));
+        throw new Error(`${what}: لا يُستبدل السجل ولا تُتجاوز حمايته`);
       const bad = paths.filter((p) => p === '*' || hit(p));
-      if (bad.length) return next(new Error(`${what}: لا يُعدَّل ${bad.join('، ')} بعد صدوره`));
-      next();
+      if (bad.length) throw new Error(`${what}: لا يُعدَّل ${bad.join('، ')} بعد صدوره`);
     },
   );
-  schema.pre('bulkWrite', function (next) {
-    next(new Error(`${what}: لا تُكتب السجلات دفعة واحدة`));
+  schema.pre('bulkWrite', function () {
+    throw new Error(`${what}: لا تُكتب السجلات دفعة واحدة`);
   });
 }
 

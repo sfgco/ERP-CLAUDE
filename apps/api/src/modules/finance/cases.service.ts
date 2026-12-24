@@ -1,4 +1,4 @@
-import type { ClientSession } from 'mongoose';
+import type { ClientSession, Types } from 'mongoose';
 import {
   FIN_APPROVER_ROLE_AR,
   FIN_CASE_KIND_AR,
@@ -27,7 +27,7 @@ import { notify } from '../../core/notifications/service';
 import { Department } from '../../core/org/model';
 import { Party } from '../../core/parties/model';
 import { getSetting } from '../../core/settings/service';
-import { withTransaction } from '../../db';
+import { withTransaction, type Id } from '../../db';
 import { executiveUserIds, finReach, financeUserIds, hasRole, type FinReach } from './access';
 import { assertFinanceStep, requiredApproval, type AuthorityAnswer } from './authority';
 import { FinCase, FinCaseEvent, FinCompletion, FinSyncState, type FinCaseDoc } from './cases.model';
@@ -45,7 +45,7 @@ import { invoicesAwaitingMyApproval } from './invoiceDrafts.service';
  * over the department requests and the thin stages of Sales, Marketing and HR; the state, number and log stay on the
  * source. Finance's own data — the verified figures, the classification, the approval steps — lives on `finCases`.
  */
-type Case = FinCaseDoc & { _id: unknown; createdAt: Date; updatedAt: Date };
+type Case = FinCaseDoc & { _id: Types.ObjectId; createdAt: Date; updatedAt: Date };
 const REVIEW_STATES: FinRequestState[] = ['sent', 'under_review'];
 const OPEN_STATES: FinRequestState[] = ['sent', 'under_review', 'needs_completion', 'awaiting_approval'];
 /** Flags Finance computes on its own file; the rest are mirrored from the source. */
@@ -61,7 +61,7 @@ function assertReader(r: FinReach) {
   if (!r.reader) throw forbidden('وارد المالية لموظفي المالية ومديرها والإدارة التنفيذية');
 }
 
-export async function logCaseEvent(req: AuthedRequest | null, caseId: unknown, type: string, extra: { note?: string; data?: unknown } = {}, session?: ClientSession): Promise<void> {
+export async function logCaseEvent(req: AuthedRequest | null, caseId: Id, type: string, extra: { note?: string; data?: unknown } = {}, session?: ClientSession): Promise<void> {
   await FinCaseEvent.create([{ caseId, type, byUserId: req?.auth.user._id, byName: req?.auth.user.displayNameAr ?? 'النظام', at: new Date(), note: extra.note ?? '', data: extra.data }], { session });
 }
 

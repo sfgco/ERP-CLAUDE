@@ -12,7 +12,7 @@ import { recordAudit } from '../../core/audit/service';
 import { getSetting } from '../../core/settings/service';
 import { Party } from '../../core/parties/model';
 import { addPartnerRole, ensurePartnerParty } from '../../core/parties/service';
-import { withTransaction } from '../../db';
+import { withTransaction, type Id } from '../../db';
 import { OID, perm, stageRelations, wide } from './access';
 import { SusDestruction, SusEntity, SusEvent, SusInitiative } from './model';
 import { saveMaterials } from '../ops/weights/materials';
@@ -22,12 +22,12 @@ import { aggregateReceipts, receiptExists } from '../ops/weights/receipts';
 
 export async function logEvent(
   req: AuthedRequest | null,
-  e: { recordType: string; recordId: unknown; type: string; from?: string; to?: string; note?: string; fields?: string[]; scheduledAt?: Date },
+  e: { recordType: string; recordId: Id; type: string; from?: string; to?: string; note?: string; fields?: string[]; scheduledAt?: Date },
   session?: ClientSession,
 ): Promise<void> {
   await SusEvent.create([{ ...e, byUserId: req?.auth.user._id, byName: req?.auth.user.displayNameAr ?? 'النظام', at: new Date() }], { session });
 }
-export const eventsOf = async (recordType: string, id: unknown) =>
+export const eventsOf = async (recordType: string, id: Id) =>
   (await SusEvent.find({ recordType, recordId: id }).sort({ at: 1 }).lean()).map((e) => ({ _id: String(e._id), type: e.type, from: e.from ?? null, to: e.to ?? null, note: e.note ?? '', fields: e.fields ?? [], scheduledAt: e.scheduledAt ?? null, byName: e.byName ?? '', at: e.at }));
 
 export async function assertListValue(key: 'sustainability.sectors' | 'sustainability.regions', value: string | undefined, path: string) {
@@ -280,7 +280,7 @@ export async function sustainabilityMeta(req: AuthedRequest) {
 }
 
 export async function sustainabilityHome(req: AuthedRequest) {
-  const open = { $nin: ['cancelled', 'done'] };
+  const open = { $nin: ['cancelled', 'done'] as const };
   const [openInitiatives, atOps, rejected, openDestruction, entities, doneThisYear] = await Promise.all([
     SusInitiative.countDocuments({ deletedAt: null, state: open }),
     SusInitiative.countDocuments({ deletedAt: null, holder: 'ops', state: open }),

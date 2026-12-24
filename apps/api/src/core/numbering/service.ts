@@ -17,7 +17,7 @@ export async function nextNumber(
   const doc = await Counter.findOneAndUpdate(
     { key },
     { $inc: { seq: 1 } },
-    { upsert: true, new: true, session: session ?? null },
+    { upsert: true, returnDocument: 'after', session: session ?? null },
   ).lean();
   const seq = doc!.seq;
   return `${key}-${String(seq).padStart(5, '0')}`;
@@ -31,7 +31,7 @@ export async function nextSequence(key: string, session?: ClientSession): Promis
   const doc = await Counter.findOneAndUpdate(
     { key },
     { $inc: { seq: 1 } },
-    { upsert: true, new: true, session: session ?? null },
+    { upsert: true, returnDocument: 'after', session: session ?? null },
   ).lean();
   return doc!.seq;
 }

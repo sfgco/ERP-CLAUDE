@@ -1,8 +1,9 @@
-import type { ClientSession, FilterQuery } from 'mongoose';
+import type { ClientSession, QueryFilter, Types } from 'mongoose';
 import {
   TIMEZONE,
   type AttendanceDayStatus,
   type AttendanceRules,
+  type ExceptionScope,
   type GeoPoint,
   type LocationPolicy,
   type ManualPunchInput,
@@ -32,6 +33,7 @@ import {
   type ShiftDoc,
 } from './attendance.model';
 import { ON_DUTY_STATUSES } from './service';
+import type { Id } from '../../db';
 
 const DAY_MS = 86_400_000;
 const MIN_MS = 60_000;
@@ -180,7 +182,7 @@ export async function attendanceDayOf(employee: EmployeeDoc, at: Date): Promise<
   return today;
 }
 
-export async function activeException(employeeId: unknown, day: string) {
+export async function activeException(employeeId: Id, day: string) {
   return AttendanceException.findOne({ employeeId, fromDay: { $lte: day }, toDay: { $gte: day } })
     .sort({ createdAt: -1 })
     .lean();
@@ -236,7 +238,7 @@ export async function punchForEmployee(employee: EmployeeDoc, input: PunchInput,
     : [];
   const verdict = evaluateLocation(input.location, sites as SiteLite[], policy, defaultRadius);
   const flags: string[] = [];
-  let exceptionId: unknown;
+  let exceptionId: Types.ObjectId | undefined;
   if (verdict.reason === 'no_site') flags.push('no_site');
   else if (verdict.reason === 'ok') {
     /* inside the fence */
@@ -297,13 +299,13 @@ export async function punchForEmployee(employee: EmployeeDoc, input: PunchInput,
 }
 
 /** Last punch of the day that is not superseded by a correction. */
-async function lastEffectivePunch(employeeId: unknown, day: string) {
+async function lastEffectivePunch(employeeId: Id, day: string) {
   const punches = await effectivePunches(employeeId, day);
   return punches[punches.length - 1];
 }
 
 /** The day's punches minus the ones a `wrong_time` correction replaced, oldest first. */
-export async function effectivePunches(employeeId: unknown, day: string): Promise<AttendancePunchDoc[]> {
+export async function effectivePunches(employeeId: Id, day: string): Promise<AttendancePunchDoc[]> {
   const all = await AttendancePunch.find({ employeeId, day }).sort({ at: 1 });
   const superseded = new Set(all.filter((p) => p.supersedesPunchId).map((p) => String(p.supersedesPunchId)));
   return all.filter((p) => !superseded.has(String(p._id)));
@@ -338,7 +340,7 @@ export async function manualPunch(input: ManualPunchInput, actor: Actor): Promis
   return { punch, day: dayDoc, verdict: { reason: 'no_site', within: null }, duplicate: false };
 }
 
-export async function isLocked(employeeId: unknown, day: string): Promise<boolean> {
+export async function isLocked(employeeId: Id, day: string): Promise<boolean> {
   return !!(await AttendanceDay.exists({ employeeId, day, lockedByPayrollRunId: { $ne: null } }));
 }
 
@@ -371,7 +373,7 @@ async function computeCtx(): Promise<ComputeCtx> {
 
 const APPROVED = { $or: [{ state: 'approved' }, { state: 'closed', 'decision.outcome': 'approved' }] };
 /** Approved leave covering a Riyadh day (details dates are UTC midnights of Riyadh days). */
-export async function approvedLeaveOn(employeeId: unknown, day: string) {
+export async function approvedLeaveOn(employeeId: Id, day: string) {
   const start = dayTime(day, '00:00');
   const end = dayTime(day, '23:59');
   return HrRequest.findOne({
@@ -390,7 +392,7 @@ export async function approvedLeaveOn(employeeId: unknown, day: string) {
       return riyadhDate(d.startDate) <= day && riyadhDate(d.endDate) >= day ? r : null;
     });
 }
-async function approvedPermissionsOn(employeeId: unknown, day: string) {
+async function approvedPermissionsOn(employeeId: Id, day: string) {
   const rows = await HrRequest.find({
     employeeId,
     type: 'permission',
@@ -405,7 +407,7 @@ async function approvedPermissionsOn(employeeId: unknown, day: string) {
     .filter((d) => riyadhDate(d.date) === day)
     .map((d) => ({ start: dayTime(day, d.startTime), end: dayTime(day, d.endTime) }));
 }
-async function approvedOvertimeOn(employeeId: unknown, day: string) {
+async function approvedOvertimeOn(employeeId: Id, day: string) {
   const r = await HrRequest.findOne({ employeeId, type: 'overtime', deletedAt: null, ...APPROVED, 'details.day': day })
     .select('details')
     .lean();
@@ -552,7 +554,7 @@ export async function computeDay(employee: EmployeeDoc, day: string, now = new D
   const update = { $set: row, $inc: { version: 1 } };
   const doc = await AttendanceDay.findOneAndUpdate({ employeeId: employee._id, day }, update, {
     upsert: true,
-    new: true,
+    returnDocument: 'after',
     setDefaultsOnInsert: true,
   });
   return doc!;
@@ -705,7 +707,7 @@ export async function validateAttendanceRequest(
  * remote work → a remote exception for its days; overtime → the day is recomputed. Leave is handled by leave.service.
  */
 export async function applyApprovedRequest(
-  request: { _id: unknown; type: string; details: Details; employeeId: unknown },
+  request: { _id: Id; type: string; details: Details; employeeId: Id },
   actor: Actor,
   session: ClientSession | undefined,
   now = new Date(),
@@ -716,7 +718,7 @@ export async function applyApprovedRequest(
     const day = d.day as string;
     const kind = d.kind as string;
     let type: PunchType = kind === 'missing_out' ? 'out' : 'in';
-    let supersedes: unknown;
+    let supersedes: Types.ObjectId | undefined;
     if (kind === 'wrong_time') {
       const old = await AttendancePunch.findById(d.punchId).session(session ?? null);
       if (!old) throw badRequest('البصمة الأصلية غير موجودة');
@@ -735,7 +737,7 @@ export async function applyApprovedRequest(
           correctionRequestId: request._id,
           supersedesPunchId: supersedes,
           byUserId: actor.userId,
-          reason: d.reason,
+          reason: d.reason as string | undefined,
           flags: ['correction'],
         },
       ],
@@ -747,14 +749,14 @@ export async function applyApprovedRequest(
       [
         {
           employeeId: request.employeeId,
-          fromDay: d.from,
-          toDay: d.to,
-          scope: d.scope,
-          siteId: d.siteId ?? undefined,
+          fromDay: d.from as string,
+          toDay: d.to as string,
+          scope: d.scope as ExceptionScope,
+          siteId: (d.siteId as string | null | undefined) ?? undefined,
           requestId: request._id,
           requestType: 'geofence_exception',
           approvedBy: actor.userId,
-          reason: d.reason,
+          reason: d.reason as string | undefined,
         },
       ],
       { session },
@@ -773,7 +775,7 @@ export async function applyApprovedRequest(
           requestId: request._id,
           requestType: 'remote_work',
           approvedBy: actor.userId,
-          reason: d.reason,
+          reason: d.reason as string | undefined,
         },
       ],
       { session },
@@ -816,7 +818,7 @@ export interface DaysFilter {
   departmentId?: string;
   branchId?: string;
 }
-export function daysQuery(f: DaysFilter): FilterQuery<unknown> {
+export function daysQuery(f: DaysFilter): QueryFilter<unknown> {
   const q: Record<string, unknown> = {};
   if (f.employeeIds) q.employeeId = { $in: f.employeeIds };
   if (f.from || f.to) q.day = { ...(f.from ? { $gte: f.from } : {}), ...(f.to ? { $lte: f.to } : {}) };

@@ -94,7 +94,7 @@ export async function sampleUpload(key: string, name: string, title: string, upl
 async function ensureDepartments(): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   for (const [code, nameAr] of Object.entries(LEGAL_DEMO_DEPARTMENTS_AR)) {
-    const d = await Department.findOneAndUpdate({ code }, { $setOnInsert: { code, nameAr, active: true } }, { upsert: true, new: true });
+    const d = await Department.findOneAndUpdate({ code }, { $setOnInsert: { code, nameAr, active: true } }, { upsert: true, returnDocument: 'after' });
     out.set(code, String(d._id));
   }
   for (const code of ['hr', 'finance']) {

@@ -1,4 +1,4 @@
-import type { ClientSession, FilterQuery } from 'mongoose';
+import type { ClientSession, QueryFilter } from 'mongoose';
 import {
   DEFAULT_HR_REQUEST_ROUTES,
   HR_REQUEST_DETAIL_SCHEMAS,
@@ -405,7 +405,7 @@ export async function transition(
         updated = await HrRequest.findOneAndUpdate(
           { _id: request._id, state: fromState },
           { $set: set },
-          { new: true, session },
+          { returnDocument: 'after', session },
         );
         return !!updated;
       },
@@ -539,7 +539,7 @@ export async function availableActions(user: UserDoc, request: HrRequestDoc): Pr
 }
 
 /** Visibility: own requests, requests waiting for me as direct manager, or role scope (HR/Finance/executive see all). */
-export async function visibilityFilter(user: UserDoc, authz: Authz): Promise<FilterQuery<unknown>> {
+export async function visibilityFilter(user: UserDoc, authz: Authz): Promise<QueryFilter<unknown>> {
   if (authz.scope === 'all') return {};
   const own = [{ requesterUserId: user._id }, { directManagerUserId: user._id }];
   if (authz.scope === 'department') return { $or: [...own, { departmentId: { $in: authz.departmentIds } }] };

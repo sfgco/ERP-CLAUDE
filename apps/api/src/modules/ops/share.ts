@@ -30,7 +30,7 @@ export async function financeMayReadSource(req: AuthedRequest, sourceId: string)
  */
 export async function transferWeightsForShare(customerId: unknown): Promise<{ rows: TransferWeightRow[]; totalKg: number }> {
   if (!/^[0-9a-f]{24}$/i.test(String(customerId ?? ''))) return { rows: [], totalKg: 0 };
-  const match = { customerId: new Types.ObjectId(String(customerId)), sourceType: 'cs_transfer', supersededById: null };
+  const match = { customerId: new Types.ObjectId(String(customerId)), sourceType: 'cs_transfer' as const, supersededById: null };
   const [rows, total, names] = await Promise.all([
     WeightReceipt.find(match).sort({ receivedOn: -1, at: -1 }).limit(50).lean(),
     // The total is of every row, not only of the 50 listed.

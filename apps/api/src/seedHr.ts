@@ -342,7 +342,7 @@ export async function seedHr(
     const u = await Unit.findOneAndUpdate(
       { departmentId: depts.get(depCode), nameAr },
       { $setOnInsert: { departmentId: depts.get(depCode), nameAr, active: true } },
-      { upsert: true, new: true },
+      { upsert: true, returnDocument: 'after' },
     );
     units[code] = String(u!._id);
   }
@@ -353,7 +353,7 @@ export async function seedHr(
     const p = await Position.findOneAndUpdate(
       { titleAr: r.position },
       { $setOnInsert: { code, titleAr: r.position, departmentId: depts.get(r.dept), active: true } },
-      { upsert: true, new: true },
+      { upsert: true, returnDocument: 'after' },
     );
     positions.set(r.position, String(p!._id));
   }

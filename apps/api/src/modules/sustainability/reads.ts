@@ -4,7 +4,7 @@ import { SusInitiative } from './model';
  * Sustainability's read functions for other modules [CLAUDE.md «Architecture»: never Sustainability's models]. Read by
  * Business Development's smart alerts [BD §5 «التنمية المستدامة — تأخر تنفيذ المبادرات»].
  */
-const FINISHED = ['done', 'cancelled', 'ops_rejected'];
+const FINISHED = ['done', 'cancelled', 'ops_rejected'] as const;
 
 /** Initiatives whose visit day is more than `graceDays` behind `today` and that are not finished. Number and name only. */
 export async function lateInitiatives(today: string, graceDays: number, cap = 500): Promise<{ _id: unknown; number: string; nameAr: string; visitDate: string }[]> {

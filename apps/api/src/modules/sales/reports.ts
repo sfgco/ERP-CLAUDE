@@ -1,4 +1,4 @@
-import type { FilterQuery } from 'mongoose';
+import type { QueryFilter } from 'mongoose';
 import {
   COLLECTION_STATE_AR,
   CUSTOMER_CLASSIFICATION_AR,
@@ -497,7 +497,7 @@ const REPORTS: ReportDef[] = [
       const q: Record<string, unknown> = { ownerUserId: c.f.ownerUserId };
       if (seg === 'new') Object.assign(q, { createdFrom: c.f.from, createdTo: c.f.to });
       if (seg === 'active') q.status = 'active';
-      const filter: FilterQuery<unknown> = customerListFilter(
+      const filter: QueryFilter<unknown> = customerListFilter(
         c.req.auth.user,
         authzOf('crm.customers', eff),
         q as never,

@@ -27,7 +27,7 @@ async function ensureManager(password: (email: string) => string): Promise<numbe
   const dept = await Department.findOneAndUpdate(
     { code: BD_DEPARTMENT_CODE },
     { $setOnInsert: { code: BD_DEPARTMENT_CODE, nameAr: DEPARTMENT_NAMES_AR.business_development, active: true } },
-    { upsert: true, new: true },
+    { upsert: true, returnDocument: 'after' },
   );
   const email = 'nawaf@eayni.local';
   if (await Employee.exists({ workEmail: email })) return 0;

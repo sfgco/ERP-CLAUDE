@@ -6,6 +6,7 @@ import { publish } from '../../core/outbox/service';
 import { riyadhDate } from '../../core/dates/businessDays';
 import { logPrcEvent } from './access';
 import { PrcOrder, PrcReceipt, type PrcOrderDoc, type PrcReceiptDoc } from './orders.model';
+import type { Id } from '../../db';
 
 /**
  * What the rest of the module and other modules read of an order [PRC §5; plan §3.5, §3.6, §4.2]: the quantities summed
@@ -59,7 +60,7 @@ export function stateOf(o: Pick<Doc, 'lines' | 'supplyState' | 'inSupplyAt'>, ro
   if (rows.some((r) => r.kind === 'receipt')) return 'partially_received';
   return o.inSupplyAt ? 'in_supply' : 'awaiting_supply';
 }
-export async function rowsOf(orderId: unknown, session?: ClientSession): Promise<Row[]> {
+export async function rowsOf(orderId: Id, session?: ClientSession): Promise<Row[]> {
   return (await PrcReceipt.find({ orderId }).sort({ seq: 1 }).session(session ?? null).lean()) as unknown as Row[];
 }
 

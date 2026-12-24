@@ -14,7 +14,7 @@ import {
   type TargetSource,
   type TargetStatus,
 } from '@eayni/shared';
-import type { FilterQuery } from 'mongoose';
+import type { QueryFilter } from 'mongoose';
 import { withTransaction } from '../../db';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { forbidden, notFound } from '../../core/http/errors';
@@ -65,7 +65,7 @@ export const GOV_TARGETS_DESK: TargetsDesk = {
 };
 
 /** Who reads a target: the desk's members and the executive all of them; a department manager his department's. */
-function circle(r: GovReach): FilterQuery<unknown> | null {
+function circle(r: GovReach): QueryFilter<unknown> | null {
   if (display(r)) return null;
   return { departmentId: { $in: r.managedDepartmentIds } };
 }
@@ -277,7 +277,7 @@ export async function changeGovTarget(req: AuthedRequest, id: string, input: Tar
 
 export async function listGovTargets(req: AuthedRequest, q: TargetListQuery, desk: TargetsDesk = GOV_TARGETS_DESK) {
   const r = requireTargetsReader(req, desk);
-  const filter: FilterQuery<unknown> = { withdrawn: { $ne: true } };
+  const filter: QueryFilter<unknown> = { withdrawn: { $ne: true } };
   const c = circle(r);
   if (c) Object.assign(filter, c);
   if (q.mine) filter.departmentId = { $in: r.managedDepartmentIds };

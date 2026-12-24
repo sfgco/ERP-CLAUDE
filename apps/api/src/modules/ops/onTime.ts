@@ -1,7 +1,8 @@
-import type { ClientSession } from 'mongoose';
+import type { ClientSession, Types } from 'mongoose';
 import { getSetting } from '../../core/settings/service';
 import { dayEnd, riyadhDay } from './access';
 import { OpsJob, OpsVisit } from './model';
+import type { Id } from '../../db';
 
 /**
  * «الطلبات المنفذة في الوقت» [OPS §5; DECISIONS §44 Q21, Q22 — «مؤقت حتى اعتماد المالك»]. A request is on time when its
@@ -14,15 +15,15 @@ import { OpsJob, OpsVisit } from './model';
  *    (`ops.lateGraceHours`) when the owner sets it; a first visit «لم تتم» or «ملغاة» was not.
  */
 interface JobForFacts {
-  _id: unknown;
+  _id: Types.ObjectId;
   scheduleDueAt?: Date | null;
-  onTime?: { firstVisitId?: unknown } | null;
+  onTime?: { firstVisitId?: Id | null } | null;
 }
 
 /** Called when a visit is created, inside its transaction. Writes nothing when the request had a visit before. */
 export async function recordFirstVisit(
   job: JobForFacts,
-  visit: { _id: unknown; number: string; scheduledStart: Date },
+  visit: { _id: Types.ObjectId; number: string; scheduledStart: Date },
   now: Date,
   session?: ClientSession,
 ): Promise<void> {
@@ -52,7 +53,7 @@ export async function recordFirstVisit(
 
 /** Called when a visit becomes «تمت», «لم تتم» or «ملغاة». Only the request's first visit counts, and only once. */
 export async function recordFirstVisitOutcome(
-  visit: { _id: unknown; jobId: unknown },
+  visit: { _id: Types.ObjectId; jobId: Types.ObjectId },
   to: string,
   at: Date,
 ): Promise<void> {

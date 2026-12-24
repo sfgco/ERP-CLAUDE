@@ -41,7 +41,7 @@ const TYPE = OPS_CODING_DOCUMENT_TYPES.monthlyReport;
 const ISSUER = 'الإصدار النهائي للتقرير الشهري لمدير التشغيل';
 const link = (id: string) => `/ops/monthly-report?issued=${id}`;
 
-type Row = OpsIssuedReportDoc & { _id: unknown };
+type Row = OpsIssuedReportDoc & { _id: Types.ObjectId };
 
 /** A row as the list and the page read it — never the snapshot (the page asks for it by id). */
 function view(r: Row) {
@@ -286,7 +286,7 @@ export async function amendMonthlyReport(
       const superseded = await OpsIssuedReport.findOneAndUpdate(
         { _id: original._id, state: 'issued' },
         { $set: { state: 'superseded', supersededAt: now, amendedById: newId } },
-        { new: true, session },
+        { returnDocument: 'after', session },
       ).lean();
       if (!superseded) throw conflict('تغيّرت حالة التقرير للتو؛ حدّث الصفحة');
       const code = await issueAmendedCode(
@@ -376,7 +376,7 @@ export async function cancelMonthlyReport(
           cancelReason: input.reason,
         },
       },
-      { new: true, session },
+      { returnDocument: 'after', session },
     ).lean();
     if (!after) throw conflict('تغيّرت حالة التقرير للتو؛ حدّث الصفحة');
     await cancelCode(

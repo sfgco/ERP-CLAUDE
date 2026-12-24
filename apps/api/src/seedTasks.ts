@@ -31,7 +31,7 @@ export async function seedTasks(samplePassword: string | ((email: string) => str
           active: true,
         },
       },
-      { upsert: true, new: true },
+      { upsert: true, returnDocument: 'after' },
     );
     const { employee } = await createEmployee(
       {

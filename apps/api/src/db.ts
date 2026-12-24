@@ -1,6 +1,26 @@
-import mongoose from 'mongoose';
+import mongoose, { type InferSchemaType, type QueryFilter, type Types } from 'mongoose';
 import { env, isProd } from './config';
 import { logger } from './logger';
+
+/**
+ * A record's id as a query or a new row takes it: the ObjectId itself or its 24-character text (mongoose casts the text
+ * on an ObjectId path). mongoose 9 types a filter's and a new row's ObjectId paths this way (`ObjectIdQueryTypeCasting`),
+ * where mongoose 8 took anything — DECISIONS §48.
+ */
+export type Id = Types.ObjectId | string;
+
+/**
+ * A model's fields as its schema declares them (an enum field is the union of its values), for a helper that writes or
+ * filters a model's rows with values it receives: mongoose 9 checks them against the schema — DECISIONS §48.
+ */
+export type FieldsOf<M extends { schema: unknown }> = InferSchemaType<M['schema']>;
+/** A filter on a model's rows, kept in a constant or built in pieces (`const OPEN: FilterOf<typeof Task> = …`). */
+export type FilterOf<M extends { schema: unknown }> = QueryFilter<FieldsOf<M>>;
+/**
+ * `ids.filter(isPresent)` keeps what `ids.filter(Boolean)` keeps of a list of ids (an id is never `''` or `0`), and tells
+ * the compiler the nulls are gone — a filter's `$in` takes ids, not `null` (DECISIONS §48).
+ */
+export const isPresent = <T>(v: T | null | undefined): v is T => v !== null && v !== undefined;
 
 /**
  * One cached connection per process (CLAUDE.md "Serverless rules": connect once outside the handler,

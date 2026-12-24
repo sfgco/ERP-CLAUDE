@@ -17,7 +17,7 @@ import { notify } from '../../core/notifications/service';
 import { getSetting } from '../../core/settings/service';
 import { User } from '../../core/auth/model';
 import { Branch, Site } from '../../core/org/model';
-import { withTransaction } from '../../db';
+import { withTransaction, type Id } from '../../db';
 import { OID, opsReach, userNames } from './access';
 import { OpsContainer, OpsJob, OpsVehicle, OpsVehicleBooking, OpsVehicleEvent, OpsVisit } from './model';
 
@@ -180,7 +180,7 @@ export async function cancelBooking(req: AuthedRequest, id: string, reason?: str
   return getVehicle(req, String(b.vehicleId));
 }
 /** The booking of a visit follows it: started with the visit, finished when it ends. */
-export async function followVisitBooking(visitId: unknown, state: 'in_progress' | 'finished' | 'cancelled', session?: ClientSession) {
+export async function followVisitBooking(visitId: Id, state: 'in_progress' | 'finished' | 'cancelled', session?: ClientSession) {
   await OpsVehicleBooking.updateOne({ visitId, state: { $in: LIVE } }, { $set: { state } }, { session });
 }
 

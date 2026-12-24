@@ -55,7 +55,7 @@ export async function resendRequest(req: AuthedRequest, id: string, input: Legal
           searchText: `${doc.searchText ?? ''} ${searchTextOf([input.title, input.details, typeOther])}`.slice(0, 200_000),
         },
       },
-      { new: true, ...opts },
+      { returnDocument: 'after', ...opts },
     );
     if (!moved) throw conflict('تغيّر الطلب للتو؛ حدّث الصفحة');
     await claimAttachments(fresh, 'legal_request', String(doc._id), r.userId, session ?? undefined);

@@ -42,7 +42,7 @@ import type { CalendarItem } from '../../core/calendar/sources';
 import { canAccessRecord, canOpenRecordPage } from '../../core/access/registry';
 import { Department } from '../../core/org/model';
 import type { WorkItem } from '../../core/tasks/service';
-import { withTransaction } from '../../db';
+import { withTransaction, type Id } from '../../db';
 import { assertScheduleEntryOfRequest, contractScheduleForRequest, markScheduleDoneByVisit } from '../sales/contracts.service';
 import { initiativeHasPhoto, onReceipt } from '../sustainability/weightsPort';
 import { OID, assertDesk, dayEnd, dayStart, opsReach, riyadhDay, userNames } from './access';
@@ -116,7 +116,7 @@ async function scopeFilter(req: AuthedRequest): Promise<Record<string, unknown>>
   return { $or: [{ assigneeUserIds: me }, ...(teams.length ? [{ teamId: { $in: teams } }] : [])] };
 }
 
-async function logVisit(req: AuthedRequest | null, e: { visitId: unknown; type: string; from?: string; to?: string; note?: string; previousStart?: Date; scheduledStart?: Date }, session?: ClientSession) {
+async function logVisit(req: AuthedRequest | null, e: { visitId: Id; type: string; from?: string; to?: string; note?: string; previousStart?: Date; scheduledStart?: Date }, session?: ClientSession) {
   await OpsVisitEvent.create([{ ...e, byUserId: req?.auth.user._id, byName: req?.auth.user.displayNameAr ?? 'النظام', at: new Date() }], { session });
 }
 /** A resend after a dropped connection records once (Q7). Returns false when the key was used already. */
@@ -1188,7 +1188,7 @@ export async function migrateLegacyVisits(): Promise<{ created: number }> {
   let created = 0;
   const jobs = await OpsJob.find({}).lean();
   for (const job of jobs) {
-    const legacy: { start: Date; type: OpsVisitType; eventId?: unknown; field?: string; assignee?: unknown }[] = [];
+    const legacy: { start: Date; type: OpsVisitType; eventId?: Types.ObjectId; field?: string; assignee?: Types.ObjectId | null }[] = [];
     if (job.sourceType === 'sales_request') {
       const events = await CalendarEvent.find({ deletedAt: null, 'link.type': 'sales_request', 'link.id': String(job.sourceId), type: 'visit' }).lean();
       for (const ev of events) legacy.push({ start: ev.startAt, type: /سحب/.test(ev.title) ? 'collect' : job.serviceType === 'scrap' ? 'inspect' : job.serviceType === 'containerRental' || job.serviceType === 'containerSale' ? 'deliver' : 'collect', eventId: ev._id });

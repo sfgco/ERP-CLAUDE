@@ -22,7 +22,7 @@ import {
   type GovPriority,
   type GovRecipientKind,
 } from '@eayni/shared';
-import { Types, type FilterQuery } from 'mongoose';
+import { Types, type QueryFilter } from 'mongoose';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { recordAudit } from '../../core/audit/service';
 import { riyadhDate } from '../../core/dates/businessDays';
@@ -73,7 +73,7 @@ async function collect(q: GovLogQuery, now = new Date()): Promise<LogRow[]> {
   const rows: LogRow[] = [];
 
   if (want('task')) {
-    const f: FilterQuery<unknown> = { ...text() };
+    const f: QueryFilter<unknown> = { ...text() };
     if (q.departmentId) f.departmentId = q.departmentId;
     if (q.userId) f['assignees.userId'] = q.userId;
     if (w) f.assignedAt = w;
@@ -102,7 +102,7 @@ async function collect(q: GovLogQuery, now = new Date()): Promise<LogRow[]> {
     }
   }
   if (want('notice') && !q.late) {
-    const f: FilterQuery<unknown> = { ...text() };
+    const f: QueryFilter<unknown> = { ...text() };
     if (q.departmentId) f.recipientDepartmentIds = q.departmentId;
     if (q.userId) f.deliveredUserIds = q.userId;
     if (w) f.sentAt = w;
@@ -129,7 +129,7 @@ async function collect(q: GovLogQuery, now = new Date()): Promise<LogRow[]> {
       });
   }
   if (want('note') || want('action')) {
-    const f: FilterQuery<unknown> = { ...text() };
+    const f: QueryFilter<unknown> = { ...text() };
     if (q.departmentId) f.departmentId = q.departmentId;
     const notes = await GovNote.find(f).sort({ createdAt: -1 }).limit(CAP).lean();
     for (const n of notes) {

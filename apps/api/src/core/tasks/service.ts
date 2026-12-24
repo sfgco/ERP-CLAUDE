@@ -1,4 +1,4 @@
-import type { ClientSession, FilterQuery } from 'mongoose';
+import type { ClientSession, QueryFilter, Types } from 'mongoose';
 import { OPEN_TASK_STATUSES, type CreateTaskInput, type ModuleTaskSourceType, type TaskSourceType, type TaskStatus } from '@eayni/shared';
 import { badRequest, conflict, forbidden, notFound } from '../http/errors';
 import { SYSTEM_ACTOR, actorFrom, type Actor, type AuthedRequest } from '../http/context';
@@ -13,7 +13,7 @@ import { registerRecordResolver, resolveRecord } from '../records/resolvers';
 import { registerNumberLookup, singleHit } from '../records/numberSearch';
 import { registerCalendarSource } from '../calendar/sources';
 import { claimAttachments } from '../files/service';
-import { withTransaction } from '../../db';
+import { withTransaction, type FieldsOf, type Id } from '../../db';
 import type { RoleAssignment } from '@eayni/shared';
 import { Task, TaskEvent, type TaskDoc } from './model';
 
@@ -118,14 +118,14 @@ function assertDepartmentManaged(req: AuthedRequest, departmentId: string): void
 }
 
 async function logEvent(
-  task: TaskDoc & { _id: unknown },
-  type: string,
+  task: TaskDoc & { _id: Types.ObjectId },
+  type: FieldsOf<typeof TaskEvent>['type'],
   actor: Actor,
   data: Partial<{
     fromStatus: string;
     toStatus: string;
-    fromAssigneeId: unknown;
-    toAssigneeId: unknown;
+    fromAssigneeId: Id | null;
+    toAssigneeId: Id | null;
     note: string;
   }> = {},
 ) {
@@ -213,14 +213,14 @@ export async function createTask(req: AuthedRequest, body: CreateTaskInput) {
 /** Append an event inside the same transaction as the record change. */
 async function logEventIn(
   session: ClientSession | undefined,
-  taskId: unknown,
-  type: string,
+  taskId: Id,
+  type: FieldsOf<typeof TaskEvent>['type'],
   actor: Actor,
   data: Partial<{
     fromStatus: string;
     toStatus: string;
-    fromAssigneeId: unknown;
-    toAssigneeId: unknown;
+    fromAssigneeId: Id | null;
+    toAssigneeId: Id | null;
     note: string;
   }> = {},
 ) {
@@ -261,7 +261,7 @@ export async function assignTask(
         status: { $in: [...OPEN_TASK_STATUSES] },
       },
       { $set: set },
-      { new: true, session },
+      { returnDocument: 'after', session },
     );
     if (!doc) throw conflict(CONFLICT_MSG);
     await logEventIn(session, doc._id, previous ? 'reassigned' : 'assigned', actor, {
@@ -328,7 +328,7 @@ export async function changeStatus(
   if (!(OPEN_TASK_STATUSES as readonly string[]).includes(from) && next !== 'in_progress')
     throw badRequest('المهمة مغلقة');
   let to: TaskStatus = next;
-  let event = 'status_changed';
+  let event: FieldsOf<typeof TaskEvent>['type'] = 'status_changed';
   if (next === 'done' && isAssignee && !isAssigner) {
     to = 'waiting_review';
     event = 'review_requested';
@@ -346,7 +346,7 @@ export async function changeStatus(
     const doc = await Task.findOneAndUpdate(
       { _id: task._id, deletedAt: null, status: from },
       { $set: set },
-      { new: true, session },
+      { returnDocument: 'after', session },
     );
     if (!doc) throw conflict(CONFLICT_MSG);
     await logEventIn(session, doc._id, next === 'cancelled' ? 'cancelled' : event, actor, {
@@ -399,7 +399,7 @@ export async function reviewTask(
     const doc = await Task.findOneAndUpdate(
       { _id: task._id, deletedAt: null, status: 'waiting_review' },
       { $set: set },
-      { new: true, session },
+      { returnDocument: 'after', session },
     );
     if (!doc) throw conflict(CONFLICT_MSG);
     await logEventIn(session, doc._id, approve ? 'approved' : 'returned', actor, {
@@ -437,13 +437,13 @@ export async function reviewTask(
  * missing date before every date, so the two parts are read one after the other and the page is cut across them.
  */
 export async function listByUrgency(
-  filter: FilterQuery<TaskDoc>,
+  filter: QueryFilter<TaskDoc>,
   page: number,
   limit: number,
 ): Promise<[TaskDoc[], number]> {
   // A due-date condition already leaves the undated tasks out.
-  const dated: FilterQuery<TaskDoc> = filter.dueAt ? filter : { ...filter, dueAt: { $ne: null } };
-  const undated: FilterQuery<TaskDoc> | null = filter.dueAt ? null : { ...filter, dueAt: null };
+  const dated: QueryFilter<TaskDoc> = filter.dueAt ? filter : { ...filter, dueAt: { $ne: null } };
+  const undated: QueryFilter<TaskDoc> | null = filter.dueAt ? null : { ...filter, dueAt: null };
   const skip = (page - 1) * limit;
   const [datedCount, undatedCount] = await Promise.all([
     Task.countDocuments(dated),
@@ -467,7 +467,7 @@ export async function listByUrgency(
 /** Open / late counts per assignee inside the caller's scope (workload view, EP §16). */
 export async function workload(req: AuthedRequest, departmentId?: string, now = new Date()) {
   const scope = await scopeFilter(req.authz!, String(req.auth.user._id), TASK_SCOPE_FIELDS);
-  const match: FilterQuery<unknown> = { deletedAt: null, status: { $in: [...OPEN_TASK_STATUSES] }, ...scope };
+  const match: QueryFilter<unknown> = { deletedAt: null, status: { $in: [...OPEN_TASK_STATUSES] }, ...scope };
   if (departmentId) match.departmentId = departmentId;
   const tasks = await Task.find(match).select('assigneeId status dueAt').lean();
   return summarizeWorkload(tasks, now);
@@ -481,7 +481,7 @@ export async function workload(req: AuthedRequest, departmentId?: string, now = 
  */
 export async function taskCountsFor(
   req: AuthedRequest,
-  cond: FilterQuery<TaskDoc>,
+  cond: QueryFilter<TaskDoc>,
   now = new Date(),
 ): Promise<{ open: number; late: number } | null> {
   const user = req.auth.user;
@@ -503,10 +503,10 @@ export async function taskCountsFor(
     ...scope,
     ...cond,
     status: { $in: [...OPEN_TASK_STATUSES] },
-  } as FilterQuery<TaskDoc>;
+  } as QueryFilter<TaskDoc>;
   const [openCount, late] = await Promise.all([
     Task.countDocuments(open),
-    Task.countDocuments({ ...open, dueAt: { $lt: now } } as FilterQuery<TaskDoc>),
+    Task.countDocuments({ ...open, dueAt: { $lt: now } } as QueryFilter<TaskDoc>),
   ]);
   return { open: openCount, late };
 }
