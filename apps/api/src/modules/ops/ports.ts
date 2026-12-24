@@ -115,7 +115,7 @@ export interface OpsSourcePort {
   /** Apply one Operations action; refuses anything that is not an Operations action. */
   act(req: AuthedRequest, id: string, input: { action: string; reason?: string; note?: string; values: Record<string, unknown> }): Promise<void>;
   /** Optional: record what an inspection visit found in the source's own log (Sales scrap assessments). */
-  recordFindings?(req: AuthedRequest, id: string, f: { visitAt: Date; result: string; estimatedWeightKg?: number; categories?: string[]; nextAction?: string }): Promise<void>;
+  recordFindings?(req: AuthedRequest, id: string, f: { visitAt: Date; result: string; estimatedWeightKg?: number; categories?: string[]; nextAction?: string; visitNumber: string }): Promise<void>;
   /**
    * Optional: the source's own follow-up tasks on the record, raised and marked from Operations' request page through the
    * source's service and its checks (Sales scrap, SAL §5.6; DECISIONS §44 Q38 (c)). Read with `detail` (`extra`).

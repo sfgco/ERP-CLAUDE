@@ -60,6 +60,7 @@ import { DEFAULT_QUOTE_REJECTION_REASONS } from './schemas/salesPricing';
 import {
   DEFAULT_APPRAISAL_POLICY,
   DEFAULT_DISCIPLINE_POLICY,
+  appraisalHrWeightsSchema,
   appraisalPolicySchema,
   disciplinePolicySchema,
 } from './schemas/performance';
@@ -406,6 +407,16 @@ export const SETTING_DEFINITIONS = {
     schema: z.array(z.string()),
     default: ['hr', 'executive'], // DECISIONS §10
   }),
+  'news.toastSeconds': def({
+    key: 'news.toastSeconds',
+    labelAr: 'مدة ظهور تنبيه الخبر الجديد أعلى الصفحة (ثوانٍ)',
+    // [EP §12.3.5, §15.9; DECISIONS §52 ب]: the employee already inside the site when an item is published for him.
+    descriptionAr:
+      'يظهر التنبيه للموظف الموجود داخل الموقع عند نشر خبر موجّه له، ويختفي بعد هذه المدة أو عند إغلاقه، ويبقى الخبر في صفحة الأخبار',
+    group: 'general',
+    schema: z.number().int().min(5).max(600),
+    default: 60, // the owner's value «تختفي بعد دقيقة» [DECISIONS §52 ب]
+  }),
   'tickets.hiddenTargets': def({
     key: 'tickets.hiddenTargets',
     labelAr: 'أقسام لا تُرفع إليها تذاكر (المالية تُفتح بنموذج «طلب مالي جديد»، والمشتريات بنموذج «طلب شراء جديد»)',
@@ -616,6 +627,17 @@ export const SETTING_DEFINITIONS = {
     group: 'hr',
     schema: appraisalPolicySchema,
     default: DEFAULT_APPRAISAL_POLICY,
+    provisional: true,
+  }),
+  'hr.appraisal.hrWeights': def({
+    key: 'hr.appraisal.hrWeights',
+    labelAr: 'أوزان «مؤشرات الموارد البشرية» في تقييم الأداء (نقاط أساس لكل وحدة)',
+    // [HR §3.7; DECISIONS §52 ي]
+    descriptionAr:
+      'قيم المالك، فارغة حتى يحددها: ما دامت فارغة تظهر المؤشرات أرقاماً بلا درجة. الصيغة مؤقتة حتى اعتماد المالك: تبدأ الدرجة من 100% (10000 نقطة أساس) ويُخصم الوزن × العدد لأيام التأخير ودقائقه والغياب ونسيان البصمة وطلبات التصحيح والإنذارات والجزاءات والطلبات المتأخرة، والوزن × ساعات النقص عن الساعات المطلوبة، ويُضاف الوزن × عدد الدورات المكتملة، بين 0 و100%. لا وزن للإجازات.',
+    group: 'hr',
+    schema: appraisalHrWeightsSchema,
+    default: {},
     provisional: true,
   }),
   'hr.discipline': def({

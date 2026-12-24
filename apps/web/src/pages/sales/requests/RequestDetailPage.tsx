@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -372,6 +372,19 @@ export function RequestDetailPage() {
               </dl>
             </Card>
           )}
+          {/* DECISIONS §52, the photo note (provisional until the owner approves): an asset return's inspection results, a photo each. */}
+          {r.type === 'assetReturn' && (
+            <Card title={t('sales.requests.assessments.asset.title')}>
+              {isSales && (
+                <div className="mb-2 text-end">
+                  <Button variant="secondary" onClick={() => setPanel('assessment')}>
+                    {t('sales.requests.assessments.asset.add')}
+                  </Button>
+                </div>
+              )}
+              <AssessmentRows items={r.assessments} files={files} asset />
+            </Card>
+          )}
           {r.type === 'scrap' && (
             <Card title={t('sales.requests.panels.scrap')}>
               <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
@@ -421,32 +434,7 @@ export function RequestDetailPage() {
                     </Button>
                   )}
                 </div>
-                {!r.assessments.length ? (
-                  <EmptyState title={t('sales.requests.assessments.empty')} />
-                ) : (
-                  <ul className="space-y-2 text-sm">
-                    {r.assessments.map((a) => (
-                      <li key={a._id} className="rounded-lg border border-slate-200 p-2">
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-                          <span>{a.visitAt ? formatDateTime(a.visitAt) : ''}</span>
-                          <span className="tabular">
-                            {a.byName} · {formatDateTime(a.at)}
-                          </span>
-                        </div>
-                        <div className="mt-1">{a.result}</div>
-                        <div className="mt-1 text-xs text-slate-600">
-                          {a.estimatedWeightKg != null &&
-                            `${t('sales.requests.ops.estimatedWeightKg')}: ${a.estimatedWeightKg} ${t('sales.requests.kg')} · `}
-                          {a.categories.length > 0 && `${a.categories.join(t('common.listSeparator'))} · `}
-                          {a.proposedPriceHalalas != null &&
-                            `${t('sales.requests.scrap.proposedPrice')}: ${sar(a.proposedPriceHalalas)} · `}
-                          {a.nextAction && `${t('sales.requests.assessments.nextAction')}: ${a.nextAction}`}
-                        </div>
-                        <div className="mt-1">{files(a.photoIds)}</div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                <AssessmentRows items={r.assessments} files={files} />
               </div>
               <div className="mt-3 border-t border-slate-100 pt-3">
                 <div className="mb-2 flex items-center justify-between">
@@ -538,6 +526,7 @@ export function RequestDetailPage() {
       />
       <AssessmentDialog
         open={panel === 'assessment'}
+        asset={r.type === 'assetReturn'}
         requestId={id}
         onClose={() => setPanel(null)}
         onDone={refresh}
@@ -906,6 +895,8 @@ function ActionDialog({
             <FileUploader
               ownerType="sales_request"
               ownerId={request._id}
+              imagesOnly={f.images}
+              multiple={f.images}
               onUploaded={(r) =>
                 setFiles((s) => ({
                   ...s,
@@ -918,6 +909,15 @@ function ActionDialog({
                 {x.fileName}
               </div>
             ))}
+            {errors[f.key] ? (
+              <div className="text-xs text-red-600">{errors[f.key]}</div>
+            ) : (
+              f.images &&
+              f.required &&
+              !filesByKey[f.key]?.length && (
+                <div className="text-xs text-slate-500">{t('files.resultPhotoRequired')}</div>
+              )
+            )}
           </div>
         ))}
         <Field
@@ -933,7 +933,10 @@ function ActionDialog({
           <Button
             type="submit"
             loading={m.isPending}
-            disabled={action.requireReason && reason.trim().length < 2}
+            disabled={
+              (action.requireReason && reason.trim().length < 2) ||
+              fileSlots.some((f) => f.images && f.required && !filesByKey[f.key]?.length)
+            }
           >
             {t('actions.confirm')}
           </Button>
@@ -1010,19 +1013,12 @@ function InspectionDialog({
         >
           <Input value={containerNumber} onChange={(e) => setContainerNumber(e.target.value)} dir="ltr" />
         </Field>
-        <Field label={t('sales.requests.inspections.photos')} required>
-          <FileUploader
-            ownerType="sales_request"
-            ownerId={requestId}
-            onUploaded={(r) => setPhotos((p) => [...p, r])}
-            label={t('sales.requests.photos')}
-          />
-          {photos.map((p) => (
-            <div key={p.attachmentId} className="text-xs text-slate-600">
-              {p.fileName}
-            </div>
-          ))}
-        </Field>
+        <ResultPhotos
+          label={t('sales.requests.inspections.photos')}
+          requestId={requestId}
+          photos={photos}
+          onUploaded={(r) => setPhotos((p) => [...p, r])}
+        />
         <Field label={t('sales.requests.inspections.condition')} required>
           <Textarea rows={2} value={condition} onChange={(e) => setCondition(e.target.value)} required />
         </Field>
@@ -1051,14 +1047,19 @@ function InspectionDialog({
   );
 }
 
-/** Scrap assessment visit result [SAL §5.6 ثالثاً]. */
+/**
+ * Scrap assessment visit result [SAL §5.6 ثالثاً]; an asset-return opportunity's inspection result, with no price and no
+ * weight (DECISIONS §52 و, «مؤقت حتى اعتماد المالك»). One photo at least (§52 و): the API refuses the result without.
+ */
 function AssessmentDialog({
   open,
+  asset = false,
   requestId,
   onClose,
   onDone,
 }: {
   open: boolean;
+  asset?: boolean;
   requestId: string;
   onClose: () => void;
   onDone: () => void;
@@ -1097,6 +1098,7 @@ function AssessmentDialog({
       }),
     onSuccess: () => {
       toast(t('actions.save'));
+      setPhotos([]);
       onDone();
       onClose();
     },
@@ -1114,7 +1116,11 @@ function AssessmentDialog({
     </Field>
   );
   return (
-    <Dialog open={open} onClose={onClose} title={t('sales.requests.assessments.add')}>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={asset ? t('sales.requests.assessments.asset.add') : t('sales.requests.assessments.add')}
+    >
       <form
         className="space-y-3"
         onSubmit={(e) => {
@@ -1124,7 +1130,10 @@ function AssessmentDialog({
       >
         {error && <Alert kind="error">{error}</Alert>}
         {f('visitAt', t('sales.requests.assessments.visitAt'), 'datetime-local')}
-        <Field label={t('sales.requests.assessments.result')} required>
+        <Field
+          label={asset ? t('sales.requests.assessments.asset.result') : t('sales.requests.assessments.result')}
+          required
+        >
           <Textarea
             rows={2}
             value={v.result}
@@ -1132,12 +1141,14 @@ function AssessmentDialog({
             required
           />
         </Field>
-        <div className="grid grid-cols-2 gap-3">
-          {f('estimatedWeightKg', t('sales.requests.ops.estimatedWeightKg'), 'number')}
-          {f('quantitiesKg', t('sales.requests.ops.quantitiesKg'), 'number')}
-          {f('proposedPriceHalalas', t('sales.requests.scrap.proposedPrice'), 'number')}
-          {f('agreedPriceHalalas', t('sales.requests.scrap.agreedPrice'), 'number')}
-        </div>
+        {!asset && (
+          <div className="grid grid-cols-2 gap-3">
+            {f('estimatedWeightKg', t('sales.requests.ops.estimatedWeightKg'), 'number')}
+            {f('quantitiesKg', t('sales.requests.ops.quantitiesKg'), 'number')}
+            {f('proposedPriceHalalas', t('sales.requests.scrap.proposedPrice'), 'number')}
+            {f('agreedPriceHalalas', t('sales.requests.scrap.agreedPrice'), 'number')}
+          </div>
+        )}
         {f(
           'categories',
           t('sales.requests.assessments.categories'),
@@ -1145,27 +1156,112 @@ function AssessmentDialog({
           t('sales.requests.commaSeparated'),
         )}
         {f('nextAction', t('sales.requests.assessments.nextAction'))}
-        <FileUploader
-          ownerType="sales_request"
-          ownerId={requestId}
+        <ResultPhotos
+          label={asset ? t('sales.requests.assessments.asset.photos') : t('sales.requests.assessments.photos')}
+          requestId={requestId}
+          photos={photos}
           onUploaded={(r) => setPhotos((p) => [...p, r])}
-          label={t('sales.requests.photos')}
         />
-        {photos.map((p) => (
-          <div key={p.attachmentId} className="text-xs text-slate-600">
-            {p.fileName}
-          </div>
-        ))}
         <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
-          <Button type="submit" loading={m.isPending} disabled={!v.result.trim()}>
+          <Button type="submit" loading={m.isPending} disabled={!v.result.trim() || !photos.length}>
             {t('actions.save')}
           </Button>
         </FormActions>
       </form>
     </Dialog>
+  );
+}
+
+/**
+ * DECISIONS §52 و: the photos of an assessment's or an inspection's result — image files, several at once, one at
+ * least. A group under a heading, not a `<label>`: a tap on the heading opens no camera on a phone.
+ */
+function ResultPhotos({
+  label,
+  requestId,
+  photos,
+  onUploaded,
+}: {
+  label: string;
+  requestId: string;
+  photos: { attachmentId: string; fileName: string }[];
+  onUploaded: (r: { attachmentId: string; fileName: string }) => void;
+}) {
+  const { t } = useTranslation();
+  const id = useId();
+  return (
+    <div role="group" aria-labelledby={id} className="space-y-1.5">
+      <div id={id} className="text-sm font-medium text-slate-700">
+        {label}
+        <span className="text-red-500 ms-1">*</span>
+      </div>
+      <FileUploader
+        ownerType="sales_request"
+        ownerId={requestId}
+        imagesOnly
+        multiple
+        onUploaded={onUploaded}
+        label={t('sales.requests.photos')}
+      />
+      {photos.map((p) => (
+        <div key={p.attachmentId} className="text-xs text-slate-600">
+          {p.fileName}
+        </div>
+      ))}
+      {!photos.length && <div className="text-xs text-slate-500">{t('files.resultPhotoRequired')}</div>}
+    </div>
+  );
+}
+
+/** The assessment rows of a scrap request, or the inspection results of an asset return (append-only, SAL §5.6). */
+function AssessmentRows({
+  items,
+  files,
+  asset = false,
+}: {
+  items: RequestDetail['assessments'];
+  files: (ids: string[] | undefined) => ReactNode;
+  asset?: boolean;
+}) {
+  const { t } = useTranslation();
+  const { formatDateTime } = usePrefs();
+  if (!items.length)
+    return (
+      <EmptyState
+        title={asset ? t('sales.requests.assessments.asset.empty') : t('sales.requests.assessments.empty')}
+      />
+    );
+  return (
+    <ul className="space-y-2 text-sm">
+      {items.map((a) => (
+        <li key={a._id} className="rounded-lg border border-slate-200 p-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+            <span>{a.visitAt ? formatDateTime(a.visitAt) : ''}</span>
+            <span className="tabular">
+              {a.byName} · {formatDateTime(a.at)}
+            </span>
+          </div>
+          <div className="mt-1">{a.result}</div>
+          <div className="mt-1 text-xs text-slate-600">
+            {a.estimatedWeightKg != null &&
+              `${t('sales.requests.ops.estimatedWeightKg')}: ${a.estimatedWeightKg} ${t('sales.requests.kg')} · `}
+            {a.categories.length > 0 && `${a.categories.join(t('common.listSeparator'))} · `}
+            {a.proposedPriceHalalas != null &&
+              `${t('sales.requests.scrap.proposedPrice')}: ${sar(a.proposedPriceHalalas)} · `}
+            {a.nextAction && `${t('sales.requests.assessments.nextAction')}: ${a.nextAction}`}
+          </div>
+          <div className="mt-1">{files(a.photoIds)}</div>
+          {!!a.visitPhotoIds?.length && (
+            <div className="mt-1 text-xs text-slate-600">
+              {t('sales.requests.assessments.visitPhotos', { count: a.visitPhotoIds.length })}
+            </div>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
 

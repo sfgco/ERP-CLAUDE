@@ -17,7 +17,7 @@ import {
 } from '@eayni/shared';
 import { Types, type ClientSession, type QueryFilter } from 'mongoose';
 import { withTransaction } from '../../db';
-import { cancelCode, issueAmendedCode, issueCode } from '../../core/coding';
+import { cancelCode, issueAmendedCode, issueCode, objectIdsOf } from '../../core/coding';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { forbidden, notFound } from '../../core/http/errors';
 import { recordAudit } from '../../core/audit/service';
@@ -164,6 +164,30 @@ async function loadVisible(r: PlaceReach, id: string, opts: { live?: boolean } =
   const d = (await GovApprovedAttachment.findOne(filter).lean()) as unknown as ApprovedAttachmentDoc | null;
   if (!d) throw notFound('المرفق غير موجود');
   return d;
+}
+
+/**
+ * «سجل الترميز» [DECISIONS §52 ز]: the page on which the caller opens each of these approved attachments — the page's own
+ * check (`loadVisible`), one query for all the rows. BD's desk page is for BD and the executive (the recorded page); every
+ * other reader opens it through Governance's door, every employee's. One he may not read is left out.
+ */
+export async function approvedAttachmentPagesFor(
+  req: AuthedRequest,
+  ids: readonly string[],
+): Promise<Map<string, true | string>> {
+  const r = placeReach(req);
+  const valid = objectIdsOf(ids);
+  const base = valid.length ? visibleFilter(r) : null;
+  if (!base) return new Map();
+  const rows = await GovApprovedAttachment.find({
+    _id: { $in: valid },
+    ...base,
+    ...(r.readsAll ? {} : { deletedAt: null }),
+  })
+    .select('_id')
+    .lean();
+  const page = (id: string): true | string => (r.bd || r.executive ? true : `/governance/attachments/${id}`);
+  return new Map(rows.map((d) => [String(d._id), page(String(d._id))]));
 }
 
 async function checkDepartments(ids: string[]): Promise<string[]> {

@@ -870,11 +870,13 @@ export function summarizeDays(days: Pick<AttendanceDayDoc, 'status' | 'scheduled
 /** Make sure every on-duty employee has computed rows for a window (reports over days nobody opened yet). */
 /** Longest window the days list and the dashboard cover (the dashboard's «آخر 90 يوماً» plus the month edges). */
 export const MAX_DAYS_WINDOW = 92;
-export async function ensureDaysComputed(employeeIds: unknown[], from: string, to: string, now = new Date()): Promise<void> {
+/** One employee's days may span a whole appraisal year (the appraisal's «مؤشرات الموارد البشرية» link — DECISIONS §52 ي). */
+export const MAX_EMPLOYEE_DAYS_WINDOW = 366;
+export async function ensureDaysComputed(employeeIds: unknown[], from: string, to: string, now = new Date(), cap = MAX_DAYS_WINDOW): Promise<void> {
   const ctx = await computeCtx();
   const today = riyadhDate(now);
   const end = to > today ? today : to;
-  const days = daysBetween(from, end, MAX_DAYS_WINDOW);
+  const days = daysBetween(from, end, cap);
   const employees = await Employee.find({ _id: { $in: employeeIds }, deletedAt: null });
   for (const e of employees) {
     const have = new Set(

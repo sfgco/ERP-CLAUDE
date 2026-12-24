@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { Clock, LogIn, LogOut, MapPin } from 'lucide-react';
 import type { HrRequestType } from '@eayni/shared';
 import { get, post } from '@/lib/api';
@@ -29,7 +29,8 @@ interface Me {
 /**
  * «واجهة تسجيل الحضور والانصراف» [HR §3.4 ثالثاً], phone-first: the two buttons, live clock, location check, today's
  * state, hours / lateness / overtime, the history, and the correction request. Location is read only when a button is
- * pressed (the spec's privacy note) and the server stamps the time.
+ * pressed (the spec's privacy note) and the server stamps the time. A period in the address (`?from=&to=`, the
+ * appraisal's «مؤشرات الموارد البشرية» link — DECISIONS §52 ي) opens the history on that period.
  */
 export function AttendancePage() {
   const { t } = useTranslation();
@@ -49,13 +50,19 @@ export function AttendancePage() {
   const [locating, setLocating] = useState(false);
   const [locError, setLocError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<HrRequestType | null>(null);
-  const [range, setRange] = useState<'month' | 'last30'>('month');
+  const [search] = useSearchParams();
+  const period = urlPeriod(search.get('from'), search.get('to'));
+  const [range, setRange] = useState<'month' | 'last30' | 'period'>(period ? 'period' : 'month');
+  const ranges = period ? (['month', 'last30', 'period'] as const) : (['month', 'last30'] as const);
   const days = useQuery({
-    queryKey: ['attendance', 'me', 'days', range],
+    queryKey: ['attendance', 'me', 'days', range, range === 'period' ? period : null],
     queryFn: () => {
       const today = riyadhToday();
-      const from = range === 'month' ? `${today.slice(0, 7)}-01` : riyadhToday(new Date(Date.now() - 30 * 86_400_000));
-      return get<{ items: AttendanceDayRow[]; summary: DaysSummary }>(`/hr/attendance/me/days?from=${from}&to=${today}`);
+      const [from, to] =
+        range === 'period' && period
+          ? [period.from, period.to]
+          : [range === 'month' ? `${today.slice(0, 7)}-01` : riyadhToday(new Date(Date.now() - 30 * 86_400_000)), today];
+      return get<{ items: AttendanceDayRow[]; summary: DaysSummary }>(`/hr/attendance/me/days?from=${from}&to=${to}`);
     },
     enabled: hasFile,
   });
@@ -210,11 +217,11 @@ export function AttendancePage() {
           <Card
             title={t('attendance.history')}
             actions={
-              <div className="flex rounded-lg border border-slate-200 p-0.5 text-xs" role="group">
-                {/* On a phone each choice is a 44px target (DECISIONS §46 M2); from `md` up as it was. */}
-                {(['month', 'last30'] as const).map((k) => (
+              <div className="flex flex-wrap rounded-lg border border-slate-200 p-0.5 text-xs" role="group">
+                {/* On a phone each choice is a 44px target (DECISIONS §46 M2); from `md` up as it was. The address's period wraps on a narrow card. */}
+                {ranges.map((k) => (
                   <button key={k} type="button" aria-pressed={range === k} onClick={() => setRange(k)} className={cx('rounded-md px-2.5 py-1 max-md:min-h-11 max-md:px-3.5', range === k ? 'bg-brand-700 text-white' : 'text-slate-600')}>
-                    {t(k === 'month' ? 'attendance.month' : 'attendance.last30')}
+                    {k === 'period' && period ? t('attendance.period', { from: formatDate(period.from), to: formatDate(period.to) }) : t(k === 'month' ? 'attendance.month' : 'attendance.last30')}
                   </button>
                 ))}
               </div>
@@ -255,6 +262,13 @@ export function AttendancePage() {
       <NewRequestDialog open={!!dialog} onClose={() => setDialog(null)} initialType={dialog ?? undefined} />
     </>
   );
+}
+
+const RIYADH_DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** The period of the address, when both ends are Riyadh days in order; otherwise none. */
+export function urlPeriod(from: string | null, to: string | null): { from: string; to: string } | null {
+  if (!from || !to || !RIYADH_DAY.test(from) || !RIYADH_DAY.test(to) || from > to) return null;
+  return { from, to };
 }
 
 function Stat({ label, value, tone = 'slate', hint }: { label: string; value: string | number; tone?: 'slate' | 'green' | 'amber' | 'red'; hint?: string }) {

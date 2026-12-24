@@ -149,6 +149,8 @@ export interface RequestDetail extends RequestRow {
     visitAt?: string;
     result: string;
     photoIds: string[];
+    /** DECISIONS §52 و: the photos of the Operations «معاينة» visit that recorded it (kept on the visit). */
+    visitPhotoIds?: string[];
     quantitiesKg?: number;
     estimatedWeightKg?: number;
     categories: string[];
@@ -487,12 +489,15 @@ export const TRANSITION_FIELDS: Record<string, FieldDef[]> = {
   back_to_study: [{ key: 'nextConversationAt', kind: 'datetime' }],
 };
 /** Attachment lists a transition may carry (uploaded in the dialog). */
-export const TRANSITION_FILES: Record<string, { key: string; required?: boolean }[]> = {
+export const TRANSITION_FILES: Record<string, { key: string; required?: boolean; images?: boolean }[]> = {
   procurement_to_finance: [{ key: 'supplierQuoteAttachmentIds' }],
   execution_done: [{ key: 'receiptFormAttachmentId' }],
   finance_approve: [{ key: 'purchaseDocumentAttachmentIds' }],
   ops_complete: [{ key: 'receiptReportAttachmentIds' }, { key: 'deliveryReportAttachmentIds' }],
   record_collection: [{ key: 'receiptReportAttachmentIds', required: true }],
   record_transfer: [{ key: 'transferProofAttachmentId', required: true }],
+  // DECISIONS §52 و: an assessment's result needs one photo at least (images only; the server refuses it without).
+  record_assessment: [{ key: 'photoIds', required: true, images: true }],
+  estimate_done: [{ key: 'photoIds', required: true, images: true }],
 };
 export const SINGLE_FILE_KEYS = new Set(['receiptFormAttachmentId', 'transferProofAttachmentId']);

@@ -5,6 +5,7 @@ import { setSetting } from '../../core/settings/service';
 import { SYSTEM_ACTOR } from '../../core/http/context';
 import { SalesRequest } from '../sales/requests.model';
 import { initiativeAtOps, opsApi as api, opsSetup, rentalAtOps, scrapAtOps, transferToOps } from '../../test/opsFixtures';
+import { upload } from '../../test/salesFixtures';
 import { rebuildJobs, runJobLateAlerts } from './jobs.service';
 import { OpsJob } from './model';
 
@@ -153,7 +154,8 @@ describe('Operations O1 — roles and the intake over the source records [OPS §
     const scrap = await scrapAtOps(fx);
     await act(fx.t.turki, 'sales_request', scrap.id, { action: 'ops_schedule', values: { scheduledVisitAt: '2026-12-21T06:00:00.000Z' } });
     // The port drops fields Operations may not send; the Sales API refuses them outright.
-    const assessed = await act(fx.t.turki, 'sales_request', scrap.id, { action: 'record_assessment', values: { estimatedWeightKg: 2500, agreedPriceHalalas: 1 } });
+    const photo = await upload(fx.t.turki, 'scrap.jpg', 'image/jpeg'); // DECISIONS §52 و
+    const assessed = await act(fx.t.turki, 'sales_request', scrap.id, { action: 'record_assessment', values: { estimatedWeightKg: 2500, agreedPriceHalalas: 1, photoIds: [photo] } });
     expect(assessed.status, JSON.stringify(assessed.body)).toBe(200);
     expect(assessed.body.state).toBe('assessed');
     expect((await SalesRequest.findById(scrap.id).lean())!.scrap?.agreedPriceHalalas ?? null).toBeNull();

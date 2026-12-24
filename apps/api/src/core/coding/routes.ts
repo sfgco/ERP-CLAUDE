@@ -8,7 +8,6 @@ import {
   deactivateClassificationSchema,
   renameClassificationSchema,
   type CodingRegisterQuery,
-  type RoleAssignment,
   zodMessages,
 } from '@eayni/shared';
 import { asyncHandler } from '../http/async';
@@ -16,12 +15,10 @@ import { validate } from '../http/validate';
 import { actorFrom, type AuthedRequest, type Authz } from '../http/context';
 import { AppError, forbidden, notFound } from '../http/errors';
 import { requireAuth } from '../auth/middleware';
-import { authorize } from '../rbac/authorize';
-import { effectivePermission } from '../rbac/service';
 import { Department } from '../org/model';
 import { CodingClassification } from './model';
 import { eventsOf } from './service';
-import { listRegister, registerRow } from './register';
+import { listRegister, readerReachOf, registerRow, type RegisterReader } from './register';
 import {
   addClassification,
   isRegistryEditor,
@@ -33,33 +30,48 @@ import {
 } from './registry';
 
 /**
- * `/api/v1/coding` [POL-ADM-001; DECISIONS §47]: the register «سجل الترميز» (read and export), the registry screen
+ * `/api/v1/coding` [POL-ADM-001; DECISIONS §47, §52 ز]: the register «سجل الترميز» (read and export), the registry screen
  * «الترميز» and its setting. No route issues, edits, cancels or deletes a number: a number is issued only by
  * `issueCode` inside the owning module's final approval (controls 1, 2, 4) — every write on the register is refused.
+ * Every department reads the whole register (§52 ز); a row's link and content follow its document's own check.
  */
 export const codingRouter = Router();
 
+type Scoped = Pick<Authz, 'scope' | 'departmentIds'>;
 interface Reach {
-  /** The caller's reach on the register (RBAC `coding.register:view`), or null. */
-  register: Pick<Authz, 'scope' | 'departmentIds'> | null;
+  /** The rows the caller reads (`coding.register:view` and a department — register.ts), or null. */
+  register: Scoped | null;
+  /** The rows he reads in full whatever the document's own check (`coding.register.details`: C10's readers), or null. */
+  details: Scoped | null;
   /** A role of `coding.registryEditors`. */
   editor: boolean;
-  /** The registry screen: an editor, or a reader of the whole register (Governance, the executive). */
+  /** The registry screen: an editor, or one who reads every row in full (Governance, the executive) — C10 as before. */
   registryReader: boolean;
 }
 
 async function reachOf(req: AuthedRequest): Promise<Reach> {
-  const user = req.auth.user;
-  const eff = await effectivePermission(
-    user.roles as RoleAssignment[],
-    user.departmentId ? String(user.departmentId) : undefined,
-    'coding.register',
-    'view',
-    String(user._id),
-  );
-  const editor = await isRegistryEditor(req.auth.roleCodes ?? []);
-  return { register: eff, editor, registryReader: editor || eff?.scope === 'all' };
+  const [{ view, details }, editor] = await Promise.all([
+    readerReachOf(req),
+    isRegistryEditor(req.auth.roleCodes ?? []),
+  ]);
+  return { register: view, details, editor, registryReader: editor || details?.scope === 'all' };
 }
+
+/** The reader of the register's rows, for the list and one number. */
+const readerOf = (req: AuthedRequest, r: Reach): RegisterReader => ({
+  list: r.register!,
+  details: r.details,
+  userId: String(req.auth.user._id),
+  req,
+});
+
+/** «سجل الترميز»: 403 before any validation; the reach travels with the request. */
+const registerReader = asyncHandler(async (req: AuthedRequest, res: Response, next: NextFunction) => {
+  const r = await reachOf(req);
+  if (!r.register) throw forbidden('سجل الترميز لموظفي الأقسام والإدارة التنفيذية');
+  res.locals.codingReader = readerOf(req, r);
+  next();
+});
 
 /** The registry screen: 403 before any validation. */
 const registryReader = asyncHandler(async (req: AuthedRequest, _res: Response, next: NextFunction) => {
@@ -117,6 +129,8 @@ codingRouter.get(
     res.json({
       register: !!r.register,
       scope: r.register?.scope ?? null,
+      /** The rows read in full whatever each document's check: `all` (Governance, the executive), `department`, or null. */
+      details: r.details?.scope ?? null,
       registry: r.registryReader,
       editor: r.editor,
       departments: departments.map((d) => ({ id: String(d._id), nameAr: d.nameAr })),
@@ -141,11 +155,14 @@ for (const method of ['post', 'put', 'patch', 'delete'] as const)
 codingRouter.get(
   '/register',
   requireAuth(),
-  authorize('coding.register', 'view'),
+  registerReader,
   validate(codingRegisterQuerySchema, 'query'),
   asyncHandler(async (req: AuthedRequest, res) => {
     res.json(
-      await listRegister(req.query as unknown as CodingRegisterQuery, req.authz!, String(req.auth.user._id)),
+      await listRegister(
+        req.query as unknown as CodingRegisterQuery,
+        res.locals.codingReader as RegisterReader,
+      ),
     );
   }),
 );
@@ -153,12 +170,19 @@ codingRouter.get(
 codingRouter.get(
   '/register/:code',
   requireAuth(),
-  authorize('coding.register', 'view'),
+  registerReader,
   validate(codeParam, 'params'),
   asyncHandler(async (req: AuthedRequest, res) => {
-    const row = await registerRow(req.params.code!, req.authz!, String(req.auth.user._id));
+    const row = await registerRow(req.params.code!, res.locals.codingReader as RegisterReader);
     if (!row) throw notFound('الرقم غير موجود في سجل الترميز');
-    res.json({ ...row, events: await eventsOf(row.code) });
+    const events = await eventsOf(row.code);
+    // A restricted row's history keeps its steps and dates, never who took them or why (§52 ز).
+    res.json({
+      ...row,
+      events: row.restricted
+        ? events.map((e) => ({ ...e, by: { userId: null, nameAr: '' }, reason: '' }))
+        : events,
+    });
   }),
 );
 

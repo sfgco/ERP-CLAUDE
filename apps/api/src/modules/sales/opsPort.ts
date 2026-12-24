@@ -178,10 +178,11 @@ function fieldsFor(code: string, required: string[], type?: string | null): OpsA
       return [F('scheduledVisitAt', 'datetime', code === 'schedule_pickup' ? 'موعد السحب' : 'موعد الزيارة', true)];
     case 'ops_postpone':
       return [F('postponedTo', 'datetime', 'مؤجل إلى')];
+    // DECISIONS §52 و: an assessment's result is recorded with one photo at least (image files; the server refuses it without).
     case 'estimate_done':
-      return [F('estimatedWeightKg', 'kg', 'الوزن التقديري (كجم)', true), F('estimatedQuantity', 'text', 'الكمية التقديرية')];
+      return [F('estimatedWeightKg', 'kg', 'الوزن التقديري (كجم)', true), F('estimatedQuantity', 'text', 'الكمية التقديرية'), F('photoIds', 'photos', 'صور المعاينة', true)];
     case 'record_assessment':
-      return [F('estimatedWeightKg', 'kg', 'الوزن التقديري (كجم)', true), F('quantitiesKg', 'kg', 'الكميات (كجم)'), F('notes', 'textarea', 'نتيجة المعاينة')];
+      return [F('estimatedWeightKg', 'kg', 'الوزن التقديري (كجم)', true), F('quantitiesKg', 'kg', 'الكميات (كجم)'), F('notes', 'textarea', 'نتيجة المعاينة'), F('photoIds', 'photos', 'صور المعاينة', true)];
     case 'record_collection':
       return [F('actualWeightKg', 'kg', 'الوزن الفعلي (كجم)', true), F('receiptReportAttachmentIds', 'files', 'محضر الاستلام والتسليم', true)];
     case 'ops_complete':
@@ -328,11 +329,12 @@ export const salesOpsPort: OpsSourcePort = {
     await updateScrapTask(req, id, taskId, input as Parameters<typeof updateScrapTask>[3]);
   },
   // «تسجيل نتيجة التقييم» [SAL §5.6 ثالثاً, OPS §2.2 steps 3–4]: an Operations inspection visit is one assessment row
-  // on the Sales record («الاحتفاظ بسجل لجميع الزيارات والتقييمات»); the photos stay on the visit.
+  // on the Sales record («الاحتفاظ بسجل لجميع الزيارات والتقييمات»); the photos stay on the visit, and they are the
+  // result's photos (DECISIONS §52 و) — read from the visit by its number, never copied.
   async recordFindings(req, id, f) {
     const r = await SalesRequest.findById(id).select('type').lean();
     if (r?.type !== 'scrap') return;
-    await addAssessment(req, id, { visitAt: f.visitAt.toISOString(), result: f.result, photoIds: [], estimatedWeightKg: f.estimatedWeightKg, categories: f.categories ?? [], nextAction: f.nextAction } as never);
+    await addAssessment(req, id, { visitAt: f.visitAt.toISOString(), result: f.result, photoIds: [], estimatedWeightKg: f.estimatedWeightKg, categories: f.categories ?? [], nextAction: f.nextAction } as never, { opsVisitNumber: f.visitNumber });
   },
   // QA owner FLW-13 [SAL §6.2; DECISIONS §50]: the Sales step that closed the request — its name and reason — for the
   // visits Operations cancels with it.

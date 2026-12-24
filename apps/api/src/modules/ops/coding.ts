@@ -13,7 +13,13 @@ import {
   type ListOpsIssuedReportsQuery,
   type OpsIssuedReportState,
 } from '@eayni/shared';
-import { cancelCode, ensureCodingRegistry, issueAmendedCode, issueCode } from '../../core/coding';
+import {
+  cancelCode,
+  ensureCodingRegistry,
+  issueAmendedCode,
+  issueCode,
+  objectIdsOf,
+} from '../../core/coding';
 import { recordAudit } from '../../core/audit/service';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { badRequest, conflict, forbidden, notFound } from '../../core/http/errors';
@@ -24,6 +30,7 @@ import { OPS_ONE_ISSUED_PER_PERIOD, OpsIssuedReport, type OpsIssuedReportDoc } f
 import {
   assertReader,
   buildMonthlyReport,
+  canReadReportFiles,
   monthlyReportWorkbook,
   type MonthlyReportData,
 } from './monthlyReport';
@@ -139,6 +146,22 @@ export async function listIssuedReports(req: AuthedRequest, q: ListOpsIssuedRepo
     .limit(500)
     .lean();
   return { items: (rows as Row[]).map(view), canAct: await isManager(req) };
+}
+
+/**
+ * «سجل الترميز» [DECISIONS §52 ز]: of these issued reports, those the caller opens — the report page's own check (its
+ * readers: the Operations manager and the executive) over the reports that exist, in one query.
+ */
+export async function openableIssuedReportIds(
+  req: AuthedRequest,
+  ids: readonly string[],
+): Promise<Set<string>> {
+  const valid = objectIdsOf(ids);
+  if (!valid.length || !(await canReadReportFiles(req))) return new Set();
+  const rows = await OpsIssuedReport.find({ _id: { $in: valid }, report: 'monthly' })
+    .select('_id')
+    .lean();
+  return new Set(rows.map((r) => String(r._id)));
 }
 
 /** One issued report with its frozen figures, exactly as they were at the issue. */

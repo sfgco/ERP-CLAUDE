@@ -14,6 +14,7 @@ import { escapeHtml, htmlDocument } from '../../core/templates/render';
 import { composeAndSend } from '../../core/email/service';
 import { riyadhDate } from '../../core/dates/businessDays';
 import { withTransaction } from '../../db';
+import { objectIdsOf } from '../../core/coding/access';
 import {
   canAccessCustomer,
   customerLabels,
@@ -76,6 +77,16 @@ export async function contractScopeFilter(
 export async function canAccessContract(req: AuthedRequest, id: string): Promise<boolean> {
   const eff = await permissionOn(req, 'sales.contracts', 'view');
   return !!eff && !!(await SalesContract.exists({ _id: id, deletedAt: null, ...scopeFilter(req, eff) }));
+}
+/** «سجل الترميز» [DECISIONS §52 ز]: of these contracts, those the caller opens — `canAccessContract` in one query. */
+export async function openableContractIds(req: AuthedRequest, ids: readonly string[]): Promise<Set<string>> {
+  const valid = objectIdsOf(ids);
+  const eff = valid.length ? await permissionOn(req, 'sales.contracts', 'view') : null;
+  if (!eff) return new Set();
+  const rows = await SalesContract.find({ _id: { $in: valid }, deletedAt: null, ...scopeFilter(req, eff) })
+    .select('_id')
+    .lean();
+  return new Set(rows.map((r) => String(r._id)));
 }
 const monthsBetween = (a: Date, b: Date) =>
   Math.max(

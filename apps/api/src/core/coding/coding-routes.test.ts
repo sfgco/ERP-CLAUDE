@@ -61,25 +61,42 @@ async function setup() {
 type Fx = GovFx & Awaited<ReturnType<typeof setup>>;
 const list = (fx: Fx, who: keyof GovFx['t'], qs = '') => api(fx.t[who]).get(`/coding/register${qs}`);
 
-describe('NUM1 — who reads «سجل الترميز» [DECISIONS §47 C10]', () => {
-  it('Governance and the executive read every number; a department manager his department’s; anyone else is refused', async () => {
+type Row = {
+  code: string;
+  restricted: boolean;
+  title: string;
+  link: string | null;
+  departmentNameAr: string;
+};
+const rowsOf = (body: { items: Row[] }) => new Map(body.items.map((r) => [r.code, r]));
+
+describe('NUM1 — who reads «سجل الترميز» [DECISIONS §47 C10, widened by §52 ز]', () => {
+  it('Governance and the executive read every number in full; a department manager every number, his department’s in full; a department’s staff every number, restricted; an account with no department is refused', async () => {
     const fx = await setup();
+    // `test.contract` has no open check registered: no row has a link for anyone (fail closed — core/coding/access.ts).
     for (const who of ['bassam', 'ziad', 'ceo'] as const) {
       const res = await list(fx, who);
       expect(res.status, who).toBe(200);
       expect(res.body.total, who).toBe(5);
+      for (const r of res.body.items as Row[])
+        expect([r.restricted, r.link, !!r.title], who).toEqual([false, null, true]);
     }
+    // §52 ز: the department manager reads the whole register; his department's numbers keep their content (C10).
     const sultan = await list(fx, 'sultan');
     expect(sultan.status).toBe(200);
-    expect(sultan.body.items.map((r: { code: string }) => r.code).sort()).toEqual(
-      [fx.codes.sales1, fx.codes.sales2].sort(),
-    );
-    expect(
-      sultan.body.items.every((r: { departmentNameAr: string }) => r.departmentNameAr === 'المبيعات'),
-    ).toBe(true);
-    // Another department's number is not found for him (never a hint), and a filter on it finds nothing.
-    expect((await api(fx.t.sultan).get(`/coding/register/${fx.codes.gov1}`)).status).toBe(404);
-    expect((await list(fx, 'sultan', `?departmentId=${fx.dept.governance._id}`)).body.total).toBe(0);
+    expect(sultan.body.total).toBe(5);
+    for (const r of sultan.body.items as Row[])
+      expect(r.restricted, r.code).toBe(r.departmentNameAr !== 'المبيعات');
+    expect(rowsOf(sultan.body).get(fx.codes.sales2)).toMatchObject({
+      title: 'عرض سعر تجريبي',
+      restricted: false,
+    });
+    expect(rowsOf(sultan.body).get(fx.codes.gov2)).toMatchObject({ title: '', restricted: true, link: null });
+    // Another department's number: its code, type, department, date and state only.
+    const other = await api(fx.t.sultan).get(`/coding/register/${fx.codes.gov1}`);
+    expect(other.status).toBe(200);
+    expect(other.body).toMatchObject({ restricted: true, title: '', departmentNameAr: 'الحوكمة والرقابة' });
+    expect((await list(fx, 'sultan', `?departmentId=${fx.dept.governance._id}`)).body.total).toBe(2);
     const own = await api(fx.t.sultan).get(`/coding/register/${fx.codes.sales1}`);
     expect(own.status).toBe(200);
     expect(own.body).toMatchObject({
@@ -90,13 +107,24 @@ describe('NUM1 — who reads «سجل الترميز» [DECISIONS §47 C10]', ()
       typeAr: 'العقود',
       classificationAr: 'خدمات',
       departmentNameAr: 'المبيعات',
+      restricted: false,
+      link: null,
     });
     expect(own.body.events.map((e: { type: string }) => e.type)).toEqual(['issued', 'cancelled']);
-    expect(own.body.link).toMatch(/^\/governance\/letters\//);
-    for (const who of ['reem', 'rashed', 'admin'] as const) {
-      expect((await list(fx, who)).status, who).toBe(403);
-      expect((await api(fx.t[who]).get(`/coding/register/${fx.codes.gov1}`)).status, who).toBe(403);
+    // A department's staff read every number (§52 ز), none of whose documents they may open here: all restricted.
+    for (const who of ['reem', 'rashed'] as const) {
+      const res = await list(fx, who);
+      expect(res.status, who).toBe(200);
+      expect(res.body.total, who).toBe(5);
+      expect(
+        (res.body.items as Row[]).every((r) => r.restricted && !r.title && !r.link),
+        who,
+      ).toBe(true);
+      expect((await api(fx.t[who]).get(`/coding/register/${fx.codes.gov1}`)).status, who).toBe(200);
     }
+    // The system admin of the fixtures has no department: refused, as C10 refused him.
+    expect((await list(fx, 'admin')).status).toBe(403);
+    expect((await api(fx.t.admin).get(`/coding/register/${fx.codes.gov1}`)).status).toBe(403);
     expect((await request(testApp()).get('/api/v1/coding/register')).status).toBe(401);
   });
 
@@ -127,22 +155,47 @@ describe('NUM1 — who reads «سجل الترميز» [DECISIONS §47 C10]', ()
     expect(await meta('bassam')).toMatchObject({
       register: true,
       scope: 'all',
+      details: 'all',
       registry: true,
       editor: true,
     });
-    expect(await meta('ziad')).toMatchObject({ register: true, scope: 'all', registry: true, editor: false });
-    expect(await meta('ceo')).toMatchObject({ register: true, scope: 'all', registry: true, editor: false });
-    const sultan = await meta('sultan');
-    expect(sultan).toMatchObject({ register: true, scope: 'department', registry: false, editor: false });
-    expect(sultan.departments).toEqual([{ id: String(fx.dept.sales._id), nameAr: 'المبيعات' }]);
-    for (const who of ['reem', 'admin'] as const)
-      expect(await meta(who)).toMatchObject({
-        register: false,
-        registry: false,
+    for (const who of ['ziad', 'ceo'] as const)
+      expect(await meta(who), who).toMatchObject({
+        register: true,
+        scope: 'all',
+        details: 'all',
+        registry: true,
         editor: false,
-        departments: [],
-        classifications: [],
       });
+    // §52 ز: the manager and the staff read every row; the manager reads his department's in full; neither reads «الترميز».
+    const every = [fx.dept.governance, fx.dept.sales, fx.dept.ops].map((d) => String(d._id)).sort();
+    const sultan = await meta('sultan');
+    expect(sultan).toMatchObject({
+      register: true,
+      scope: 'all',
+      details: 'department',
+      registry: false,
+      editor: false,
+    });
+    expect(sultan.departments.map((d: { id: string }) => d.id).sort()).toEqual(every);
+    const reem = await meta('reem');
+    expect(reem).toMatchObject({
+      register: true,
+      scope: 'all',
+      details: null,
+      registry: false,
+      editor: false,
+    });
+    expect(reem.departments.map((d: { id: string }) => d.id).sort()).toEqual(every);
+    expect(reem.classifications).toHaveLength(26);
+    expect(await meta('admin')).toMatchObject({
+      register: false,
+      details: null,
+      registry: false,
+      editor: false,
+      departments: [],
+      classifications: [],
+    });
     expect((await meta('bassam')).classifications).toHaveLength(26);
   });
 });

@@ -83,7 +83,8 @@ export const OPS_PHASE_AR: Record<OpsPhase, string> = {
 export const OPS_OPEN_PHASES: readonly OpsPhase[] = ['new', 'in_progress', 'waiting'];
 
 /** A field an Operations action asks for (the Operations page renders the form from this list). */
-export const OPS_FIELD_KINDS = ['datetime', 'date', 'text', 'textarea', 'kg', 'number', 'files', 'user', 'receipt'] as const;
+/** `photos`: image files only (DECISIONS §52 و — an assessment's or an inspection's result needs one at least). */
+export const OPS_FIELD_KINDS = ['datetime', 'date', 'text', 'textarea', 'kg', 'number', 'files', 'photos', 'user', 'receipt'] as const;
 export type OpsFieldKind = (typeof OPS_FIELD_KINDS)[number];
 export interface OpsActionField {
   key: string;

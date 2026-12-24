@@ -327,3 +327,113 @@ DEFAULT_APPRAISAL_TEMPLATE.sections[1].criteria = [
   { key: 'initiative', labelAr: 'المبادرة وتحمل المسؤولية', weightBp: 2500, source: 'manual' },
   { key: 'communication', labelAr: 'التواصل والالتزام بالأنظمة', weightBp: 2500, source: 'manual' },
 ];
+
+// ---------- «مؤشرات الموارد البشرية» on the appraisal [HR §3.7, §3.4, §3.5, §3.8; DECISIONS §52 ي] ----------
+/**
+ * The figures HR's own records give for the appraisal's period, read at view time from the owning HR services (never
+ * copied into the appraisal). `workedMinutes` / `requiredMinutes` are the actual hours against the required ones.
+ */
+export const APPRAISAL_HR_INDICATOR_KEYS = [
+  'lateDays',
+  'lateMinutes',
+  'absentDays',
+  'missingPunchDays',
+  'correctionRequests',
+  'workedMinutes',
+  'requiredMinutes',
+  'disciplinaryActions',
+  'leaveDays',
+  'trainingsCompleted',
+  'lateRequests',
+] as const;
+export type AppraisalHrIndicatorKey = (typeof APPRAISAL_HR_INDICATOR_KEYS)[number];
+
+/**
+ * The setting `hr.appraisal.hrWeights` — the owner's values, empty by default. Each weight is basis points of the 100 %
+ * HR score per unit of its indicator: per day, minute, request, action, training, or per hour of `hoursShortfall`
+ * (required hours minus actual hours, never below 0). Leaves carry no weight: a leave is the employee's right.
+ * «مؤقت حتى اعتماد المالك» (DECISIONS §52 ي): the formula below.
+ */
+const hrWeightBp = z.number().int().min(0).max(10_000);
+export const appraisalHrWeightsSchema = z
+  .object({
+    lateDays: hrWeightBp.optional(),
+    lateMinutes: hrWeightBp.optional(),
+    absentDays: hrWeightBp.optional(),
+    missingPunchDays: hrWeightBp.optional(),
+    correctionRequests: hrWeightBp.optional(),
+    hoursShortfall: hrWeightBp.optional(),
+    disciplinaryActions: hrWeightBp.optional(),
+    lateRequests: hrWeightBp.optional(),
+    trainingsCompleted: hrWeightBp.optional(),
+  })
+  .strict();
+export type AppraisalHrWeights = z.infer<typeof appraisalHrWeightsSchema>;
+export type AppraisalHrWeightKey = keyof AppraisalHrWeights;
+/** The one weight that adds to the score; every other weight deducts. */
+export const APPRAISAL_HR_BONUS_KEYS: readonly AppraisalHrWeightKey[] = ['trainingsCompleted'];
+
+export interface AppraisalHrScoreLine {
+  key: AppraisalHrWeightKey;
+  units: number;
+  weightBp: number;
+  /** Signed: negative deducts, positive adds. */
+  pointsBp: number;
+}
+/**
+ * The HR score [DECISIONS §52 ي — «مؤقت حتى اعتماد المالك»]: start at 100 % (10 000 bp), deduct `weight × units` for
+ * every deducting indicator, add `weight × units` for completed trainings, and keep the result between 0 and 100 %.
+ * `null` while no weight is set (the owner's values are empty): the indicators then show as figures with no score.
+ */
+export function appraisalHrScore(weights: AppraisalHrWeights | null | undefined, values: Record<AppraisalHrIndicatorKey, number>): { scoreBp: number; lines: AppraisalHrScoreLine[] } | null {
+  const set = Object.entries(weights ?? {}).filter(([, w]) => typeof w === 'number') as [AppraisalHrWeightKey, number][];
+  if (!set.length) return null;
+  const unitsOf = (key: AppraisalHrWeightKey): number => (key === 'hoursShortfall' ? Math.max(0, values.requiredMinutes - values.workedMinutes) / 60 : values[key]);
+  const lines = set.map(([key, weightBp]) => {
+    const units = unitsOf(key);
+    const sign = APPRAISAL_HR_BONUS_KEYS.includes(key) ? 1 : -1;
+    return { key, units: Math.round(units * 100) / 100, weightBp, pointsBp: Math.round(sign * weightBp * units) };
+  });
+  const scoreBp = Math.min(10_000, Math.max(0, 10_000 + lines.reduce((s, l) => s + l.pointsBp, 0)));
+  return { scoreBp, lines };
+}
+
+/** One record behind a figure; `link` only when the reader may open it (the API decides). */
+export interface AppraisalHrRecord {
+  id: string;
+  label: string;
+  link: string | null;
+}
+export interface AppraisalHrIndicator {
+  key: AppraisalHrIndicatorKey;
+  value: number;
+  unit: 'days' | 'minutes' | 'requests' | 'actions' | 'trainings';
+  /** The list behind the figure (route + filter), only when the reader may see those records. */
+  link: string | null;
+  /** Leaves by type and actions by kind. */
+  breakdown?: { key: string; labelAr: string; value: number }[];
+  records?: AppraisalHrRecord[];
+}
+export interface AppraisalHrIndicators {
+  appraisalId: string;
+  period: { from: string; to: string };
+  /**
+   * Who reads: HR, the direct manager (the appraisal's manager or the current one by the org chart), or the employee
+   * himself once the appraisal is approved.
+   */
+  reader: 'hr' | 'direct_manager' | 'subject';
+  /** Only the figures this reader may see: no attendance figure for a reader who may not see the attendance. */
+  indicators: AppraisalHrIndicator[];
+  /**
+   * False when the reader may not see this employee's attendance (Governance — GOV-r ب; a former manager after a change):
+   * the attendance figures and the correction requests are left out, and the score counts only what is shown.
+   */
+  attendanceShown: boolean;
+  /** Computed attendance days of the period; absent when the attendance is not shown. */
+  attendanceDays?: number;
+  /** The weights the shown score uses: those of the figures shown. */
+  weights: AppraisalHrWeights;
+  score: { scoreBp: number; lines: AppraisalHrScoreLine[] } | null;
+  /** The setting is still «مؤقت حتى اعتماد المالك». */
+  provisional: boolean;
+}

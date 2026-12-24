@@ -16,7 +16,7 @@ import { recordAudit } from '../../core/audit/service';
 import { claimAttachments } from '../../core/files/service';
 import { Attachment } from '../../core/files/model';
 import { nextNumber } from '../../core/numbering/service';
-import { issueCode } from '../../core/coding';
+import { issueCode, objectIdsOf } from '../../core/coding';
 import { notify } from '../../core/notifications/service';
 import { Notification } from '../../core/notifications/model';
 import { User } from '../../core/auth/model';
@@ -67,6 +67,11 @@ export const GOV_NOTICE_DESK: NoticeDesk = {
   myLink: (id) => `/governance/my-notices/${id}`,
   auditResource: 'governance.notices',
 };
+/** The sending desks by sender: Governance's here, Business Development's from its module (bd/index.ts). */
+const DESKS = new Map<NoticeDesk['sender'], NoticeDesk>([[GOV_NOTICE_DESK.sender, GOV_NOTICE_DESK]]);
+export function registerNoticeDesk(desk: NoticeDesk): void {
+  DESKS.set(desk.sender, desk);
+}
 /** The desk's own notices: a row from before `senderDepartmentCode` existed is Governance's. */
 export const ofDesk = (desk: NoticeDesk): QueryFilter<unknown> => (desk.sender === 'governance' ? { senderDepartmentCode: { $ne: 'business_development' } } : { senderDepartmentCode: desk.sender });
 
@@ -285,6 +290,43 @@ export async function listMyNotices(req: AuthedRequest, desk: NoticeDesk = GOV_N
       return { _id: String(n._id), number: n.number, code: n.code ?? null, title: n.title, type: n.type, typeAr: GOV_NOTICE_TYPE_AR[n.type as GovNoticeType], sentAt: n.sentAt, sentByName: n.sentByName, read: !!at, readAr: at ? GOV_READ_AR.read : GOV_READ_AR.unread, readAt: at };
     }),
   };
+}
+
+/**
+ * «سجل الترميز» [DECISIONS §52 ز]: the page on which the caller opens each of these circulars — the sending desk's page
+ * for that desk's readers (its own `requireReader`: its members and the executive), its «تعاميمي» page (`myLink`) for a
+ * recipient; a notice that is neither, or gone, is left out. The pages' own checks, two queries for all the rows.
+ */
+export async function noticePagesFor(req: AuthedRequest, ids: readonly string[]): Promise<Map<string, string>> {
+  const valid = objectIdsOf(ids);
+  const out = new Map<string, string>();
+  if (!valid.length) return out;
+  const me = String(req.auth.user._id);
+  const [notices, delivered] = await Promise.all([
+    GovNotice.find({ _id: { $in: valid } }).select('senderDepartmentCode').lean(),
+    GovNotice.find({ _id: { $in: valid }, deliveredUserIds: me }).select('_id').lean(),
+  ]);
+  const mine = new Set(delivered.map((n) => String(n._id)));
+  const reads = new Map<NoticeDesk['sender'], boolean>();
+  const readsDesk = (desk: NoticeDesk) => {
+    if (!reads.has(desk.sender))
+      try {
+        desk.requireReader(req, 'سجل الإشعارات والتعاميم');
+        reads.set(desk.sender, true);
+      } catch {
+        reads.set(desk.sender, false);
+      }
+    return reads.get(desk.sender)!;
+  };
+  for (const n of notices) {
+    const id = String(n._id);
+    // As `ofDesk`: a row from before `senderDepartmentCode` existed is Governance's.
+    const desk = DESKS.get(n.senderDepartmentCode === 'business_development' ? 'business_development' : 'governance');
+    if (!desk) continue;
+    if (readsDesk(desk)) out.set(id, `${NOTICE_PAGE[desk.sender]}/${id}`);
+    else if (mine.has(id)) out.set(id, desk.myLink(id));
+  }
+  return out;
 }
 
 /** Files of a notice: Governance, the executive and its recipients (a News reader of a circular is a recipient). */

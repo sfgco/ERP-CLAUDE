@@ -19,6 +19,8 @@ import { registerBdExports } from './log';
 import { registerOrganizationWideAssigners } from '../../core/tasks/service';
 import { registerSummarySource } from '../../core/insights/weeklySummary';
 import { weeklyFigures } from './weekly';
+import { registerNoticeDesk } from '../governance/notices.service';
+import { BD_NOTICE_DESK } from './notices';
 
 let registered = false;
 /**
@@ -31,6 +33,8 @@ export function registerBdModule(): void {
   // BD-r (a) [DECISIONS §35]: «لوحة مهام القسم» of Business Development lists and assigns every active employee of the
   // organisation, through the platform's task rules.
   registerOrganizationWideAssigners(['bd_staff', 'bd_manager']);
+  // «سجل الترميز» [DECISIONS §52 ز]: a circular BD sends opens on BD's desk for the desk's readers (its own rule).
+  registerNoticeDesk(BD_NOTICE_DESK);
   // b3 [BD §4; Q14, Q17; ports P6, P7]: a development project is a task source and a Finance «المشروع أو العقد»; its files
   // open for BD, the executive, its responsible, the concerned department's manager and Finance; none is deleted.
   registerRecordResolver('bd_project', resolveProject);

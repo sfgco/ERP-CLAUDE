@@ -79,6 +79,20 @@ async function canEdit(user: UserDoc, news: NewsDoc): Promise<boolean> {
   );
 }
 
+/**
+ * The audience [EP §12.2 «الفئة المستهدفة», §12.3.9; DECISIONS §52 ب]: everyone, or one or more departments (several
+ * at once — «اختيار متعدد»), each a real department, each named once. An item for everyone keeps no department list.
+ */
+async function checkAudience(audienceAll: boolean, ids: string[]): Promise<string[]> {
+  if (audienceAll) return [];
+  const unique = [...new Set(ids.map(String))];
+  if (!unique.length)
+    throw badRequest('حدّد الفئة المستهدفة', [{ path: 'audienceDepartmentIds', message: 'اختر قسمًا واحدًا على الأقل' }]);
+  if ((await Department.countDocuments({ _id: { $in: unique }, deletedAt: null })) !== unique.length)
+    throw badRequest('قسم مستهدف غير موجود', [{ path: 'audienceDepartmentIds', message: 'قسم مستهدف غير موجود' }]);
+  return unique;
+}
+
 /** EP6 [EP §12.1; DECISIONS §40 Q7 (a)]: «التعاميم فقط من الإدارة العليا» — a circular is the executive's alone. */
 export const mayIssueCircular = (req: AuthedRequest) => req.auth.roleCodes.includes('executive');
 function assertCircularRight(req: AuthedRequest, kinds: (string | null | undefined)[]) {
@@ -95,8 +109,9 @@ export async function createNews(req: AuthedRequest, input: CreateNewsInput): Pr
     (allowed.length === 1 ? allowed[0].code : undefined);
   const dept = allowed.find((d) => d.code === code);
   if (!dept) throw forbidden('لا يمكنك النشر باسم هذا القسم');
-  if (!input.audienceAll && !input.audienceDepartmentIds.length) throw badRequest('حدّد الفئة المستهدفة');
-  const { departmentCode: _c, pinned, ...rest } = input;
+  const audienceDepartmentIds = await checkAudience(input.audienceAll, input.audienceDepartmentIds);
+  const { departmentCode: _c, pinned, ...fields } = input;
+  const rest = { ...fields, audienceDepartmentIds };
   const canPin = (await perm(user, 'approve')) !== null; // review E4: only approvers pin
   const ids = [...input.attachmentIds, ...(input.coverAttachmentId ? [input.coverAttachmentId] : [])];
   // Record and attachment claims commit together (review E7).
@@ -146,6 +161,11 @@ export async function updateNews(
   if (news.state === 'published' && !approver && (await getSetting('news.approvalRequired'))) throw forbidden('تعديل خبر منشور من صلاحية معتمِد القسم');
   const before = news.toObject();
   const { departmentCode: _c, pinned, ...rest } = input;
+  if (input.audienceAll !== undefined || input.audienceDepartmentIds !== undefined)
+    rest.audienceDepartmentIds = await checkAudience(
+      input.audienceAll ?? news.audienceAll,
+      input.audienceDepartmentIds ?? news.audienceDepartmentIds.map(String),
+    );
   Object.assign(news, rest);
   if (pinned !== undefined && approver) news.pinned = pinned; // `pinned` is ignored for non-approvers
   const ids = [...(input.attachmentIds ?? []), ...(input.coverAttachmentId ? [input.coverAttachmentId] : [])];
