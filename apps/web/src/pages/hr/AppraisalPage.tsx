@@ -11,6 +11,7 @@ import { Alert, Badge, Button, Card, Dialog, Field, Input, PageHeader, QueryErro
 import { useToast } from '@/shared/ui/Toast';
 import { appraisalTone, pct, type AppraisalRow, type PlanRow, type TemplateShape } from './_h3a';
 import { TAP } from './_ui';
+import { HrIndicatorsCard } from './HrIndicatorsCard';
 
 interface Detail extends AppraisalRow {
   cycle: { _id: string; nameAr: string; from: string; to: string; dueAt: string; template: TemplateShape } | null;
@@ -18,6 +19,8 @@ interface Detail extends AppraisalRow {
   plan?: PlanRow | null;
   actions: string[];
   canScore: boolean;
+  /** HR, the direct manager and the approved appraisal's employee read «مؤشرات الموارد البشرية» (DECISIONS §52 ي). */
+  canReadHrIndicators?: boolean;
 }
 
 /**
@@ -122,6 +125,8 @@ export function AppraisalPage() {
               </div>
             </div>
           </Card>
+
+          {a.canReadHrIndicators && <HrIndicatorsCard appraisalId={id} />}
 
           <Card title={t('performance.scoresTitle')}>
             {tpl ? (

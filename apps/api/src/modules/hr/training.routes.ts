@@ -123,7 +123,7 @@ trainingRouter.get(
   authorize('hr.training', 'view'),
   asyncHandler(async (req: AuthedRequest, res) => {
     const f: Record<string, unknown> = { deletedAt: null };
-    if (typeof req.query.year === 'string') f.startAt = { $gte: new Date(`${req.query.year}-01-01T00:00:00+03:00`), $lte: new Date(`${req.query.year}-12-31T23:59:59+03:00`) };
+    if (typeof req.query.year === 'string') f.startAt = { $gte: new Date(`${req.query.year}-01-01T00:00:00+03:00`), $lt: new Date(`${Number(req.query.year) + 1}-01-01T00:00:00+03:00`) };
     if (typeof req.query.state === 'string') f.state = req.query.state;
     // H4 dashboard drill-down [HR §5 خامساً «الدورات التدريبية المنفذة»]: courses that ended in a window of Riyadh days.
     // A day the calendar does not have is no window, as a malformed one never was (DECISIONS §38).

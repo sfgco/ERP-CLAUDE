@@ -783,7 +783,8 @@ describe('H3a §3.8 — training plan, needs, courses, participation and certifi
     const dmRep = await api(dm).post('/export', { resource: 'hr.training_participants', fields: ['fullNameAr'], filters: {}, format: 'preview', limit: 50 });
     expect(dmRep.status).toBe(200);
     expect(dmRep.body.total).toBe(2);
-    const courses = await api(hr).post('/export', { resource: 'hr.trainings', fields: ['number', 'title', 'participants', 'completed', 'stateAr'], filters: { year: String(new Date(start.getTime() + 3 * 3600_000).getUTCFullYear()) }, format: 'preview', limit: 50 }); // the Riyadh year the course starts in (a week from today may be next year)
+    // The course's own year in Riyadh (it starts in a week — past the new year in the last week of December).
+    const courses = await api(hr).post('/export', { resource: 'hr.trainings', fields: ['number', 'title', 'participants', 'completed', 'stateAr'], filters: { year: riyadhDate(start).slice(0, 4) }, format: 'preview', limit: 50 });
     expect(courses.body.rows[0].slice(2)).toEqual([2, 1, 'منفَّذة']);
     // API document lists the H3a routes with their permissions [HR §9.14].
     await makeUser('it@eayni.local', [{ role: 'employee' }, { role: 'system_admin' }]);
