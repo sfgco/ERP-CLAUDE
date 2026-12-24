@@ -3,12 +3,14 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { Bell, ChevronDown, LogOut, Menu, X } from 'lucide-react';
+import type { NewsNoticesPoll } from '@eayni/shared';
 import { useAuth } from '@/lib/auth';
 import { usePrefs } from '@/lib/preferences';
 import { get } from '@/lib/api';
 import { cx } from '@/shared/ui';
 import { BrandLockup } from './BrandLockup';
 import { HeaderSearch } from './HeaderSearch';
+import { NewsNotices } from './NewsNotices';
 import { CanOpenProvider } from './guards';
 import {
   BOTTOM_BAR,
@@ -75,9 +77,11 @@ export function AppShell() {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [groupState, setGroup] = useGroupState(user?.id);
+  // The page's one periodic request: the unread count, and (DECISIONS §52 ب) the news he has not seen.
   const unread = useQuery({
     queryKey: ['notifications', 'unread'],
-    queryFn: () => get<{ unread: number }>('/notifications?limit=1', { background: true }),
+    queryFn: () =>
+      get<{ unread: number; news?: NewsNoticesPoll }>('/notifications?limit=1&with=news', { background: true }),
     refetchInterval: 30_000,
     refetchIntervalInBackground: false,
   });
@@ -162,6 +166,8 @@ export function AppShell() {
         </main>
       </div>
       <BottomBar onMenu={() => setOpen(true)} badge={badge} />
+      {/* One store per signed-in user: another user on this browser starts with his own first-entry list. */}
+      <NewsNotices key={user?.id ?? 'anonymous'} poll={unread.data?.news} />
     </div>
   );
 }

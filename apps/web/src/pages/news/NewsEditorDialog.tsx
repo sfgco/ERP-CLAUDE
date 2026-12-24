@@ -35,6 +35,11 @@ interface F {
   publishTo?: string;
 }
 
+/** Add or remove one department of the audience list, keeping the others and their order (DECISIONS §52 ب). */
+export function toggleDepartment(ids: string[], id: string): string[] {
+  return ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
+}
+
 /** Publish / edit a news item [EP §12.2]: title, body, publishing department, audience, window, pin, images and files. */
 export function NewsEditorDialog({
   open,
@@ -87,9 +92,19 @@ export function NewsEditorDialog({
     setAttachments([]);
   }, [open, existing, depts.data, form]);
   const audience = form.watch('audience');
+  const targets = form.watch('audienceDepartmentIds') ?? [];
+  const toggleTarget = (id: string) => {
+    form.setValue('audienceDepartmentIds', toggleDepartment(targets, id));
+    form.clearErrors('audienceDepartmentIds');
+  };
   const required = t('common.requiredField');
   const submit = form.handleSubmit(async (v) => {
     setError(undefined);
+    // «أقسام محددة» names at least one department; the server checks it again (DECISIONS §52 ب).
+    if (v.audience === 'departments' && !v.audienceDepartmentIds.length) {
+      form.setError('audienceDepartmentIds', { type: 'required', message: t('news.pickDepartment') });
+      return;
+    }
     const body = {
       title: v.title,
       body: v.body,
@@ -150,29 +165,37 @@ export function NewsEditorDialog({
             {...form.register('body', { required, minLength: { value: 2, message: required } })}
           />
         </Field>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label={t('news.audience')}>
-            <Select {...form.register('audience')}>
-              <option value="all">{t('news.audienceAll')}</option>
-              <option value="departments">{t('news.audienceDepartments')}</option>
-            </Select>
+        <Field label={t('news.audience')}>
+          <Select {...form.register('audience')}>
+            <option value="all">{t('news.audienceAll')}</option>
+            <option value="departments">{t('news.audienceDepartments')}</option>
+          </Select>
+        </Field>
+        {audience === 'departments' && (
+          // DECISIONS §52 ب «اختيار متعدد»: one item for several departments, each a checkbox (44px on a phone, DECISIONS §46 M1).
+          <Field
+            label={t('news.targetDepartments')}
+            hint={t('news.targetDepartmentsHint')}
+            required
+            error={form.formState.errors.audienceDepartmentIds?.message}
+          >
+            <div className="flex flex-wrap gap-2" role="group" aria-label={t('news.targetDepartments')}>
+              {allDepts.data?.items.map((d) => (
+                <label
+                  key={d._id}
+                  className="flex cursor-pointer items-center gap-2 rounded-md border border-slate-200 px-3 py-1.5 text-sm max-md:min-h-11"
+                >
+                  <input
+                    type="checkbox"
+                    checked={targets.includes(d._id)}
+                    onChange={() => toggleTarget(d._id)}
+                  />
+                  {d.nameAr}
+                </label>
+              ))}
+            </div>
           </Field>
-          {audience === 'departments' && (
-            <Field label={t('news.targetDepartments')}>
-              <select
-                multiple
-                className="min-h-24 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                {...form.register('audienceDepartmentIds')}
-              >
-                {allDepts.data?.items.map((d) => (
-                  <option key={d._id} value={d._id}>
-                    {d.nameAr}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          )}
-        </div>
+        )}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Field label={t('news.publishFrom')} hint={t('news.windowHint')}>
             <DateInput type="datetime-local" {...form.register('publishFrom')} />

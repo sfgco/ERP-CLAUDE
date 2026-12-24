@@ -144,7 +144,12 @@ export function NewsDetailPage() {
                 )}
               </div>
               <p className="mt-2 text-xs text-slate-500">
-                {t('news.audience')}: {n.audienceAll ? t('news.audienceAll') : t('news.audienceDepartments')}
+                {t('news.audience')}:{' '}
+                {n.audienceAll
+                  ? t('news.audienceAll')
+                  : n.audienceDepartmentNames?.length
+                    ? n.audienceDepartmentNames.join(t('common.listSeparator'))
+                    : t('news.audienceDepartments')}
               </p>
             </Card>
           )}

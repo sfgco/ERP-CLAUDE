@@ -29,6 +29,8 @@ export interface NewsRow {
 export interface NewsDetail extends NewsRow {
   body: string;
   attachments: { _id: string; originalName: string; mimeType: string }[];
+  /** The audience's departments by name, when the item is for some departments only (DECISIONS §52 ب). */
+  audienceDepartmentNames?: string[];
   canEdit: boolean;
   canApprove: boolean;
   history: { _id: string; action: string; actorEmail?: string; note?: string; at: string }[];
