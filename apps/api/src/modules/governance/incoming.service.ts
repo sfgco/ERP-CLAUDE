@@ -21,7 +21,7 @@ import { Attachment } from '../../core/files/model';
 import { Department } from '../../core/org/model';
 import { riyadhDate } from '../../core/dates/businessDays';
 import { departmentManagerUserIds } from '../../core/tasks/jobs';
-import { cancelCode, getCode, registerIncoming } from '../../core/coding';
+import { cancelCode, getCode, objectIdsOf, registerIncoming } from '../../core/coding';
 import { OID, departmentNames, govReach, type GovReach } from './access';
 import { refuse } from './errors';
 import { GovIncoming, GovIncomingEvent, type GovIncomingDoc } from './incoming.model';
@@ -97,6 +97,17 @@ export async function canReadIncomingFiles(req: AuthedRequest, id: string): Prom
   if (!isReader(r)) return false;
   const circle = circleOf(r);
   return !!(await GovIncoming.exists({ _id: id, ...(circle ?? {}) }));
+}
+
+/** «سجل الترميز» [DECISIONS §52 ز]: of these incoming documents, those the caller reads — `getIncoming`'s check, one query. */
+export async function openableIncomingIds(req: AuthedRequest, ids: readonly string[]): Promise<Set<string>> {
+  const r = incomingReach(req);
+  const valid = objectIdsOf(ids);
+  if (!valid.length || !isReader(r)) return new Set();
+  const rows = await GovIncoming.find({ _id: { $in: valid }, ...(circleOf(r) ?? {}) })
+    .select('_id')
+    .lean();
+  return new Set(rows.map((d) => String(d._id)));
 }
 
 // ---- Views -----------------------------------------------------------------------------------------------------

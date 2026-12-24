@@ -13,7 +13,7 @@ import { effectivePermission } from '../rbac/service';
 import { riyadhDayRange } from '../dates/businessDays';
 import { DocumentCode, type DocumentCodeDoc } from './model';
 import { viewsOf, type CodeView } from './service';
-import { isSensitiveCodedType, openLinkFor, sensitiveCodedTypes } from './access';
+import { isSensitiveCodedType, openLinksFor, sensitiveCodedTypes } from './access';
 
 /**
  * «سجل الترميز» [the owner's request for NUM1; POL-ADM-001 control 7; DECISIONS §47 C10, §52 ز]: every issued number with
@@ -123,20 +123,6 @@ export async function registerFilter(
   return { $and: and };
 }
 
-/** At most `n` checks at a time: each row asks its document's own module. */
-async function mapLimit<T, R>(items: readonly T[], n: number, fn: (x: T) => Promise<R>): Promise<R[]> {
-  const out = new Array<R>(items.length);
-  let next = 0;
-  const worker = async () => {
-    while (next < items.length) {
-      const k = next++;
-      out[k] = await fn(items[k]!);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(n, items.length) }, worker));
-  return out;
-}
-
 /** Only the code, the type and classification, the department, the dates and the state (§52 ز). */
 function restrict(v: CodeView): RegisterRow {
   return {
@@ -171,8 +157,10 @@ export async function presentRows(
     (details.scope === 'all' ||
       (details.scope === 'department' && details.departmentIds.includes(v.departmentId)) ||
       (!!team && !!v.issuedBy.userId && team.has(v.issuedBy.userId)));
-  return mapLimit(views, 8, async (v): Promise<RegisterRow> => {
-    const link = reader.req ? await openLinkFor(reader.req, v) : null;
+  // One check per document type for all the rows (a page, or an export of thousands), never one per row.
+  const links = reader.req ? await openLinksFor(reader.req, views) : views.map(() => null);
+  return views.map((v, i) => {
+    const link = links[i] ?? null;
     return link || byGrant(v) ? { ...v, link, restricted: false } : restrict(v);
   });
 }

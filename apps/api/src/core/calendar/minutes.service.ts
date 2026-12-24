@@ -27,7 +27,7 @@ import { claimAttachments } from '../files/service';
 import { Attachment } from '../files/model';
 import { User } from '../auth/model';
 import { Department } from '../org/model';
-import { cancelCode, issueAmendedCode, issueCode } from '../coding';
+import { cancelCode, issueAmendedCode, issueCode, objectIdsOf } from '../coding';
 import { CalendarEvent } from './model';
 import { departmentMemberIds, findEventFor } from './service';
 import { MeetingMinutes, MeetingMinutesEvent, type MeetingMinutesDoc } from './minutes.model';
@@ -155,6 +155,18 @@ export async function canReadMinutesFiles(req: AuthedRequest, id: string): Promi
     minutesReach(req),
   ]);
   return !!m && canReadMinutes(m, r);
+}
+/** «سجل الترميز» [DECISIONS §52 ز]: of these minutes, those the caller reads (M8) — `canReadMinutes`, one query. */
+export async function openableMinutesIds(req: AuthedRequest, ids: readonly string[]): Promise<Set<string>> {
+  const valid = objectIdsOf(ids);
+  if (!valid.length) return new Set();
+  const [rows, r] = await Promise.all([
+    MeetingMinutes.find({ _id: { $in: valid } })
+      .select('organizerId departmentId participantIds state code')
+      .lean() as unknown as Promise<Minutes[]>,
+    minutesReach(req),
+  ]);
+  return new Set(rows.filter((m) => canReadMinutes(m, r)).map((m) => String(m._id)));
 }
 /** The files of minutes no longer editable stay (M5). */
 export async function minutesFilesLocked(id: string): Promise<boolean> {

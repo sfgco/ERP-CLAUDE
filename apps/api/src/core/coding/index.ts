@@ -7,7 +7,15 @@ import { exportRegister, readerReachOf } from './register';
  * document's final approval, `registerIncoming` for an incoming document, `cancelCode` and `issueAmendedCode` from their
  * own cancel and amendment actions, and the readers `liveCodeOf`, `codesOf`, `getCode`.
  */
-export { hasCodedDocumentAccess, registerCodedDocumentAccess, type CodedDocumentOpen } from './access';
+/** §52 ز: each module's check of who opens its coded document from «سجل الترميز» (access.ts). */
+export {
+  hasCodedDocumentAccess,
+  objectIdsOf,
+  openOn,
+  registerCodedDocumentAccess,
+  type CodedDocumentAnswer,
+  type CodedDocumentOpenMany,
+} from './access';
 export {
   cancelCode,
   codesOf,

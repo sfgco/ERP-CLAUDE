@@ -11,10 +11,10 @@ import { canAccessDiscussion, discussionByNumber } from './core/discussions/serv
 import { runEventReminders } from './core/calendar/jobs';
 import { runDocumentExpiryAlerts } from './core/documents/service';
 import { registerExportResource } from './core/export/service';
-import { ensureCodingRegistry, registerCodedDocumentAccess, registerCodingCore } from './core/coding';
+import { ensureCodingRegistry, openOn, registerCodedDocumentAccess, registerCodingCore } from './core/coding';
 import { withCodingGrants } from './core/coding/roles';
 import { withMinutesGrants } from './core/calendar/minutes.roles';
-import { canReadMinutesFiles, minutesFilesLocked } from './core/calendar/minutes.service';
+import { canReadMinutesFiles, minutesFilesLocked, openableMinutesIds } from './core/calendar/minutes.service';
 import { User } from './core/auth/model';
 import { Department } from './core/org/model';
 import { Role } from './core/rbac/model';
@@ -119,7 +119,9 @@ export function registerModules(): void {
   registerRecordAccess(MEETING_MINUTES_OWNER, (req, id) => canReadMinutesFiles(req, id));
   registerRecordLock(MEETING_MINUTES_OWNER, (id) => minutesFilesLocked(id));
   // «سجل الترميز» [DECISIONS §52 ز]: a minutes' number opens for its readers (M8) — the minutes page's own check.
-  registerCodedDocumentAccess(MEETING_MINUTES_DOCUMENT_TYPE, (req, id) => canReadMinutesFiles(req, id));
+  registerCodedDocumentAccess(MEETING_MINUTES_DOCUMENT_TYPE, async (req, ids) =>
+    openOn(await openableMinutesIds(req, ids)),
+  );
   registerRecordResolver('calendar_event', async (idOrNumber) => {
     const ev = await CalendarEvent.findOne({
       deletedAt: null,

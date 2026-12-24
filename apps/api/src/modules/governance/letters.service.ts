@@ -35,7 +35,7 @@ import { Department } from '../../core/org/model';
 import { OID, departmentNames, govReach, type GovReach } from './access';
 import { refuse } from './errors';
 import { GovLetter, GovLetterEvent, type GovLetterDoc } from './letters.model';
-import { issueCode } from '../../core/coding';
+import { issueCode, objectIdsOf } from '../../core/coding';
 import { LETTER_CODE_CLASSIFICATION, LETTER_DOCUMENT_TYPE, letterEvent } from './letters.numbers';
 
 /**
@@ -172,14 +172,20 @@ async function loadVisible(req: AuthedRequest, id: string) {
   return { l, r };
 }
 
-/** «سجل الترميز» [DECISIONS §52 ز]: the number's link opens for whoever opens the letter's page — the page's own check. */
-export async function canOpenLetter(req: AuthedRequest, id: string): Promise<boolean> {
-  if (!OID.test(id)) return false;
-  const [l, r] = await Promise.all([
-    GovLetter.findById(id).lean() as unknown as Promise<Letter | null>,
+/**
+ * «سجل الترميز» [DECISIONS §52 ز]: of these letters, those whose page the caller opens — the page's own check (`canRead`),
+ * one query for all the rows.
+ */
+export async function openableLetterIds(req: AuthedRequest, ids: readonly string[]): Promise<Set<string>> {
+  const valid = objectIdsOf(ids);
+  if (!valid.length) return new Set();
+  const [letters, r] = await Promise.all([
+    GovLetter.find({ _id: { $in: valid } })
+      .select('departmentId createdBy forwardedAt')
+      .lean() as unknown as Promise<Letter[]>,
     letterReach(req),
   ]);
-  return !!l && canRead(l, r);
+  return new Set(letters.filter((l) => canRead(l, r)).map((l) => String(l._id)));
 }
 
 /** The gate of a step on a letter: 404 when the letter is out of sight, 403 with the reason when the step is someone else's. */

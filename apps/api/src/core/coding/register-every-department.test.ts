@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { Types } from 'mongoose';
 import {
   IT_CODING_DOCUMENT_TYPES,
   GOV_INCOMING_DOCUMENT_TYPE,
@@ -7,7 +8,7 @@ import {
   SALES_CODING_DOCUMENT_TYPES,
   SUS_CODING_DOCUMENT_TYPES,
 } from '@eayni/shared';
-import { makeUser, loginAs, testApp } from '../../test/helpers';
+import { makeDepartment, makeUser, loginAs, testApp } from '../../test/helpers';
 import { govApi as api, govSetup, type GovFx } from '../../test/govFixtures';
 import { baselineDefinitions } from '../../bootstrap';
 import { Role } from '../rbac/model';
@@ -16,9 +17,24 @@ import type { Actor } from '../http/context';
 import { LETTER_DOCUMENT_TYPE } from '../../modules/governance/letters.numbers';
 import { NOTICE_DOCUMENT_TYPE } from '../../modules/governance/notices.service';
 import { ATTACHMENT_DOCUMENT_TYPE } from '../../modules/governance/attachments.service';
+import { CooperationCertificate, SalesContract } from '../../modules/sales/contracts.model';
+import { Quote } from '../../modules/sales/quotes.model';
+import { OpsIssuedReport } from '../../modules/ops/model';
+import { GovLetter } from '../../modules/governance/letters.model';
+import { GovApprovedAttachment } from '../../modules/governance/attachments.model';
+import { GovIncoming } from '../../modules/governance/incoming.model';
+import { ItContract } from '../../modules/it/infra.model';
+import {
+  SusAgreement,
+  SusCertificate,
+  SusInitiative,
+  SusIssuedReport,
+  SusPartnership,
+} from '../../modules/sustainability/model';
+import { MeetingMinutes } from '../calendar/minutes.model';
 import { CodingClassification, DocumentCode, DocumentCodeEvent } from './model';
 import { cancelCode, ensureCodingRegistry, issueCode } from './service';
-import { hasCodedDocumentAccess, registerCodedDocumentAccess } from './access';
+import { hasCodedDocumentAccess, openOn, registerCodedDocumentAccess } from './access';
 
 /**
  * «سجل الترميز لجميع الأقسام» [the owner's decision, DECISIONS §52 ز; §47 C10]: every department reads the whole register,
@@ -284,9 +300,11 @@ describe('§52 ز — a number’s link and content follow its document’s own 
   it('a sensitive type: its content and link only for one who may open it — Governance, the executive and the department manager included', async () => {
     const fx = await setup();
     const reem = String(fx.u.reem._id);
-    registerCodedDocumentAccess('test.sensitive', async (req) => String(req.auth.user._id) === reem, {
-      sensitive: true,
-    });
+    registerCodedDocumentAccess(
+      'test.sensitive',
+      async (req, ids) => openOn(String(req.auth.user._id) === reem ? ids : []),
+      { sensitive: true },
+    );
     const { code } = await issueCode(
       {
         classification: 'LTR-OUT',
@@ -343,6 +361,263 @@ describe('§52 ز — a number’s link and content follow its document’s own 
     ])
       expect(hasCodedDocumentAccess(type), type).toBe(true);
     expect(hasCodedDocumentAccess('test.contract')).toBe(false);
+  });
+});
+
+describe('§52 ز — each document type: one who may open it gets its link, anyone else a plain row', () => {
+  /**
+   * Each document is a bare record of its module (only the fields its page's check reads, written straight to its
+   * collection) with a code issued for it; the row is read through the register as each person reads it. «Opens»: the
+   * link is the page the module answered. «Plain»: no link, no subject — and the document's own route refuses him.
+   */
+  it('Sales, Operations, Governance, IT, Sustainability and the minutes: allowed and refused, through each module’s own check', async () => {
+    const fx = await setup();
+    const [it] = await Promise.all([
+      makeDepartment('it', 'التقنية'),
+      makeDepartment('sustainability', 'التنمية المستدامة والشراكات'),
+    ]);
+    await makeUser('itstaff@eayni.local', [{ role: 'employee' }], {
+      departmentId: it._id,
+      displayNameAr: 'موظف تقنية تجريبي',
+    });
+    const t = { ...fx.t, itstaff: await loginAs('itstaff@eayni.local') };
+    type Who = keyof typeof t;
+    const oid = () => new Types.ObjectId();
+    const code = async (documentType: string, documentId: unknown, dept: { _id: unknown }, link: string) =>
+      (
+        await issueCode(
+          {
+            classification: 'CTR-SRV',
+            documentType,
+            documentId: String(documentId),
+            title: `مستند تجريبي ${documentType}`,
+            departmentId: String(dept._id),
+            link,
+          },
+          fx.actor,
+          null,
+          AT,
+        )
+      ).code;
+    const rowFor = async (who: Who, c: string) => {
+      const res = await api(t[who]).get(`/coding/register/${c}`);
+      expect(res.status, `${who} ${c}`).toBe(200);
+      return res.body as Row;
+    };
+    const opens = async (who: Who, c: string, link: string) =>
+      expect(await rowFor(who, c), `${who} opens ${c}`).toMatchObject({ link, restricted: false });
+    const plain = async (who: Who, c: string, route: string) => {
+      expect(await rowFor(who, c), `${who} plain ${c}`).toMatchObject({
+        link: null,
+        restricted: true,
+        title: '',
+      });
+      expect([403, 404], `${who} ${route}`).toContain((await api(t[who]).get(route)).status);
+    };
+    const { reem, majed, sultan } = fx.u;
+    const { sales, ops } = fx.dept;
+
+    // Sales: a rep opens his own contract, quote and cooperation certificate (through its contract); another rep doesn't.
+    const contract = oid();
+    await SalesContract.collection.insertOne({
+      _id: contract,
+      ownerUserId: reem._id,
+      departmentId: sales._id,
+      deletedAt: null,
+    });
+    const contractCode = await code(
+      SALES_CODING_DOCUMENT_TYPES.contract,
+      contract,
+      sales,
+      `/sales/contracts/${contract}`,
+    );
+    await opens('reem', contractCode, `/sales/contracts/${contract}`);
+    await plain('majed', contractCode, `/sales/contracts/${contract}`);
+    const quote = oid();
+    await Quote.collection.insertOne({
+      _id: quote,
+      ownerUserId: reem._id,
+      departmentId: sales._id,
+      deletedAt: null,
+    });
+    const quoteCode = await code(SALES_CODING_DOCUMENT_TYPES.quote, quote, sales, `/sales/quotes/${quote}`);
+    await opens('reem', quoteCode, `/sales/quotes/${quote}`);
+    await plain('majed', quoteCode, `/sales/quotes/${quote}`);
+    const cert = oid();
+    await CooperationCertificate.collection.insertOne({ _id: cert, contractId: contract });
+    const certCode = await code(
+      SALES_CODING_DOCUMENT_TYPES.certificate,
+      cert,
+      sales,
+      `/sales/contracts/${contract}`,
+    );
+    await opens('reem', certCode, `/sales/contracts/${contract}`);
+    await plain('majed', certCode, `/sales/contracts/${contract}`);
+
+    // Operations: the issued monthly report for its readers (the executive), not for a field employee; a report that
+    // does not exist has no link even for its readers.
+    const report = oid();
+    await OpsIssuedReport.collection.insertOne({
+      _id: report,
+      report: 'monthly',
+      period: '2026-11',
+      state: 'issued',
+    });
+    const reportCode = await code(
+      OPS_CODING_DOCUMENT_TYPES.monthlyReport,
+      report,
+      ops,
+      `/ops/monthly-report?issued=${report}`,
+    );
+    await opens('ceo', reportCode, `/ops/monthly-report?issued=${report}`);
+    await plain('rashed', reportCode, `/ops/reports/monthly/issued/${report}`);
+    const goneReport = oid();
+    const goneReportCode = await code(
+      OPS_CODING_DOCUMENT_TYPES.monthlyReport,
+      goneReport,
+      ops,
+      `/ops/monthly-report?issued=${goneReport}`,
+    );
+    expect(await rowFor('ceo', goneReportCode)).toMatchObject({ link: null });
+
+    // Governance: a Sales letter for its department's manager; the approved attachment for a reader of its audience,
+    // through Governance's door outside BD (the executive keeps the recorded page); the incoming document referred to
+    // Sales for the Sales manager.
+    const letter = oid();
+    await GovLetter.collection.insertOne({
+      _id: letter,
+      departmentId: sales._id,
+      createdBy: sultan._id,
+      forwardedAt: null,
+    });
+    const letterCode = await code(LETTER_DOCUMENT_TYPE, letter, sales, `/governance/letters/${letter}`);
+    await opens('sultan', letterCode, `/governance/letters/${letter}`);
+    await plain('reem', letterCode, `/governance/letters/${letter}`);
+    const attachment = oid();
+    await GovApprovedAttachment.collection.insertOne({
+      _id: attachment,
+      audience: 'departments',
+      departmentIds: [sales._id],
+      deletedAt: null,
+    });
+    const attachmentCode = await code(
+      ATTACHMENT_DOCUMENT_TYPE,
+      attachment,
+      fx.dept.governance,
+      `/bd/attachments/${attachment}`,
+    );
+    await opens('reem', attachmentCode, `/governance/attachments/${attachment}`);
+    await opens('ceo', attachmentCode, `/bd/attachments/${attachment}`);
+    await plain('rashed', attachmentCode, `/governance/attachments/${attachment}`);
+    const incoming = oid();
+    await GovIncoming.collection.insertOne({ _id: incoming, referredDepartmentId: sales._id });
+    const incomingCode = await code(
+      GOV_INCOMING_DOCUMENT_TYPE,
+      incoming,
+      fx.dept.governance,
+      `/governance/incoming/${incoming}`,
+    );
+    await opens('sultan', incomingCode, `/governance/incoming/${incoming}`);
+    await plain('reem', incomingCode, `/governance/incoming/${incoming}`);
+
+    // IT: a vendor contract for IT's staff, not for Sales' staff; one that does not exist has no link.
+    const itContract = oid();
+    await ItContract.collection.insertOne({ _id: itContract });
+    const itCode = await code(
+      IT_CODING_DOCUMENT_TYPES.contract,
+      itContract,
+      it,
+      `/it/contracts/${itContract}`,
+    );
+    await opens('itstaff', itCode, `/it/contracts/${itContract}`);
+    await plain('reem', itCode, `/it/contracts/${itContract}`);
+    const goneContract = oid();
+    const goneItCode = await code(
+      IT_CODING_DOCUMENT_TYPES.contract,
+      goneContract,
+      it,
+      `/it/contracts/${goneContract}`,
+    );
+    expect(await rowFor('itstaff', goneItCode)).toMatchObject({ link: null, restricted: true });
+
+    // Sustainability: the agreement on its partnership's page, the certificate on its initiative's, the issued monthly
+    // and annual reports — for their readers (the executive), not for a Sales employee.
+    const partnership = oid();
+    const agreement = oid();
+    await SusPartnership.collection.insertOne({ _id: partnership, deletedAt: null });
+    await SusAgreement.collection.insertOne({ _id: agreement, partnershipId: partnership, deletedAt: null });
+    const agreementCode = await code(
+      SUS_CODING_DOCUMENT_TYPES.agreement,
+      agreement,
+      sales,
+      `/sustainability/partnerships/${partnership}`,
+    );
+    await opens('ceo', agreementCode, `/sustainability/partnerships/${partnership}`);
+    await plain('reem', agreementCode, `/sustainability/partnerships/${partnership}`);
+    const initiative = oid();
+    const susCert = oid();
+    await SusInitiative.collection.insertOne({ _id: initiative, deletedAt: null });
+    await SusCertificate.collection.insertOne({ _id: susCert, initiativeId: initiative });
+    const susCertCode = await code(
+      SUS_CODING_DOCUMENT_TYPES.certificate,
+      susCert,
+      sales,
+      `/sustainability/initiatives/${initiative}`,
+    );
+    await opens('ceo', susCertCode, `/sustainability/initiatives/${initiative}`);
+    await plain('reem', susCertCode, `/sustainability/initiatives/${initiative}`);
+    for (const [kind, type, period] of [
+      ['monthly', SUS_CODING_DOCUMENT_TYPES.monthlyReport, '2026-11'],
+      ['annual', SUS_CODING_DOCUMENT_TYPES.annualReport, '2025'],
+    ] as const) {
+      const copy = oid();
+      await SusIssuedReport.collection.insertOne({ _id: copy, kind, period, state: 'issued' });
+      const copyCode = await code(type, copy, sales, `/sustainability/${kind}-report?issued=${copy}`);
+      await opens('ceo', copyCode, `/sustainability/${kind}-report?issued=${copy}`);
+      await plain('reem', copyCode, `/sustainability/reports/issued/${copy}`);
+    }
+
+    // The minutes: an invitee of the approved minutes opens them; an employee who was not invited does not.
+    const minutes = oid();
+    const minutesCode = await code(
+      MEETING_MINUTES_DOCUMENT_TYPE,
+      minutes,
+      ops,
+      `/calendar/minutes/${minutes}`,
+    );
+    await MeetingMinutes.collection.insertOne({
+      _id: minutes,
+      state: 'approved',
+      code: minutesCode,
+      organizerId: majed._id,
+      departmentId: ops._id,
+      participantIds: [reem._id],
+    });
+    await opens('reem', minutesCode, `/calendar/minutes/${minutes}`);
+    await plain('rashed', minutesCode, `/calendar/minutes/${minutes}`);
+
+    // The list and the export draw the same answers, one check per type for all the rows.
+    const rows = rowsOf((await list(fx, 'reem', '?limit=100')).body);
+    for (const [c, link] of [
+      [contractCode, `/sales/contracts/${contract}`],
+      [attachmentCode, `/governance/attachments/${attachment}`],
+      [minutesCode, `/calendar/minutes/${minutes}`],
+    ] as const)
+      expect(rows.get(c), c).toMatchObject({ link, restricted: false });
+    for (const c of [letterCode, itCode, agreementCode, reportCode])
+      expect(rows.get(c), c).toMatchObject({ link: null, restricted: true });
+    const exported = await api(t.ceo).post('/export', {
+      resource: 'coding.register',
+      fields: ['code', 'link'],
+      filters: {},
+      format: 'preview',
+      limit: 1000,
+    });
+    const links = new Map((exported.body.rows as string[][]).map(([c, l]) => [c, l]));
+    expect(links.get(reportCode)).toMatch(new RegExp(`/ops/monthly-report\\?issued=${report}$`));
+    expect(links.get(goneReportCode)).toBe('');
+    // The executive reads every Sales contract (his own grant), so the export gives him its page.
+    expect(links.get(contractCode)).toMatch(new RegExp(`/sales/contracts/${contract}$`));
   });
 });
 

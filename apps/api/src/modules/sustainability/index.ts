@@ -4,10 +4,11 @@ import { registerCalendarSource } from '../../core/calendar/sources';
 import { registerRecordResolver } from '../../core/records/resolvers';
 import { registerNumberLookup, singleHit } from '../../core/records/numberSearch';
 import { registerTaskSourceResolver } from '../../core/tasks/service';
-import { SUS_CODING_DOCUMENT_TYPES, SUS_KPIS } from '@eayni/shared';
-import { registerCodedDocumentAccess } from '../../core/coding';
+import { SUS_CODING_DOCUMENT_TYPES, SUS_KPIS, SUS_REPORT_DOCUMENT_TYPE } from '@eayni/shared';
+import { objectIdsOf, openOn, registerCodedDocumentAccess } from '../../core/coding';
+import { openableIssuedReportIds } from './issuedReports';
 import { registerKpiDefinitions } from '../../core/kpi/registry';
-import { OID, perm, wide } from './access';
+import { OID, perm } from './access';
 import { canReadCertificateFile, initiativeRevenueOfMonth } from './outcomes.service';
 import { awarenessInitiativesOf, communityEventsOf, communityPartnershipsOf } from './monthlyReport';
 import { registerSustainabilityReports } from './reports';
@@ -16,11 +17,11 @@ import { registerJob } from '../../core/jobs/registry';
 import { periodBounds } from '../../core/kpi/service';
 import { canReadGrant, grantLabel, grantsValue, runGrantDeadlineJob } from './grants.service';
 import { kpiPeriodMonths, registerKpiProvider } from './impact.service';
-import { activePartnershipsOn, canReadAgreement, canReadPartnership, partnershipLabel, runAgreementExpiryJob, runPartnershipReviewJob } from './partnerships.service';
+import { activePartnershipsOn, canReadAgreement, canReadPartnership, openableAgreementIds, partnershipLabel, runAgreementExpiryJob, runPartnershipReviewJob } from './partnerships.service';
 import { riyadhDay } from './access';
 import { awarenessBeneficiaries, canReadPlanFile, canReadVolunteering, volunteeringBetween, volunteeringLabel } from './community.service';
 import { SusAgreement, SusCertificate, SusEntity } from './model';
-import { canReadRequest, requestLabel, scheduledBetween } from './requests.service';
+import { canReadRequest, openableRequestIds, requestLabel, scheduledBetween } from './requests.service';
 import { entityNames } from './service';
 import { registerSummarySource } from '../../core/insights/weeklySummary';
 import { weeklyFigures } from './weekly';
@@ -90,18 +91,15 @@ export function registerSustainabilityModule(): void {
   // «سجل الترميز» [DECISIONS §52 ز]: a number's link opens for whoever opens its document's page — the page's own checks.
   // An agreement opens on its partnership's page (both checks), a certificate on its initiative's, an issued report on
   // the report's page for the report's readers (the department and the executive).
-  registerCodedDocumentAccess(SUS_CODING_DOCUMENT_TYPES.agreement, async (req, id) => {
-    if (!OID.test(id)) return false;
-    const a = await SusAgreement.findById(id).select('partnershipId').lean();
-    return !!a && (await canReadAgreement(req, id)) && canReadPartnership(req, String(a.partnershipId));
+  // One query per type for all the rows.
+  registerCodedDocumentAccess(SUS_CODING_DOCUMENT_TYPES.agreement, async (req, ids) => openOn(await openableAgreementIds(req, ids)));
+  registerCodedDocumentAccess(SUS_CODING_DOCUMENT_TYPES.certificate, async (req, ids) => {
+    const certs = await SusCertificate.find({ _id: { $in: objectIdsOf(ids) } }).select('initiativeId').lean();
+    const open = await openableRequestIds(req, 'initiative', certs.map((c) => String(c.initiativeId)));
+    return openOn(certs.filter((c) => open.has(String(c.initiativeId))).map((c) => String(c._id)));
   });
-  registerCodedDocumentAccess(SUS_CODING_DOCUMENT_TYPES.certificate, async (req, id) => {
-    if (!OID.test(id)) return false;
-    const c = await SusCertificate.findById(id).select('initiativeId').lean();
-    return !!c && canReadRequest(req, 'initiative', String(c.initiativeId));
-  });
-  for (const type of [SUS_CODING_DOCUMENT_TYPES.monthlyReport, SUS_CODING_DOCUMENT_TYPES.annualReport])
-    registerCodedDocumentAccess(type, (req) => wide(req, 'sustainability.reports', 'view'));
+  for (const kind of ['monthly', 'annual'] as const)
+    registerCodedDocumentAccess(SUS_REPORT_DOCUMENT_TYPE[kind], async (req, ids) => openOn(await openableIssuedReportIds(req, kind, ids)));
   registerJob('sustainability.partnerships.reviews', (now) => runPartnershipReviewJob(now), 'daily');
   registerJob('sustainability.agreements.expiry', (now) => runAgreementExpiryJob(now), 'daily');
   registerJob('sustainability.grants.deadlines', (now) => runGrantDeadlineJob(now), 'daily');
