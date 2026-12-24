@@ -370,7 +370,7 @@ export function QuotePage() {
         {error && <Alert kind="error">{error}</Alert>}
         {internal && (
           <p className="text-sm text-slate-700">
-            {/* Two digits, so a 0.01% discount never reads 0.0% where the executive decides (§52 أ). */}
+            {/* Two digits, so a 0.01% discount never reads 0.0% where the executive decides (DECISIONS §52 a). */}
             {t('sales.quotes.maxDiscount', {
               pct: ((d.maxDiscountBp ?? 0) / 100).toLocaleString('ar-SA-u-nu-latn', {
                 maximumFractionDigits: 2,
