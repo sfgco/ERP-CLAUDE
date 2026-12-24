@@ -545,7 +545,7 @@ export function GovLetterPage() {
           {l.writers.length > 0 && (
             <div>
               <dt className="text-slate-500">{t('gov.letters.flw22.writers')}</dt>
-              <dd className="break-words">{l.writers.join('، ')}</dd>
+              <dd className="break-words">{l.writers.join(t('common.listSeparator'))}</dd>
             </div>
           )}
           {l.approvedByName && (
