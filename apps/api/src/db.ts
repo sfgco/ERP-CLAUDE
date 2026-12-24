@@ -50,8 +50,9 @@ export function mongooseConnectOptions(indexes: 'connect' | 'deploy', options: C
 
 /**
  * A deployed stage should use Atlas's standard `mongodb://host1,host2,host3/…` string, not `mongodb+srv://`: the driver
- * 6.x checks the hosts an SRV lookup returns against the wrong form of the name (GHSA-qmhq-mh7j-xr7c, fixed only in
- * driver 7 = mongoose 9; DECISIONS §48 «فحص المكتبات»). Returns the warning to log, or undefined.
+ * 6.x checked the hosts an SRV lookup returns against the wrong form of the name (GHSA-qmhq-mh7j-xr7c, fixed in driver
+ * 7.8; this API runs 7.9 since mongoose 9). The warning stays until the owner decides (DECISIONS §48 «فحص المكتبات»).
+ * Returns the warning to log, or undefined.
  */
 export function srvConnectionWarning(uri: string, production: boolean): string | undefined {
   return production && /^mongodb\+srv:\/\//i.test(uri.trim())
