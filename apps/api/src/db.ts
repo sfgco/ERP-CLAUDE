@@ -60,7 +60,10 @@ export function srvConnectionWarning(uri: string, production: boolean): string |
     : undefined;
 }
 
-export async function connectDb(uri = env().MONGODB_URI, options: ConnectOptions = {}): Promise<typeof mongoose> {
+export async function connectDb(
+  uri = env().MONGODB_URI,
+  options: ConnectOptions = {},
+): Promise<typeof mongoose> {
   if (mongoose.connection.readyState === 1) return mongoose;
   if (!connecting) {
     if (!uri) throw new Error('MONGODB_URI is not set');
@@ -108,7 +111,8 @@ export async function ensureCollectionsAndIndexes(concurrency = 4): Promise<Inde
       try {
         await model.createCollection();
       } catch (err) {
-        if ((err as { code?: number }).code !== 48) errors.push({ model: name, message: (err as Error).message }); // 48 NamespaceExists
+        if ((err as { code?: number }).code !== 48)
+          errors.push({ model: name, message: (err as Error).message }); // 48 NamespaceExists
       }
       try {
         await model.createIndexes();
