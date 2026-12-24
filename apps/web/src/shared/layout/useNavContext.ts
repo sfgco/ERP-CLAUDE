@@ -103,7 +103,8 @@ export function useNavContext(): NavContext & { pending: boolean } {
     scope: (resource) => user?.permissions.find((p) => p.resource === resource)?.scope,
     hasRole: (...roles) => !!user?.roles.some((r) => roles.includes(r.role)),
     department: departmentCode,
-    employee: !!user?.employeeId,
+    // HR's own lookup, the one its «ملفي» endpoints answer by (QA HR-5) — not the account's stored link.
+    employee: !!user?.hasEmployeeFile,
     team: !!team.data?.items.length,
     teamInbox: inbox.data?.total ?? 0,
     pending: team.isPending || inbox.isPending,

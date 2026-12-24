@@ -42,6 +42,11 @@ export interface CurrentUser {
   roles: { role: string; departmentId?: string; implied?: boolean }[];
   departmentId?: string;
   employeeId?: string;
+  /**
+   * The account has an employee file (HR's own lookup): without one there is no «ملفي» to show, and the portal never
+   * asks for it (QA HR-5; DECISIONS §40 Q29). The system admin may have none.
+   */
+  hasEmployeeFile: boolean;
   status: (typeof ACCOUNT_STATUSES)[number];
   mfaEnabled: boolean;
   mfaRequired: boolean;
