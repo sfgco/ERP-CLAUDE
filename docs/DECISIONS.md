@@ -3130,5 +3130,64 @@ The rulings below are the builder's on what the owner's request and the specs le
 - **و. الطلبات البيعية — «قرار المالك».** When the result of an assessment or an inspection is recorded (destruction, scrap, asset returns and the like), at least one photo is required and the server refuses the result without one. _State: not started; waits for `infra-qa-owner-sales` (the same Sales request files) to merge._
 - **ز. سجل الترميز لجميع الأقسام — «قرار المالك».** Every department reads the whole numbering register, read only; the link from a number to its document opens only for one who may open that document. _State: not started; waits for `infra-deps-zod4` (it changes `core/coding`) to merge._
 - **ح. الترميز للعملاء — «مؤقت حتى اعتماد المالك»** (the owner: «شف الأنسب»). The documents that go to the customer (the quote, the contract, the certificate, the report) carry their official code in the PDF and in the email; the customer file gains «مستندات العميل», every code of the customer's documents with its state. _State: not started._
-- **ط. PDF — «قرار المالك»: «اي شي يحتاج يتحول لـpdf حوله».** A list of every document and page that is printed or sent (quotes, contracts, letters, certificates, reports, minutes, circulars, the numbering register, Finance's statements), and «تنزيل PDF» for each that has none, through an HTML template and the conversion the platform already uses; the list and each row's state are written here. «مؤقت حتى اعتماد المالك»: the server-side Chromium renderer is still not configured (§1 item 11 — it needs its own function, a cloud resource that is not created from here), so the conversion used is the printable page the browser saves as PDF. _State: not started._
+- **ط. PDF — «قرار المالك»: «اي شي يحتاج يتحول لـpdf حوله».** A list of every document and page that is printed or sent (quotes, contracts, letters, certificates, reports, minutes, circulars, the numbering register, Finance's statements), and «تنزيل PDF» for each that has none, through an HTML template and the conversion the platform already uses; the list and each row's state are written here. «مؤقت حتى اعتماد المالك»: the server-side Chromium renderer is still not configured (§1 item 11 — it needs its own function, a cloud resource that is not created from here), so the conversion used is the printable page the browser saves as PDF. _State: being built on `infra-notes-pdf` — the list below; rows marked «يُضاف في infra-notes-pdf» are in progress._
+
+  **قائمة المستندات المطبوعة أو المرسلة** (checked on `main` 2026-12-24; «الشاشة» is where the owner finds the button):
+
+  | المستند | القسم | الشاشة | الحالة |
+  |---|---|---|---|
+  | عرض السعر (نسخة العميل) | المبيعات | `/sales/quotes/:id` › «نسخة العميل» | كان موجوداً |
+  | شهادة التعاون للعقد | المبيعات | `/sales/contracts/:id` › الشهادات | كان موجوداً (ملف HTML محفوظ) |
+  | العقد الدوري (ملخص العقد وجدوله) | المبيعات | `/sales/contracts/:id` | يُضاف في infra-notes-pdf |
+  | الطلب البيعي ومحاضر الفحص (التأجير، الإتلاف، السكراب، الرجيع) | المبيعات | `/sales/requests/:id` | ينتظر `sales-discount-exec` و`sales-container-pricing` (نفس ملف الصفحة) |
+  | مستندات العميل | المبيعات | `/sales/customers/:id` › «مستندات العميل» | ينتظر `sales-discount-exec` |
+  | تقارير المبيعات وتقرير أداء القسم | المبيعات | `/sales/reports` | كان موجوداً |
+  | الفاتورة — النسخة الداخلية | المالية / المبيعات | `/finance/invoices/:id` و`/sales/invoices/:id` › «طباعة» | كان موجوداً |
+  | كشف حساب العميل | المالية | `/finance/statement` › «طباعة الكشف» | كان موجوداً |
+  | سند القبض | المالية | `/finance/receipts/:id` | يُضاف في infra-notes-pdf |
+  | الطلب المالي للقسم | المالية | `/financial-requests/:id` | يُضاف في infra-notes-pdf |
+  | الكشف الدوري للفواتير (FIN §4) | المالية | `/financial-requests/statements/:id` | يُضاف في infra-notes-pdf |
+  | تقارير المالية | المالية | `/finance/reports` | كان موجوداً |
+  | شاشة مراجعة المالية | المالية | `/finance/review/:sourceType/:id` | ينتظر `infra-qa-owner-finance` |
+  | أمر الشراء | المشتريات | `/procurement/orders/:id` › «المستند» | كان موجوداً |
+  | محضر الاستلام | المشتريات | `/procurement/orders/:id` | كان موجوداً (المستند المرفوع مع المحضر) |
+  | مقارنة عروض الأسعار والتوصية | المشتريات | `/procurement/requests/:type/:id` › العروض | يُضاف في infra-notes-pdf |
+  | طلب الشراء | المشتريات | `/purchase-requests/:id` | ينتظر `infra-qa-owner-procurement` |
+  | تقارير المشتريات | المشتريات | `/procurement/reports` | كان موجوداً |
+  | شهادة الراتب وشهادة الخبرة (طلبات الموظف) | الموارد البشرية | `/me/requests/:id` › الشهادة | كان موجوداً (ملف HTML محفوظ) |
+  | شهادة الخبرة عند انتهاء الخدمة | الموارد البشرية | `/hr/offboarding/:id` | كان موجوداً (ملف HTML محفوظ) |
+  | المخالصة النهائية | الموارد البشرية | `/hr/offboarding/:id` | يُضاف في infra-notes-pdf |
+  | عرض العمل | الموارد البشرية | `/hr/recruitment/offers/:id` | يُضاف في infra-notes-pdf |
+  | قسيمة الراتب | الموارد البشرية | `/me/payslips` و`/hr/payroll/:id` | كان موجوداً |
+  | تقارير الموارد البشرية (منشئ التصدير) | الموارد البشرية | `/hr/export` | يُضاف في infra-notes-pdf |
+  | نموذج تقييم الأداء | الموارد البشرية | `/hr/performance/appraisals/:id` | ينتظر `hr-notes-appraisal` |
+  | خطاب الإنذار أو الجزاء | الموارد البشرية | `/hr/discipline/:id` | ينتظر `hr-notes-appraisal` (ملف مساراته) |
+  | تقارير الموظفين (EP §14) | البوابة | `/reports/:id` › «طباعة / PDF» | كان موجوداً |
+  | محضر الاجتماع | البوابة (التقويم) | `/calendar/minutes/:id` | يُضاف في infra-notes-pdf |
+  | الخطاب الصادر | الحوكمة | `/governance/letters/:id` › «طباعة» و Word | كان موجوداً |
+  | التعميم / الإشعار | الحوكمة | `/governance/notices/:id` | يُضاف في infra-notes-pdf |
+  | الملاحظة الرقابية وإجراءاتها التصحيحية | الحوكمة | `/governance/notes/:id` | يُضاف في infra-notes-pdf |
+  | تقارير الأقسام وسجل الحوكمة | الحوكمة | `/governance/departments/:code`، `/governance/log` | كان موجوداً |
+  | الطلب القانوني | الشؤون القانونية | `/legal/requests/:id` | يُضاف في infra-notes-pdf |
+  | ملخص الطلبات القانونية والسجلات | الشؤون القانونية | `/legal/reports` | كان موجوداً |
+  | سجل الترميز | الترميز | `/coding/register` | كان موجوداً |
+  | ملصقات QR للحاويات | التشغيل | `/ops/containers/labels` | كان موجوداً |
+  | تقارير التشغيل ونموذج الأوزان | التشغيل | `/ops/reports`، `/ops/weights` | كان موجوداً |
+  | التقرير الشهري للتشغيل | التشغيل | `/ops/monthly-report` | ينتظر `infra-qa-owner-ops` |
+  | تقرير الزيارة ومحضر الاستلام (السكراب) | التشغيل | `/ops/visits/:id` | ينتظر `infra-qa-owner-ops` |
+  | شهادة الجهة للمبادرة | التنمية المستدامة | `/sustainability/certificates` | كان موجوداً (ملف HTML محفوظ) |
+  | التقرير السنوي للاستدامة | التنمية المستدامة | `/sustainability/annual-report` › «طباعة» | كان موجوداً |
+  | التقرير الشهري — النسخة المصدرة | التنمية المستدامة | `/sustainability/monthly-report` › «طباعة النسخة» | كان موجوداً |
+  | التقرير الشهري — العرض الحي | التنمية المستدامة | `/sustainability/monthly-report` | يُضاف في infra-notes-pdf |
+  | تقارير الأثر | التنمية المستدامة | `/sustainability/impact` | كان موجوداً |
+  | تقارير خدمة العملاء | خدمة العملاء | `/cs/reports` | كان موجوداً |
+  | ملف العميل وما يُشارك معه | خدمة العملاء | `/cs/customers/:id` | ينتظر `infra-qa-owner-cs` |
+  | شهادات التدوير والأثر لعملاء التطبيق (CS §6.2) | خدمة العملاء | — | ينتظر قرار تطبيق العملاء (§36): المستند لم يُبنَ |
+  | تقارير التسويق | التسويق | `/marketing/reports` | كان موجوداً |
+  | تحليل المشروع (المستهدف والفعلي) | التسويق | `/marketing/projects/:id` › التحليل | يُضاف في infra-notes-pdf |
+  | الخطة السنوية والتقويم الشهري | التسويق | `/marketing/plans/:id` | يُضاف في infra-notes-pdf |
+  | تقارير التقنية | التقنية | `/it/reports` | كان موجوداً |
+  | نموذج عهدة الجهاز | التقنية | `/it/assets/:id` | يُضاف في infra-notes-pdf |
+  | سجل تطوير الأعمال وتقاريره | تطوير الأعمال | `/bd/log`، `/bd/departments/:code` | كان موجوداً |
+  | مشروع التطوير | تطوير الأعمال | `/bd/projects/:id` | يُضاف في infra-notes-pdf |
 - **ي. تقييم الأداء من بيانات الموارد البشرية — «قرار المالك»: «مثل الحضور والانصراف، في كل شي يخص الموارد البشرية».** The appraisal (HR §3.7) gains a section «مؤشرات الموارد البشرية» filled by itself from the period's data, owned by HR; the manager reads it and does not edit it. From attendance: late days and minutes, absences, missed check-ins or check-outs, correction requests, actual hours against required. From the rest of HR: warnings and penalties, leaves by type, completed trainings, late requests. Every figure is read from the owning module (never copied), each with a link to the records behind it. Weights and the score come from the setting `hr.appraisal.hrWeights`, empty (the owner's values); until they are set the indicators show as figures without a score. _State: not started._
