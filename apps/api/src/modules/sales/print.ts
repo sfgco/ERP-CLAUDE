@@ -1,3 +1,4 @@
+import { Types } from 'mongoose';
 import { PRICE_UNIT_AR, SCHEDULE_KIND_AR, SCHEDULE_STATUS_AR, type CustomerCodeKind } from '@eayni/shared';
 import {
   printDate,
@@ -130,7 +131,9 @@ registerPrintable({
   permission: { resource: 'crm.customers', action: 'view' },
   async build(req, id) {
     const d = await customerDocuments(req, id);
-    const customer = (await customerLabels([id])).get(id);
+    // A valid id may be written in capitals; the labels map and the audit entry use the stored form.
+    const key = new Types.ObjectId(id).toHexString();
+    const customer = (await customerLabels([key])).get(key);
     const rows: PrintValue[][] =
       d.codes === null
         ? []
@@ -171,6 +174,6 @@ registerPrintable({
         },
       ],
     });
-    return { html, resourceId: id };
+    return { html, resourceId: key };
   },
 });

@@ -2,9 +2,11 @@ import { readFileSync } from 'node:fs';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { CODE_STATE_AR, QUOTE_STATE_AR } from '@eayni/shared';
-import { auth, testApp } from '../../test/helpers';
+import { auth, loginAs, makeUser, testApp } from '../../test/helpers';
 import { setup } from '../../test/salesFixtures';
 import { AuditLog } from '../../core/audit/model';
+import { Role } from '../../core/rbac/model';
+import { clearRoleCache } from '../../core/rbac/service';
 import { Quote } from './quotes.model';
 
 /**
@@ -143,6 +145,15 @@ describe('«مستندات العميل» as a PDF [SAL §7.3; POL-ADM-001; DECI
     const audits = await downloads(customerId);
     expect(audits).toHaveLength(1);
     expect(audits[0]).toMatchObject({ sensitive: false });
+    // The card's own read is audited as a view, as on the screen: one for the card above, one for the print.
+    expect(
+      await AuditLog.countDocuments({
+        action: 'view',
+        resource: 'crm.customers',
+        resourceId: customerId,
+        'meta.customerDocuments': true,
+      }),
+    ).toBe(2);
   });
 
   it('the Sales manager and the executive print what their card shows; another representative and another department get the card’s refusal', async () => {
@@ -186,11 +197,10 @@ describe('«مستندات العميل» as a PDF [SAL §7.3; POL-ADM-001; DECI
     expect(own.text).toContain(`<td>${foreignCode}</td>`);
     for (const c of [docs.contractCode, docs.certCode, docs.firstCode, docs.secondCode])
       expect(own.text, c).not.toContain(c);
-    // Marketing: whatever the card answers (no grant, or a customer outside its scope), the print answers the same.
-    const marketingCard = (await cardOf(t.lama, customerId)).status;
-    expect([403, 404]).toContain(marketingCard);
+    // Marketing holds no `crm.customers` (only Sales' roles and the executive do): 403 on the card and on its print.
+    expect((await cardOf(t.lama, customerId)).status).toBe(403);
     const marketing = await printOf(t.lama, customerId);
-    expect(marketing.status).toBe(marketingCard);
+    expect(marketing.status).toBe(403);
     expect(marketing.text).not.toContain(docs.firstCode);
     // A refused print writes no «download» entry; each one printed writes one.
     expect(await downloads(customerId)).toHaveLength(2);
@@ -208,5 +218,54 @@ describe('«مستندات العميل» as a PDF [SAL §7.3; POL-ADM-001; DECI
     expect(res.text).not.toContain(words.noAccess);
     // An address that is not a customer's id is the card's 404 too.
     expect((await printOf(t.reem, 'not-an-id')).status).toBe(404);
+    // The id written in capitals is the same customer: his name and number, and the audit names the stored id.
+    const customer = await get(t.reem, `/crm/customers/${customerId}`);
+    const upper = await printOf(t.reem, customerId.toUpperCase());
+    expect(upper.status, upper.text).toBe(200);
+    expect(upper.text).toContain(customer.body.nameAr as string);
+    expect(upper.text).toContain(customer.body.number as string);
+    expect(await downloads(customerId)).toHaveLength(2);
+  });
+
+  it('a reader of the customer file who may see none of its lists prints the card’s «لا تملك صلاحية» sentence, and no code', async () => {
+    const { t, customerId, cardboardId } = await setup();
+    const q = await request(app())
+      .post('/api/v1/sales/quotes')
+      .set(auth(t.reem))
+      .send({ customerId, lines: [{ itemId: cardboardId, quantity: 1 }] });
+    const ok = await request(app()).post(`/api/v1/sales/quotes/${q.body._id}/submit`).set(auth(t.reem));
+    expect(ok.body.state, JSON.stringify(ok.body)).toBe('approved');
+    // The customer file's view and nothing else: no quote, contract or Sustainability certificate list. Roles survive
+    // the per-test wipe (test/setup.ts): upsert the probe role, and remove it at the end.
+    await Role.updateOne(
+      { code: 'crm_file_probe' },
+      {
+        $set: {
+          nameAr: 'مطلع على ملف العميل — تجريبي',
+          system: false,
+          departmentScoped: false,
+          grants: [{ resource: 'crm.customers', actions: ['view'], scope: 'all' }],
+          fieldRules: [],
+        },
+      },
+      { upsert: true },
+    );
+    clearRoleCache();
+    try {
+      await makeUser('fileprobe@eayni.local', [{ role: 'employee' }, { role: 'crm_file_probe' }]);
+      const probe = await loginAs('fileprobe@eayni.local');
+      const card = await cardOf(probe, customerId);
+      expect(card.status, JSON.stringify(card.body)).toBe(200);
+      expect(card.body.codes).toBeNull();
+      const res = await printOf(probe, customerId);
+      expect(res.status, res.text).toBe(200);
+      expect(res.text).toContain(words.noAccess);
+      expect(res.text).not.toContain(words.codesEmpty);
+      expect(res.text).not.toContain(ok.body.code as string);
+      expect(res.text).not.toContain('<table class="grid">');
+    } finally {
+      await Role.deleteOne({ code: 'crm_file_probe' });
+      clearRoleCache();
+    }
   });
 });
