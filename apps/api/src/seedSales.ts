@@ -31,9 +31,10 @@ import {
 import { createContract } from './modules/sales/contracts.service';
 import { registerInvoice, recordPayment } from './modules/finance/invoices.service';
 import { Attachment } from './core/files/model';
+import type { Id } from './db';
 
 /** A sample transfer proof (Finance F6 requires one on every receipt — DECISIONS §30 Q5); invented, no real data. */
-async function proofFile(u: { _id: unknown }) {
+async function proofFile(u: { _id: Id }) {
   return String((await Attachment.create({ key: `seed/sales-proof-${Date.now()}-${Math.random().toString(36).slice(2)}.pdf`, originalName: 'إثبات-تحويل-تجريبي.pdf', mimeType: 'application/pdf', size: 2048, status: 'uploaded', uploadedBy: u._id, uploadedAt: new Date() }))._id);
 }
 
@@ -237,7 +238,7 @@ export async function seedSales(): Promise<{ customers: number; leads: number }>
   const { Opportunity } = await import('./modules/sales/model');
   const stageOf = async (
     u: InstanceType<typeof User>,
-    customerId: unknown,
+    customerId: Id,
     stage: string,
     extra: Record<string, unknown> = {},
   ) => {

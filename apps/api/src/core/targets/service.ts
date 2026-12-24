@@ -171,7 +171,7 @@ export async function changeTarget(id: string, expectedVersion: number, values: 
         lowAlertedAt: null,
       },
     },
-    { new: true, ...(session ? { session } : {}) },
+    { returnDocument: 'after', ...(session ? { session } : {}) },
   ).lean();
   if (!updated) throw conflict('عدّل غيرك هذا المستهدف قبلك: أعد فتحه لترى آخر نسخة');
   await TargetVersion.create(

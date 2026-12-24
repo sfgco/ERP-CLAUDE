@@ -19,6 +19,7 @@ import { Quote, SalesOrder } from './quotes.model';
 import { quoteScopeFilter } from './quotes.service';
 import { SalesRequest } from './requests.model';
 import { routesOf, visibilityFilter } from './requests.service';
+import type { FieldsOf } from '../../db';
 
 /**
  * The customer file's «العقود والمستندات» [SAL §4, §6.3, §7.3; DECISIONS §42 Q13, Q16, Q17]: the customer's contracts
@@ -52,7 +53,11 @@ export async function customersInContractState(req: AuthedRequest, state: string
   const base = await contractScopeFilter(req);
   if (!base) return null;
   if (state === 'none') return { ids: await SalesContract.distinct('customerId', base), none: true };
-  const candidates = await SalesContract.distinct('customerId', { ...base, state });
+  // `state` is the report filter's text; a state the schema does not list matches no contract.
+  const candidates = await SalesContract.distinct('customerId', {
+    ...base,
+    state: state as FieldsOf<typeof SalesContract>['state'],
+  });
   const standing = await customerContractStates(req, candidates);
   return { ids: candidates.filter((c) => standing?.get(String(c)) === state), none: false };
 }

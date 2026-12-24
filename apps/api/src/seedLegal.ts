@@ -15,6 +15,7 @@ import { createRequest } from './modules/legal/service';
 import { officerReply, startReview } from './modules/legal/states';
 import { receiveInbound } from './modules/legal/inbound';
 import { LegalInbound } from './modules/legal/model';
+import type { Id } from './db';
 
 /**
  * Legal Affairs sample data [LEG; DECISIONS §33 b; docs/LEGAL.md]. Every name, entity, subject and file here is invented
@@ -82,7 +83,7 @@ export function samplePdf(title: string): Buffer {
   return Buffer.from(body, 'latin1');
 }
 /** An uploaded sample file with no owner yet, as the browser leaves it before the form is sent. */
-export async function sampleUpload(key: string, name: string, title: string, uploadedBy: unknown): Promise<string> {
+export async function sampleUpload(key: string, name: string, title: string, uploadedBy: Id): Promise<string> {
   const existing = await Attachment.findOne({ key }).select('_id').lean();
   if (existing) return String(existing._id);
   const body = samplePdf(title);
@@ -94,7 +95,7 @@ export async function sampleUpload(key: string, name: string, title: string, upl
 async function ensureDepartments(): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   for (const [code, nameAr] of Object.entries(LEGAL_DEMO_DEPARTMENTS_AR)) {
-    const d = await Department.findOneAndUpdate({ code }, { $setOnInsert: { code, nameAr, active: true } }, { upsert: true, new: true });
+    const d = await Department.findOneAndUpdate({ code }, { $setOnInsert: { code, nameAr, active: true } }, { upsert: true, returnDocument: 'after' });
     out.set(code, String(d._id));
   }
   for (const code of ['hr', 'finance']) {

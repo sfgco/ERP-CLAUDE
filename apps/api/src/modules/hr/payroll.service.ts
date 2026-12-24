@@ -20,7 +20,7 @@ import { applyTransition, availableTransitions, getWorkflow, initWorkflow } from
 import { riyadhDate } from '../../core/dates/businessDays';
 import { User, type UserDoc } from '../../core/auth/model';
 import { Department } from '../../core/org/model';
-import { withTransaction } from '../../db';
+import { withTransaction, type Id, type FieldsOf } from '../../db';
 import { Employee, type EmployeeDoc } from './model';
 import { HrRequest } from './requests.model';
 import { AttendanceDay } from './attendance.model';
@@ -287,7 +287,8 @@ async function eligibleEmployees(ctx: Ctx) {
   const windowStart = new Date(`${ctx.window.from}T00:00:00+03:00`);
   return Employee.find({
     deletedAt: null,
-    employmentType: { $nin: ctx.policy.excludeEmploymentTypes },
+    // The policy's list is the payroll setting's text (DECISIONS §48: mongoose 9 types the field by its schema).
+    employmentType: { $nin: ctx.policy.excludeEmploymentTypes as FieldsOf<typeof Employee>['employmentType'][] },
     hireDate: { $lte: new Date(`${ctx.window.to}T23:59:59+03:00`) },
     $or: [{ status: { $in: [...ON_DUTY_STATUSES, 'suspended'] } }, { status: { $in: ['resigned', 'terminated'] }, endDate: { $gte: windowStart } }],
   }).sort({ employeeNumber: 1 });
@@ -298,7 +299,7 @@ export async function createRun(period: string, user: UserDoc, actor: Actor, not
   if (await PayrollRun.exists({ period, state: { $ne: 'cancelled' }, deletedAt: null })) throw conflict(`يوجد مسير رواتب للفترة ${period}`);
   const ctx = await computeCtx(period);
   const def = await getWorkflow('hr_payroll_run');
-  const wf = await initWorkflow(def);
+  const wf = await initWorkflow<FieldsOf<typeof PayrollRun>['state']>(def);
   // The check above answers in words; the database index `period_unique_live` closes the gap between it and this write
   // (two requests at once), and its refusal answers with the same words (DECISIONS §38.3).
   const run = await PayrollRun.create({
@@ -579,7 +580,7 @@ export function advanceInstalmentPlan(amountHalalas: number, requested: number, 
 }
 
 /** On an approved advance (Finance's final step): the instalment plan, from the next period, equal amounts (Q8). */
-export async function onAdvanceApproved(request: { _id: unknown; number: string; employeeId: unknown; details: Record<string, unknown> }, session: ClientSession | undefined, now = new Date()): Promise<void> {
+export async function onAdvanceApproved(request: { _id: Id; number: string; employeeId: Id; details: Record<string, unknown> }, session: ClientSession | undefined, now = new Date()): Promise<void> {
   if (await AdvanceSchedule.exists({ requestId: request._id }).session(session ?? null)) return;
   const total = Number(request.details.amountHalalas ?? 0);
   const n = Math.max(1, Number(request.details.instalments ?? 1));

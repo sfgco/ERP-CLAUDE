@@ -65,7 +65,7 @@ function crud(
     const doc = await Model.findByIdAndUpdate(
       req.params.id,
       { $set: transform(req.body) },
-      { new: true },
+      { returnDocument: 'after' },
     ).lean();
     await recordAudit(actorFrom(req), {
       action: 'update',

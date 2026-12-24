@@ -11,7 +11,7 @@ import {
   type GovTaskListQuery,
   type GovTaskStatus,
 } from '@eayni/shared';
-import type { FilterQuery } from 'mongoose';
+import type { QueryFilter, Types } from 'mongoose';
 import { withTransaction } from '../../db';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { conflict, forbidden, notFound } from '../../core/http/errors';
@@ -75,7 +75,7 @@ async function loadVisible(req: AuthedRequest, id: string) {
   const t = await GovTask.findById(id).lean();
   const r = govReach(req);
   if (!t || !(r.member || r.executive || isAssignee(t as never, r.userId) || managesDepartment(r, t.departmentId))) throw notFound('المهمة غير موجودة');
-  return { t: t as unknown as GovTaskDoc & { _id: unknown }, r };
+  return { t: t as unknown as GovTaskDoc & { _id: Types.ObjectId }, r };
 }
 /** The responsible gate (403 before 400): only a responsible employee of the task answers it. */
 export async function requireAssignee(req: AuthedRequest, id: string) {
@@ -86,7 +86,7 @@ export async function requireAssignee(req: AuthedRequest, id: string) {
 }
 
 // ---- The views ------------------------------------------------------------------------------------------------
-export function rowOf(t: GovTaskDoc & { _id: unknown }, names: Map<string, string>, viewer: GovReach, now = new Date()) {
+export function rowOf(t: GovTaskDoc & { _id: Types.ObjectId }, names: Map<string, string>, viewer: GovReach, now = new Date()) {
   const status = statusOf(t, now);
   const mine = t.assignees.find((a) => String(a.userId) === viewer.userId);
   return {
@@ -111,7 +111,7 @@ export function rowOf(t: GovTaskDoc & { _id: unknown }, names: Map<string, strin
   };
 }
 
-async function taskView(t: GovTaskDoc & { _id: unknown }, viewer: GovReach) {
+async function taskView(t: GovTaskDoc & { _id: Types.ObjectId }, viewer: GovReach) {
   const names = await departmentNames([t.departmentId]);
   const governance = viewer.member || viewer.executive;
   const assignees = await Promise.all(
@@ -211,7 +211,7 @@ export async function createTask(req: AuthedRequest, input: GovTaskInput) {
 }
 
 // ---- Lists [GOV §2 «متابعة المهام»] ------------------------------------------------------------------------------
-function statusFilter(status: GovTaskStatus | undefined, now = new Date()): FilterQuery<unknown> {
+function statusFilter(status: GovTaskStatus | undefined, now = new Date()): QueryFilter<unknown> {
   const d = today(now);
   switch (status) {
     case 'completed':
@@ -230,7 +230,7 @@ function statusFilter(status: GovTaskStatus | undefined, now = new Date()): Filt
 export async function listTasks(req: AuthedRequest, q: GovTaskListQuery) {
   const r = govReach(req);
   const governance = r.member || r.executive;
-  const filter: FilterQuery<unknown> = { ...statusFilter(q.status) };
+  const filter: QueryFilter<unknown> = { ...statusFilter(q.status) };
   // Anyone else reads only the tasks he is responsible for («مهامي»).
   if (!governance || q.mine) filter['assignees.userId'] = r.userId;
   if (q.departmentId) filter.departmentId = q.departmentId;
@@ -261,7 +261,7 @@ async function moveAssignee(taskId: unknown, userId: string, from: GovAssigneeSt
   const res = await GovTask.findOneAndUpdate(
     { _id: taskId, assignees: { $elemMatch: { userId, state: { $in: from } } } },
     { $set: Object.fromEntries(Object.entries(set).map(([k, v]) => [`assignees.$[a].${k}`, v])) },
-    { new: true, arrayFilters: [{ 'a.userId': userId, 'a.state': { $in: from } }] },
+    { returnDocument: 'after', arrayFilters: [{ 'a.userId': userId, 'a.state': { $in: from } }] },
   );
   if (!res) return null;
   const stage = stageOf(res.assignees);
@@ -294,7 +294,7 @@ export async function replyTask(req: AuthedRequest, id: string, input: GovReplyI
     const res = await GovTask.findOneAndUpdate(
       { _id: t._id, assignees: { $elemMatch: { userId: r.userId, state: { $in: ['new', 'in_progress', 'returned'] } } } },
       { $set: { 'assignees.$[a].state': 'replied', 'assignees.$[a].reply': { text: input.text, attachmentIds, at: now }, 'assignees.$[a].startedAt': mine.startedAt ?? now } },
-      { new: true, arrayFilters: [{ 'a.userId': r.userId }], ...(session ? { session } : {}) },
+      { returnDocument: 'after', arrayFilters: [{ 'a.userId': r.userId }], ...(session ? { session } : {}) },
     );
     if (!res) throw conflict('تغيّرت حالة ردك، أعد فتح المهمة');
     if (res.stage === 'new') {
@@ -313,7 +313,7 @@ export async function replyTask(req: AuthedRequest, id: string, input: GovReplyI
 async function decisionTarget(req: AuthedRequest, id: string, userId: string, step: string) {
   const r = requireMember(req, step);
   if (!OID.test(id)) throw notFound('المهمة غير موجودة');
-  const t = (await GovTask.findById(id).lean()) as unknown as (GovTaskDoc & { _id: unknown }) | null;
+  const t = (await GovTask.findById(id).lean()) as unknown as (GovTaskDoc & { _id: Types.ObjectId }) | null;
   if (!t) throw notFound('المهمة غير موجودة');
   const a = t.assignees.find((x) => String(x.userId) === userId);
   if (!a) throw notFound('الموظف ليس من المسؤولين عن هذه المهمة');

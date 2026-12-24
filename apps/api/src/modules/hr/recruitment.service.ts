@@ -1,6 +1,7 @@
-import type { ClientSession } from 'mongoose';
+import type { ClientSession, Types } from 'mongoose';
 import {
   APPLICANT_STAGE_NEXT,
+  type INTERVIEW_MODES,
   type ApplicantStage,
   type CreateApplicantInput,
   type CreateOfferInput,
@@ -23,12 +24,12 @@ import { Department, Position } from '../../core/org/model';
 import { Attachment } from '../../core/files/model';
 import { claimAttachments } from '../../core/files/service';
 import { formatRiyadhDateTime, riyadhDate, riyadhDayEndOf } from '../../core/dates/businessDays';
-import { withTransaction } from '../../db';
+import { withTransaction, type Id, type FieldsOf } from '../../db';
 import { requisitionVisibility } from './h3b.visibility';
 export { requisitionVisibility };
 import { Contract, Employee, type EmployeeDoc } from './model';
 import { Applicant, ApplicantEvent, Interview, JobRequisition, Offer, type ApplicantDoc, type JobRequisitionDoc, type OfferDoc } from './recruitment.model';
-import { createContract, createEmployee, hrUserIds, ON_DUTY_STATUSES } from './service';
+import { createContract, createEmployee, hrUserIds, ON_DUTY_STATUSES, type ContractInput } from './service';
 import { addDays } from './attendance.service';
 import { ageOn, fixedTermExpiryOutcome, isSaudi, saudizationRatePct } from './legal.service';
 
@@ -51,7 +52,7 @@ const managesDepartment = (u: UserDoc, departmentId: unknown) => u.roles.some((r
 async function reqEvent(type: string, data: Record<string, unknown>, actor: Actor, session?: ClientSession) {
   await publish({ type, aggregateType: 'hr_requisition', ...data, actorUserId: actor.userId } as never, session);
 }
-async function appEvent(applicantId: unknown, type: string, actor: Actor, data: Record<string, unknown> = {}, session?: ClientSession) {
+async function appEvent(applicantId: Id, type: string, actor: Actor, data: Record<string, unknown> = {}, session?: ClientSession) {
   await ApplicantEvent.create([{ applicantId, type, actorUserId: actor.userId, actorEmail: actor.email, ...data }], { session });
 }
 
@@ -104,7 +105,7 @@ export async function createRequisition(input: CreateRequisitionInput, user: Use
     (policy.executiveSalaryThresholdHalalas !== null && !!input.salaryRange && input.salaryRange.maxHalalas > policy.executiveSalaryThresholdHalalas) ||
     (policy.executiveHeadcountThreshold !== null && input.headcount >= policy.executiveHeadcountThreshold);
   const def = await getWorkflow('hr_requisition');
-  const wf = await initWorkflow(def);
+  const wf = await initWorkflow<FieldsOf<typeof JobRequisition>['state']>(def);
   const { draft, ...rest } = input;
   const r = await JobRequisition.create({ ...rest, number: await nextNumber('requisition'), requestedBy: user._id, needsExecutive, ...wf });
   await recordAudit(actor, { action: 'create', resource: 'hr.recruitment', resourceId: String(r._id), after: { number: r.number, departmentId: input.departmentId, headcount: input.headcount }, sensitive: !!input.salaryRange });
@@ -196,7 +197,7 @@ export async function addApplicant(r: JobRequisitionDoc, input: CreateApplicantI
   const dup = await Applicant.findOne({ requisitionId: r._id, deletedAt: null, $or: [{ phone: input.phone }, ...(input.email ? [{ email: input.email }] : [])] }).select('_id').lean();
   if (dup) throw conflict('مرشح بنفس الجوال أو البريد مسجَّل على هذا الطلب', { applicantId: String(dup._id) });
   // T8 (art. 54): a previous employee of the cooperative is recognised by the identity number.
-  let previousEmployeeId: unknown;
+  let previousEmployeeId: Types.ObjectId | undefined;
   if (input.identityNumber) {
     const prev = await Employee.findOne({ 'identity.hash': { $in: blindIndexCandidates(input.identityNumber) } }).select('_id').lean();
     previousEmployeeId = prev?._id;
@@ -273,7 +274,7 @@ export async function runCvRetention(now = new Date()): Promise<number> {
 // ==================================================================================================
 // Interviews [HR §3.2.6]: on the shared calendar, scored on the policy's criteria (Q10)
 // ==================================================================================================
-export async function scheduleInterview(a: ApplicantDoc, input: { round: number; scheduledAt: Date; durationMinutes: number; mode: string; location?: string; panelUserIds: string[]; notes?: string }, user: UserDoc, actor: Actor) {
+export async function scheduleInterview(a: ApplicantDoc, input: { round: number; scheduledAt: Date; durationMinutes: number; mode: (typeof INTERVIEW_MODES)[number]; location?: string; panelUserIds: string[]; notes?: string }, user: UserDoc, actor: Actor) {
   if (!['shortlisted', 'interviewing', 'screened'].includes(a.stage)) throw badRequest('تُجدول المقابلة لمرشح في القائمة المختصرة');
   if (await Interview.exists({ applicantId: a._id, round: input.round, state: 'scheduled' })) throw conflict('توجد مقابلة مجدولة لهذه الجولة');
   const r = await JobRequisition.findById(a.requisitionId).select('number titleAr departmentId').lean();
@@ -368,7 +369,7 @@ export async function createOffer(input: CreateOfferInput, user: UserDoc, actor:
   const needsExecutive = (!!r.salaryRange?.maxHalalas && total > r.salaryRange.maxHalalas) || (policy.executiveSalaryThresholdHalalas !== null && total > policy.executiveSalaryThresholdHalalas);
   if (needsExecutive) flags.push('above_salary_range');
   const def = await getWorkflow('hr_offer');
-  const wf = await initWorkflow(def);
+  const wf = await initWorkflow<FieldsOf<typeof Offer>['state']>(def);
   const o = await Offer.create({ ...input, number: await nextNumber('offer'), requisitionId: r._id, departmentId: r.departmentId, positionId: input.positionId ?? r.positionId, needsExecutive, flags, createdBy: user._id, ...wf });
   await Applicant.updateOne({ _id: a._id }, { $set: { stage: 'offered' } }); // offered is reached only through an offer, never by drag (APPLICANT_STAGE_NEXT)
   await appEvent(a._id, 'stage', actor, { fromStage: a.stage, toStage: 'offered', note: o.number });
@@ -517,7 +518,8 @@ async function hireFromOffer(o: OfferDoc, hire: NonNullable<OfferTransitionOpts[
     const contract = await createContract(
       employee,
       {
-        type: o.contractType,
+        // The offer keeps the contract type as text; the contract's schema lists the types (DECISIONS §48).
+        type: o.contractType as ContractInput['type'],
         startDate: new Date(`${o.startDate}T00:00:00+03:00`),
         durationMonths: o.durationMonths ?? undefined,
         probationDays: o.probationDays ?? 0,

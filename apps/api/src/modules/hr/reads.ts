@@ -1,5 +1,5 @@
 import { normalizeArabic } from '@eayni/shared';
-import type { FilterQuery } from 'mongoose';
+import type { QueryFilter } from 'mongoose';
 import { Position } from '../../core/org/model';
 import { Employee } from './model';
 import { HrRequest } from './requests.model';
@@ -95,7 +95,7 @@ export interface StaffDirectoryRow {
   userId?: unknown;
 }
 export async function staffDirectory(q: { departmentId?: string; q?: string; page: number; limit: number }): Promise<{ rows: StaffDirectoryRow[]; total: number }> {
-  const filter: FilterQuery<unknown> = { deletedAt: null, ...ON_STAFF };
+  const filter: QueryFilter<unknown> = { deletedAt: null, ...ON_STAFF };
   if (q.departmentId) filter.departmentId = q.departmentId;
   if (q.q) {
     const words = q.q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

@@ -1,4 +1,4 @@
-import type { ClientSession, FilterQuery } from 'mongoose';
+import type { ClientSession, QueryFilter } from 'mongoose';
 import type { CreateNewsInput, RoleAssignment } from '@eayni/shared';
 import { badRequest, conflict, forbidden, notFound } from '../../core/http/errors';
 import { actorFrom, type Actor, type Authz, type AuthedRequest } from '../../core/http/context';
@@ -186,7 +186,7 @@ export async function submitNews(req: AuthedRequest, news: NewsDoc): Promise<New
   const updated = await News.findOneAndUpdate(
     { _id: news._id, state: news.state },
     { $set: { state: 'pending_approval', submittedAt: new Date() } },
-    { new: true },
+    { returnDocument: 'after' },
   );
   if (!updated) throw conflict('تغيّرت حالة الخبر، حدّث الصفحة');
   await log(updated, 'submitted', actorFrom(req));
@@ -220,7 +220,7 @@ export async function decideNews(
     const updated = await News.findOneAndUpdate(
       { _id: news._id, state: 'pending_approval' },
       { $set: { state: 'rejected', rejectReason: reason } },
-      { new: true },
+      { returnDocument: 'after' },
     );
     if (!updated) throw conflict('تغيّرت حالة الخبر، حدّث الصفحة');
     await log(updated, 'rejected', actorFrom(req), reason);
@@ -257,7 +257,7 @@ async function publish(news: NewsDoc, actor: Actor, how: string): Promise<NewsDo
         publishFrom: news.publishFrom ?? now,
       },
     },
-    { new: true },
+    { returnDocument: 'after' },
   );
   if (!updated) throw conflict('تغيّرت حالة الخبر، حدّث الصفحة');
   await log(updated, how, actor);
@@ -281,7 +281,7 @@ export async function announce(news: NewsDoc, now = new Date()): Promise<boolean
   const claimed = await News.findOneAndUpdate(
     { _id: news._id, state: 'published', notifiedAt: null, deletedAt: null },
     { $set: { notifiedAt: now } },
-    { new: true },
+    { returnDocument: 'after' },
   );
   if (!claimed) return false;
   const ids = await audienceUserIds(claimed);
@@ -302,7 +302,7 @@ export async function archiveNews(req: AuthedRequest, news: NewsDoc): Promise<Ne
   const updated = await News.findOneAndUpdate(
     { _id: news._id, state: news.state, deletedAt: null },
     { $set: { state: 'archived', archivedAt: new Date(), pinned: false } },
-    { new: true },
+    { returnDocument: 'after' },
   );
   if (!updated) throw conflict('تغيّرت حالة الخبر، أعد التحميل');
   await log(updated, 'archived', actorFrom(req));
@@ -322,7 +322,7 @@ export async function setPinned(req: AuthedRequest, news: NewsDoc, pinned: boole
   const updated = await News.findOneAndUpdate(
     { _id: news._id, state: news.state, pinned: !pinned, deletedAt: null },
     { $set: { pinned } },
-    { new: true },
+    { returnDocument: 'after' },
   );
   if (!updated) throw conflict('تغيّرت حالة الخبر، أعد التحميل');
   await log(updated, pinned ? 'pinned' : 'unpinned', actorFrom(req));
@@ -341,7 +341,7 @@ export async function visibilityFilter(
   user: UserDoc,
   authz: Authz,
   now = new Date(),
-): Promise<FilterQuery<unknown>> {
+): Promise<QueryFilter<unknown>> {
   const audience = {
     $or: [
       { audienceAll: true },

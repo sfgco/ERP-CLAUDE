@@ -59,7 +59,7 @@ async function auditInbound(actor: Actor, action: 'create' | 'update', doc: { _i
  * correspondence with its files, the request's reply dates and count move, «مرسل» becomes «قيد المراجعة», and the
  * requester and his department's managers are told. «يتطلب تعديلًا» and «مكتمل» stay as they are (Q9, Q11).
  */
-async function recordRepresentativeReply(doc: LegalRequestDoc & { _id: unknown }, inbound: InboundDoc, by: { userId: string; nameAr: string } | null): Promise<void> {
+async function recordRepresentativeReply(doc: LegalRequestDoc & { _id: Types.ObjectId }, inbound: InboundDoc, by: { userId: string; nameAr: string } | null): Promise<void> {
   const at = inbound.receivedAt ?? new Date();
   const moves = doc.state === 'sent';
   await LegalMessage.create({
@@ -123,11 +123,11 @@ export async function receiveInbound(mail: InboundMail): Promise<{ inbound: Inbo
   const representatives = ((await getSetting('legal.representativeEmails')) as string[]).map((x) => x.toLowerCase());
   const refs = referencesOf(mail.subject, mail.bodyText);
   let reason: LegalUnmatchedReason | null = null;
-  let request: (LegalRequestDoc & { _id: unknown }) | null = null;
+  let request: (LegalRequestDoc & { _id: Types.ObjectId }) | null = null;
   if (!representatives.includes(from)) reason = 'unknown_sender';
   else if (!refs.number || !refs.token) reason = 'no_reference';
   else {
-    const found = (await LegalRequest.findOne({ number: refs.number }).lean()) as (LegalRequestDoc & { _id: unknown }) | null;
+    const found = (await LegalRequest.findOne({ number: refs.number }).lean()) as (LegalRequestDoc & { _id: Types.ObjectId }) | null;
     request = found;
     if (!found) reason = 'unknown_request';
     else if (found.replyToken !== refs.token) reason = 'token_mismatch';
@@ -229,7 +229,7 @@ async function inboundView(d: Record<string, unknown> & { _id: unknown }) {
 
 export async function listInbound(req: AuthedRequest, match: 'unmatched' | 'all') {
   await requireOfficer(req, '«ردود غير مطابقة»');
-  const filter = match === 'all' ? {} : { match: 'unmatched' };
+  const filter = match === 'all' ? {} : { match: 'unmatched' as const };
   const [rows, waiting] = await Promise.all([LegalInbound.find(filter).sort({ receivedAt: -1 }).limit(200).lean(), LegalInbound.countDocuments({ match: 'unmatched' })]);
   return { waiting, devMail: !isProd(), items: rows.map((d) => inboundRow(d as never)) };
 }
@@ -250,7 +250,7 @@ async function decide(req: AuthedRequest, id: string, to: 'attached' | 'discarde
   const doc = await LegalInbound.findOneAndUpdate(
     { _id: id, match: 'unmatched' },
     { $set: { match: to, decidedByUserId: by.userId, decidedByNameAr: by.nameAr, decidedAt: new Date(), ...set } },
-    { new: true },
+    { returnDocument: 'after' },
   );
   if (!doc) {
     const now = await LegalInbound.findById(id).select('match').lean();
@@ -264,7 +264,7 @@ async function decide(req: AuthedRequest, id: string, to: 'attached' | 'discarde
 /** «إرفاق بطلب» [answer c]: the officer reads the mail and attaches it to the request he names (never automatic). */
 export async function attachInbound(req: AuthedRequest, id: string, input: { requestNumber: string; note?: string }) {
   await requireOfficer(req, 'إرفاق الرد بطلب');
-  const request = (await LegalRequest.findOne({ number: input.requestNumber }).lean()) as (LegalRequestDoc & { _id: unknown }) | null;
+  const request = (await LegalRequest.findOne({ number: input.requestNumber }).lean()) as (LegalRequestDoc & { _id: Types.ObjectId }) | null;
   if (!request) throw refuse([{ path: 'requestNumber', message: `لا يوجد طلب قانوني بالرقم ${input.requestNumber}` }]);
   const { doc, by } = await decide(req, id, 'attached', { requestId: request._id, decisionNote: input.note?.trim() ?? '' });
   await recordRepresentativeReply(request, doc, by);

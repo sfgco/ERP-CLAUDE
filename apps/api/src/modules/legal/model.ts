@@ -1,4 +1,4 @@
-import { Schema, model, type InferSchemaType } from 'mongoose';
+import { Schema, model, type InferSchemaType, type Types } from 'mongoose';
 import { LEGAL_DELIVERY, LEGAL_INBOUND_MATCH, LEGAL_MESSAGE_KINDS, LEGAL_PRIORITIES, LEGAL_REQUEST_TYPES, LEGAL_STATES, LEGAL_UNMATCHED_REASONS } from '@eayni/shared';
 
 /**
@@ -49,7 +49,7 @@ const legalRequestSchema = new Schema(
 legalRequestSchema.index({ departmentId: 1, state: 1, sentAt: -1 });
 legalRequestSchema.index({ sentAt: -1 });
 export const LegalRequest = model('LegalRequest', legalRequestSchema);
-export type LegalRequestDoc = InferSchemaType<typeof legalRequestSchema> & { _id: unknown };
+export type LegalRequestDoc = InferSchemaType<typeof legalRequestSchema> & { _id: Types.ObjectId };
 
 /** «سجل التعديلات — حفظ جميع النسخ السابقة» [LEG §1.6, §3]: one row per version, append-only. */
 const legalVersionSchema = new Schema(

@@ -39,9 +39,12 @@ import { saudizationStatus } from './recruitment.service';
 import { ensureDaysComputed, summarizeDays } from './attendance.service';
 import { ON_STAFF, leaveActiveOnFilter, probationEndingEmployeeIds } from './dashboard.queries';
 import { User } from '../../core/auth/model';
+import { isPresent, type FieldsOf } from '../../db';
 
 export const dashboardRouter = Router();
-const CHANGE_TYPES = ['transfer', 'promotion'];
+type ChangeType = FieldsOf<typeof EmployeeEvent>['type'];
+const CHANGE_TYPES: readonly ChangeType[] = ['transfer', 'promotion'];
+const isChangeType = (t: string): t is ChangeType => (CHANGE_TYPES as readonly string[]).includes(t);
 const DAY = 86_400_000;
 
 /**
@@ -135,7 +138,7 @@ dashboardRouter.get(
       .lean();
     if (!team.length && eff?.scope !== 'department')
       throw forbidden('هذه اللوحة للمديرين المباشرين ومديري الأقسام');
-    const userIds = team.map((t) => t.userId).filter(Boolean);
+    const userIds = team.map((t) => t.userId).filter(isPresent);
     const now = new Date();
     const weekStart = startOfRiyadhWeek(now); // review G11: shared Riyadh helper
     const weekEnd = new Date(weekStart.getTime() + 7 * DAY);
@@ -442,9 +445,9 @@ dashboardRouter.get(
     if (req.authz!.scope !== 'all') throw forbidden('لوحة الموارد البشرية لمن يرى كل الموظفين');
     const days = Math.min(Math.max(Number(req.query.days ?? HR_DASHBOARD_CHANGES_DAYS) || HR_DASHBOARD_CHANGES_DAYS, 1), 366);
     const type = typeof req.query.type === 'string' ? req.query.type : undefined;
-    if (type && !CHANGE_TYPES.includes(type)) throw badRequest('نوع غير معروف');
+    if (type && !isChangeType(type)) throw badRequest('نوع غير معروف');
     const events = await EmployeeEvent.find({
-      type: type ?? { $in: CHANGE_TYPES },
+      type: (type as ChangeType | undefined) ?? { $in: CHANGE_TYPES }, // checked by isChangeType above
       at: { $gte: new Date(Date.now() - days * DAY) },
     })
       .sort({ at: -1 })

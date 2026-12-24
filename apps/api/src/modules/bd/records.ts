@@ -2,19 +2,20 @@ import type { ClientSession } from 'mongoose';
 import { Attachment } from '../../core/files/model';
 import { User } from '../../core/auth/model';
 import { BdEvent } from './model';
+import type { Id } from '../../db';
 
 /**
  * Small pieces every BD record shares [BD §1.6; plan §5.9]: the append-only event log, the file rows of a record, names of
  * people and departments. Nothing here writes another department's record.
  */
 export async function logBdEvent(
-  e: { recordType: string; recordId: unknown; type: string; note?: string; data?: unknown; byUserId?: unknown; byName?: string; at?: Date },
+  e: { recordType: string; recordId: Id; type: string; note?: string; data?: unknown; byUserId?: Id; byName?: string; at?: Date },
   session?: ClientSession,
 ): Promise<void> {
   await BdEvent.create([{ ...e, at: e.at ?? new Date() }], session ? { session } : {});
 }
 
-export async function eventsOf(recordType: string, recordId: unknown) {
+export async function eventsOf(recordType: string, recordId: Id) {
   const rows = await BdEvent.find({ recordType, recordId }).sort({ at: 1 }).lean();
   return rows.map((e) => ({ type: e.type, note: e.note ?? '', data: e.data ?? null, byName: e.byName ?? '', at: e.at }));
 }

@@ -5,6 +5,7 @@ import { User } from '../../core/auth/model';
 import { loginAs, makeUser } from '../../test/helpers';
 import { govApi as api, govSetup, type GovFx } from '../../test/govFixtures';
 import { GovLetter, GovLetterEvent } from './letters.model';
+import type { Id } from '../../db';
 
 /**
  * QA owner FLW-22 (2026-12-24) [GOV §1.7; POL-ADM-001; DECISIONS §34 L7, L9 as amended by §50 FLW-22]: «نفصل الكاتب عن
@@ -88,7 +89,7 @@ describe('FLW-22 — the writer of a letter is not its reviewer', () => {
 
     // The editor sends it (submitting stays every author's): the members who may review it are told, its writers not.
     expect((await step(fx.t.hamad, l._id, 'submit')).status).toBe(200);
-    const told = async (u: { _id: unknown }) =>
+    const told = async (u: { _id: Id }) =>
       Notification.countDocuments({
         type: 'gov.letter.submitted',
         userId: u._id,
@@ -334,7 +335,7 @@ describe('FLW-22 — a draft is cancelled by one of its writers or the Governanc
 });
 
 describe('FLW-22 — a letter written before the rule', () => {
-  async function legacy(fx: GovFx & { fahad: { _id: unknown } }, state: 'in_review' | 'draft') {
+  async function legacy(fx: GovFx & { fahad: { _id: Id } }, state: 'in_review' | 'draft') {
     const l = await GovLetter.create({
       departmentId: fx.dept.governance._id,
       subject: 'خطاب قديم تجريبي',

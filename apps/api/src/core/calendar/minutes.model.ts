@@ -1,4 +1,4 @@
-import { Schema, model, type ClientSession, type InferSchemaType } from 'mongoose';
+import { Schema, model, type ClientSession, type InferSchemaType, type Types } from 'mongoose';
 import { MEETING_MINUTES_OPEN, MEETING_MINUTES_STATES } from '@eayni/shared';
 
 /**
@@ -151,7 +151,7 @@ meetingMinutesSchema.pre('save', async function () {
   if (issued) throw new Error('محاضر الاجتماعات: لا يُعدَّل رقم المحضر ولا يُحذف بعد صدوره');
 });
 export type MeetingMinutesDoc = InferSchemaType<typeof meetingMinutesSchema> & {
-  _id: unknown;
+  _id: Types.ObjectId;
   createdAt?: Date;
   updatedAt?: Date;
 };
@@ -189,9 +189,9 @@ meetingMinutesEventSchema.pre(
   { document: false, query: true },
   appendOnly,
 );
-meetingMinutesEventSchema.pre('save', function (next) {
-  if (!this.isNew) return next(new Error('سجل المحضر: سجل لا يُعدَّل ولا يُحذف بعد إدراجه'));
-  next();
+// mongoose 9 hooks have no `next()`: a hook refuses by throwing (DECISIONS §48).
+meetingMinutesEventSchema.pre('save', function () {
+  if (!this.isNew) throw new Error('سجل المحضر: سجل لا يُعدَّل ولا يُحذف بعد إدراجه');
 });
 meetingMinutesEventSchema.pre('deleteOne', { document: true, query: false }, appendOnly);
 export const MeetingMinutesEvent = model('MeetingMinutesEvent', meetingMinutesEventSchema);

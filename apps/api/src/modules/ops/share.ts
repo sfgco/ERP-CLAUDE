@@ -37,7 +37,7 @@ export async function transferWeightsForShare(customerId: unknown, transferIds: 
   // QA owner FLW-15 review: and the rows of the customer's transfers recorded before the conversation was linked to his
   // file (they carry no customer); Customer Service names the transfers.
   const ids = transferOids(transferIds);
-  const match = { sourceType: 'cs_transfer', supersededById: null, $or: [{ customerId: new Types.ObjectId(String(customerId)) }, ...(ids.length ? [{ sourceId: { $in: ids } }] : [])] };
+  const match = { sourceType: 'cs_transfer' as const, supersededById: null, $or: [{ customerId: new Types.ObjectId(String(customerId)) }, ...(ids.length ? [{ sourceId: { $in: ids } }] : [])] };
   const [rows, total, names] = await Promise.all([
     WeightReceipt.find(match).sort({ receivedOn: -1, at: -1 }).limit(50).lean(),
     // The total is of every row, not only of the 50 listed.

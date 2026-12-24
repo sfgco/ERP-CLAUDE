@@ -1,4 +1,4 @@
-import { Schema, model, type InferSchemaType } from 'mongoose';
+import { Schema, model, type InferSchemaType, type Types } from 'mongoose';
 import { TARGET_CLASSIFICATION_KINDS, TARGET_DIRECTIONS, TARGET_EDITOR_ROLES, TARGET_PERIOD_KINDS, TARGET_SOURCES, TARGET_UNITS } from '@eayni/shared';
 
 const oid = Schema.Types.ObjectId;
@@ -52,7 +52,7 @@ const targetSchema = new Schema(
   { timestamps: true, versionKey: false },
 );
 targetSchema.index({ departmentId: 1, year: 1, period: 1 });
-export type TargetDoc = InferSchemaType<typeof targetSchema> & { _id: unknown; updatedAt?: Date; createdAt?: Date };
+export type TargetDoc = InferSchemaType<typeof targetSchema> & { _id: Types.ObjectId; updatedAt?: Date; createdAt?: Date };
 export const Target = model('Target', targetSchema);
 
 const targetVersionSchema = new Schema(

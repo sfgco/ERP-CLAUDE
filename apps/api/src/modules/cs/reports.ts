@@ -1,4 +1,4 @@
-import { CS_CHANNEL_AR, CS_CONVERSATION_STATE_AR, CS_CONVERSATION_TYPE_AR, CS_PRIORITY_AR, CS_REPORTS, CS_SHARE_ACTION_AR, CS_SHARE_KIND_AR, CS_TRANSFER_STATE_AR, DEPARTMENT_NAMES_AR, LEAD_STATE_AR, MKT_SEGMENT_AR, csReportFiltersSchema } from '@eayni/shared';
+import { CS_CHANNEL_AR, CS_CONVERSATION_STATE_AR, CS_CONVERSATION_TYPE_AR, CS_PRIORITY_AR, CS_REPORTS, CS_SHARE_ACTION_AR, CS_SHARE_KIND_AR, CS_TRANSFER_STATE_AR, DEPARTMENT_NAMES_AR, LEAD_STATE_AR, MKT_SEGMENT_AR, csReportFiltersSchema, type CsChannel, type CsConversationType } from '@eayni/shared';
 import { badRequest } from '../../core/http/errors';
 import { registerExportResource, type ExportField } from '../../core/export/service';
 import { csCustomerCards, csDepartmentCustomers, csReferredLeads } from '../crm/service';
@@ -18,8 +18,8 @@ const LABEL = new Map<string, string>(CS_REPORTS.map((r) => [r.resource, r.label
 interface F {
   from?: string;
   to?: string;
-  channel?: string;
-  type?: string;
+  channel?: CsChannel;
+  type?: CsConversationType;
   assignee?: string;
   department?: string;
 }

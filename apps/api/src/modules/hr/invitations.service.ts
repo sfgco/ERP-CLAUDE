@@ -1,5 +1,5 @@
 import { randomUUID, timingSafeEqual } from 'node:crypto';
-import type { ClientSession, FilterQuery } from 'mongoose';
+import type { ClientSession, QueryFilter } from 'mongoose';
 import {
   HR_INVITATION_STATE_AR,
   type INVITATION_PHOTO_MIME_TYPES,
@@ -20,7 +20,7 @@ import type {
   listInvitationsQuerySchema,
 } from '@eayni/shared';
 import { env, isProd } from '../../config';
-import { withTransaction } from '../../db';
+import { withTransaction, type Id } from '../../db';
 import { logger } from '../../logger';
 import { AppError, badRequest, conflict, notFound } from '../../core/http/errors';
 import { actorFrom, SYSTEM_ACTOR, type Actor, type AuthedRequest } from '../../core/http/context';
@@ -94,7 +94,7 @@ const actorOf = (req: AuthedRequest): EventActor => ({
 });
 
 async function logEvent(
-  inv: { _id: unknown; employeeId: unknown },
+  inv: { _id: Id; employeeId: Id },
   type: HrInvitationEvent,
   by: EventActor,
   meta?: Record<string, unknown>,
@@ -446,7 +446,7 @@ async function loadInvitation(id: string): Promise<HrInvitationDoc> {
   return inv;
 }
 
-function stateFilter(state: HrInvitationState | undefined, now: Date): FilterQuery<unknown> {
+function stateFilter(state: HrInvitationState | undefined, now: Date): QueryFilter<unknown> {
   if (!state) return {};
   if (state === 'expired')
     return { $or: [{ state: 'expired' }, { state: { $in: ['sent', 'opened'] }, expiresAt: { $lte: now } }] };
@@ -498,9 +498,9 @@ async function summarize(items: HrInvitationDoc[] | Record<string, unknown>[], n
 
 export async function listInvitations(q: z.infer<typeof listInvitationsQuerySchema>) {
   const now = new Date();
-  const filter: FilterQuery<unknown> = { ...stateFilter(q.state, now) };
+  const filter: QueryFilter<unknown> = { ...stateFilter(q.state, now) };
   if (q.q || q.departmentId) {
-    const ef: FilterQuery<unknown> = { deletedAt: null };
+    const ef: QueryFilter<unknown> = { deletedAt: null };
     if (q.departmentId) ef.departmentId = q.departmentId;
     if (q.q)
       ef.$or = [
@@ -567,7 +567,7 @@ export async function resendInvitation(req: AuthedRequest, id: string) {
       $inc: { sendCount: 1 },
       $unset: { openedAt: 1 },
     },
-    { new: true },
+    { returnDocument: 'after' },
   );
   if (!updated) throw conflict('تغيّرت الدعوة أثناء العمل؛ حدّث الصفحة');
   const actor = actorFrom(req);
@@ -607,7 +607,7 @@ export async function cancelInvitation(req: AuthedRequest, id: string, reason?: 
       },
       $unset: { tokenHash: 1 },
     },
-    { new: true },
+    { returnDocument: 'after' },
   );
   if (!done) throw conflict('الدعوة مفعّلة أو ملغاة');
   await logEvent(done, 'cancelled', actorOf(req), reason ? { reason } : undefined);
@@ -640,7 +640,7 @@ export async function recordLinkCopied(req: AuthedRequest, id: string) {
 
 /** Employees HR may invite: on the file, not left, with no active account and no live invitation. */
 export async function invitationCandidates(q: z.infer<typeof invitationCandidatesQuerySchema>) {
-  const filter: FilterQuery<unknown> = { deletedAt: null, status: { $nin: LEFT } };
+  const filter: QueryFilter<unknown> = { deletedAt: null, status: { $nin: LEFT } };
   if (q.departmentId) filter.departmentId = q.departmentId;
   if (q.q) filter.fullNameAr = arabicSearchRegex(q.q);
   const [employees, live] = await Promise.all([

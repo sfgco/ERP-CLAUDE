@@ -42,7 +42,7 @@ async function seedOrgSamples(): Promise<void> {
         active: true,
       },
     },
-    { upsert: true, new: true },
+    { upsert: true, returnDocument: 'after' },
   );
   await Site.updateOne(
     { branchId: hq!._id, nameAr: 'موقع التشغيل الرئيسي (تجريبي)' },

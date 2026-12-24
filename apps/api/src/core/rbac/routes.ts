@@ -97,7 +97,7 @@ rolesRouter.put(
     const role = await Role.findOneAndUpdate(
       { code: req.params.code },
       { $set: req.body },
-      { new: true },
+      { returnDocument: 'after' },
     ).lean();
     clearRoleCache();
     await recordAudit(actorFrom(req), {

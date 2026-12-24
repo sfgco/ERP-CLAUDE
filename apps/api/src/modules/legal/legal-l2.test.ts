@@ -3,13 +3,15 @@ import { Notification } from '../../core/notifications/model';
 import { LegalEvent, LegalInbound, LegalMessage, LegalRequest } from './model';
 import { receiveInbound, requireDevMail } from './inbound';
 import { REPRESENTATIVE, legalApi as api, legalFile, legalSetup, sendLegal, setRepresentative, type LegalFx } from '../../test/legalFixtures';
+import type { Id } from '../../db';
+import type { NotificationType } from '@eayni/shared';
 
 /**
  * Legal Affairs l2 [LEG §1 «ربط ثنائي الاتجاه», §1.2, §1.3, §1.7, §3 «تاريخ الاستلام» «الرد القانوني» «حالة الطلب»;
  * DECISIONS §33 a, c, Q9–Q11, Q15, Q16, Q26, Q27]: the inbound port and its matching, «ردود غير مطابقة», the officer's
  * reply and the state moves. Every name and address here is invented; addresses use `example.com`.
  */
-const notes = async (userId: unknown, type: string) => Notification.countDocuments({ userId, type });
+const notes = async (userId: Id, type: NotificationType) => Notification.countDocuments({ userId, type });
 const tokenOf = async (id: string) => (await LegalRequest.findById(id).lean())!.replyToken as string;
 
 /** The representative's reply through the dev simulator (what the officer types on «محاكاة رد»). */

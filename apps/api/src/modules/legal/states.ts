@@ -26,7 +26,7 @@ export async function startReview(req: AuthedRequest, id: string) {
   await requireOfficer(req, 'بدء المراجعة');
   const { r, doc } = await loadOpen(req, id, 'بدء المراجعة');
   if (doc.state !== 'sent') throw conflict(`بدء المراجعة لطلب «مرسل» فقط؛ الطلب الآن «${stateAr(doc.state)}»`);
-  const moved = await LegalRequest.findOneAndUpdate({ _id: doc._id, state: 'sent' }, { $set: { state: 'under_review', reviewerUserId: r.userId } }, { new: true });
+  const moved = await LegalRequest.findOneAndUpdate({ _id: doc._id, state: 'sent' }, { $set: { state: 'under_review', reviewerUserId: r.userId } }, { returnDocument: 'after' });
   if (!moved) throw conflict('تغيّرت حالة الطلب للتو؛ حدّث الصفحة');
   await logLegalEvent({ requestId: doc._id, type: 'review_started', from: 'sent', to: 'under_review', version: doc.version, byUserId: r.userId, byNameAr: r.nameAr });
   await audit(req, 'transition', moved, { from: 'sent' });
@@ -66,7 +66,7 @@ export async function officerReply(req: AuthedRequest, id: string, input: LegalR
           searchText: `${doc.searchText ?? ''} ${searchTextOf([input.body])}`.slice(0, 200_000),
         },
       },
-      { new: true, ...opts },
+      { returnDocument: 'after', ...opts },
     );
     if (!updated) throw conflict('تغيّرت حالة الطلب للتو؛ حدّث الصفحة');
     // The officer's documents belong to the request: its circle reads them; they are never deleted.
@@ -107,7 +107,7 @@ export async function completeRequest(req: AuthedRequest, id: string, input: { n
   if (!doc.replyCount) throw conflict('لا يكتمل الطلب قبل وجود رد قانوني: انتظر رد الممثل القانوني، أو اكتب الرد النهائي واختر «مكتمل»');
   const from = doc.state as LegalState;
   const now = new Date();
-  const moved = await LegalRequest.findOneAndUpdate({ _id: doc._id, state: from }, { $set: { state: 'completed', completedAt: now, ...(doc.reviewerUserId ? {} : { reviewerUserId: r.userId }) } }, { new: true });
+  const moved = await LegalRequest.findOneAndUpdate({ _id: doc._id, state: from }, { $set: { state: 'completed', completedAt: now, ...(doc.reviewerUserId ? {} : { reviewerUserId: r.userId }) } }, { returnDocument: 'after' });
   if (!moved) throw conflict('تغيّرت حالة الطلب للتو؛ حدّث الصفحة');
   await logLegalEvent({ requestId: doc._id, type: 'completed', from, to: 'completed', version: doc.version, note: input.note?.trim() ?? '', byUserId: r.userId, byNameAr: r.nameAr });
   await audit(req, 'transition', moved, { from });

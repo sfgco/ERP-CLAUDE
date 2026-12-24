@@ -1,4 +1,4 @@
-import type { CreateTrainingInput } from '@eayni/shared';
+import type { CreateTrainingInput, TRAINING_NEED_SOURCES } from '@eayni/shared';
 import { badRequest, conflict, forbidden, notFound } from '../../core/http/errors';
 import type { Actor } from '../../core/http/context';
 import { recordAudit } from '../../core/audit/service';
@@ -13,6 +13,7 @@ import { User, type UserDoc } from '../../core/auth/model';
 import { Employee } from './model';
 import { hrUserIds } from './service';
 import { Training, TrainingNeed, TrainingParticipant, TrainingPlan, type TrainingDoc } from './training.model';
+import type { Types } from 'mongoose';
 
 const HR_ROLES = ['hr_officer', 'hr_manager'];
 const isHr = (user: UserDoc) => user.roles.some((r) => HR_ROLES.includes(r.role));
@@ -65,7 +66,7 @@ export async function transitionPlan(plan: InstanceType<typeof TrainingPlan>, co
 }
 
 // ---------- needs [HR §3.8.2–3.8.3] ----------
-export async function createNeed(input: { departmentId: string; year: number; title: string; justification?: string; source: string; appraisalId?: string; employeeIds: string[]; priority: string }, user: UserDoc, actor: Actor) {
+export async function createNeed(input: { departmentId: string; year: number; title: string; justification?: string; source: (typeof TRAINING_NEED_SOURCES)[number]; appraisalId?: string; employeeIds: string[]; priority: string }, user: UserDoc, actor: Actor) {
   const policy = await getSetting('hr.training');
   const roles = user.roles;
   const managesDept = roles.some((r) => policy.needsSubmitters.includes(r.role) && (!r.departmentId || String(r.departmentId) === input.departmentId));
@@ -135,7 +136,7 @@ export async function nominate(t: TrainingDoc, employeeIds: string[], user: User
   const created = [];
   for (const e of employees) {
     if (await TrainingParticipant.exists({ trainingId: t._id, employeeId: e._id })) continue;
-    let taskId: unknown;
+    let taskId: Types.ObjectId | undefined;
     if (e.userId) {
       const task = await Task.create({
         number: await nextNumber('task'),

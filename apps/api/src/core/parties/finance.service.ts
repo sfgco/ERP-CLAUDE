@@ -10,13 +10,14 @@ import { can } from '../rbac/authorize';
 import { withTransaction } from '../../db';
 import { Party, PartyBankChange, type PartyDoc } from './model';
 import { findPartiesByName } from './service';
+import type { Types } from 'mongoose';
 
 /**
  * The write side of the party master [FIN §8; DECISIONS §29 Q9]. «منع تكرار إنشاء المورد أو العميل»: official numbers
  * are unique, a same-name party is a warning to answer. Tax and bank data are edited by the Finance roles only (the
  * `parties:edit` grant); bank data is never returned to anyone else, and a bank change takes two Finance users.
  */
-type P = PartyDoc & { _id: unknown; createdAt?: Date; updatedAt?: Date };
+type P = PartyDoc & { _id: Types.ObjectId; createdAt?: Date; updatedAt?: Date };
 const OID = /^[0-9a-f]{24}$/i;
 export const PARTY_BANK_OWNER = 'party_bank_change';
 const NUMBER_FIELDS = ['crNumber', 'unifiedNumber', 'vatNumber'] as const;
