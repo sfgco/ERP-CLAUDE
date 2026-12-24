@@ -141,7 +141,7 @@ export async function renameClassification(
   const after = await CodingClassification.findOneAndUpdate(
     { _id: before._id },
     { $set: set },
-    { new: true },
+    { returnDocument: 'after' },
   ).lean();
   await recordAudit(actor, {
     action: 'update',
@@ -175,7 +175,7 @@ export async function setClassificationActive(
   const after = await CodingClassification.findOneAndUpdate(
     { _id: before._id, active: before.active },
     { $set: set },
-    { new: true },
+    { returnDocument: 'after' },
   ).lean();
   if (!after) throw conflict(`التصنيف ${before.code} تغيّرت حالته للتو؛ أعد المحاولة`);
   await recordAudit(actor, {

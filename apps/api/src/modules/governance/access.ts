@@ -5,6 +5,7 @@ import { forbidden } from '../../core/http/errors';
 import { User } from '../../core/auth/model';
 import { Department } from '../../core/org/model';
 import { GovEvent } from './model';
+import type { Id } from '../../db';
 
 /**
  * Who is who in Governance [GOV §2; docs/GOV_PLAN.md §11; DECISIONS §34 Q1, Q2, Q21, Q27]:
@@ -114,7 +115,7 @@ export async function departmentNames(ids: unknown[]): Promise<Map<string, strin
 }
 
 export async function logEvent(
-  e: { recordType: 'task' | 'notice' | 'note'; recordId: unknown; type: string; userId?: unknown; actionSeq?: number; note?: string; attachmentIds?: unknown[]; byUserId?: unknown; byName?: string; at?: Date },
+  e: { recordType: 'task' | 'notice' | 'note'; recordId: Id; type: string; userId?: Id; actionSeq?: number; note?: string; attachmentIds?: Id[]; byUserId?: Id; byName?: string; at?: Date },
   session?: ClientSession,
 ): Promise<void> {
   await GovEvent.create([{ ...e, at: e.at ?? new Date() }], session ? { session } : {});

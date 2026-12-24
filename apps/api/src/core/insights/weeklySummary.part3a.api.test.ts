@@ -17,6 +17,7 @@ import { Training } from '../../modules/hr/training.model';
 import { Employee } from '../../modules/hr/model';
 import { runWeeklySummaries, summaryDepartments } from './weeklySummary';
 import { WeeklySummary } from './weeklySummary.model';
+import type { Id } from '../../db';
 
 /**
  * Insights I9 part 3a — «الملخص الأسبوعي» for Sales, Finance and HR [INSIGHTS_PLAN §3.6; DECISIONS §45 Q14 (a), Q30,
@@ -83,7 +84,7 @@ const num = (prefix: string) => `${prefix}-2026-${String(++n).padStart(5, '0')}`
  * of Operations' department are outside the department's reach and change nothing.
  */
 async function salesWeek(fx: Fx) {
-  const opp = (stage: 'won' | 'lost', when: string, departmentId: unknown = fx.dept.sales._id) =>
+  const opp = (stage: 'won' | 'lost', when: string, departmentId: Id = fx.dept.sales._id) =>
     Opportunity.create({
       number: num('OPP'),
       customerId: oid(),
@@ -101,7 +102,7 @@ async function salesWeek(fx: Fx) {
   await opp('lost', '2026-12-17T10:00:00');
   await opp('lost', '2026-12-07T10:00:00');
   await opp('lost', '2026-12-09T10:00:00');
-  const quote = (state: 'sent' | 'accepted', when: string, departmentId: unknown = fx.dept.sales._id) =>
+  const quote = (state: 'sent' | 'accepted', when: string, departmentId: Id = fx.dept.sales._id) =>
     Quote.create({
       number: num('QUO'),
       customerId: oid(),

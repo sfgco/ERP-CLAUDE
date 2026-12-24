@@ -56,10 +56,17 @@ async function dueFor(def: WorkflowDefinition, state: string, from: Date): Promi
   return addBusinessDays(from, sla, await loadHolidaySet());
 }
 
-/** Fields for a freshly created record. */
-export async function initWorkflow(def: WorkflowDefinition, now = new Date()): Promise<WorkflowFields> {
+/**
+ * Fields for a freshly created record. `S` names the record's own states (its schema's list, e.g.
+ * `FieldsOf<typeof Ticket>['state']`), which the definition's initial state is one of: mongoose 9 checks a new row's
+ * state against that list (DECISIONS §48).
+ */
+export async function initWorkflow<S extends string = string>(
+  def: WorkflowDefinition,
+  now = new Date(),
+): Promise<WorkflowFields & { state: S }> {
   return {
-    state: def.initialState,
+    state: def.initialState as S,
     stateEnteredAt: now,
     dueAt: await dueFor(def, def.initialState, now),
     closedAt: null,

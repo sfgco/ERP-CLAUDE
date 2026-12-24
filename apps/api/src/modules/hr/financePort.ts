@@ -21,7 +21,7 @@ const card = (e: { _id: unknown; userId?: unknown; fullNameAr: string; employeeN
   departmentId: String(e.departmentId),
 });
 /** Employees still in service: someone who left is not paid a new custody or claim. */
-const SERVING = { $nin: ['resigned', 'terminated'] };
+const SERVING = { $nin: ['resigned', 'terminated'] as const };
 
 export async function financeEmployeeCards(ids: readonly unknown[]): Promise<Map<string, FinanceEmployeeCard>> {
   const valid = [...new Set(ids.filter(Boolean).map(String))].filter((i) => Types.ObjectId.isValid(i));

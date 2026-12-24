@@ -28,7 +28,7 @@ import { applyTransition, availableTransitions, getWorkflow, initWorkflow } from
 import { Task } from '../../core/tasks/model';
 import { createSystemTask } from '../../core/tasks/service';
 import { User } from '../../core/auth/model';
-import { withTransaction } from '../../db';
+import { withTransaction, type FieldsOf } from '../../db';
 import type { ClientSession } from 'mongoose';
 import { liveCodeOf } from '../../core/coding';
 import { agreementClassificationFor, agreementClassifications, cancelDocumentCode, classificationNames, codeStatesOf, issueAgreementCode, readyCodingRegistry } from './coding';
@@ -327,7 +327,7 @@ export async function createAgreement(req: AuthedRequest, partnershipId: string,
   const codeClassification = await classificationOfNew(p, input, supersedes);
   const def = await getWorkflow(SUS_AGREEMENT_WORKFLOW);
   const doc = await withTransaction(async (session) => {
-    const wf = await initWorkflow(def);
+    const wf = await initWorkflow<FieldsOf<typeof SusAgreement>['state']>(def);
     const id = new SusAgreement()._id;
     await claimAttachments([input.fileAttachmentId], 'sustainability_agreement', String(id), req.auth.user._id, session);
     const [a] = await SusAgreement.create(

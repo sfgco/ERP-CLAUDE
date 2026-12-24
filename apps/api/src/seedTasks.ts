@@ -7,6 +7,7 @@ import { Position } from './core/org/model';
 import { createEmployee } from './modules/hr/service';
 import { hashPassword } from './core/auth/crypto';
 import { SYSTEM_ACTOR } from './core/http/context';
+import type { Id, FieldsOf } from './db';
 
 const day = (n: number) => new Date(Date.now() + n * 86_400_000);
 
@@ -31,7 +32,7 @@ export async function seedTasks(samplePassword: string | ((email: string) => str
           active: true,
         },
       },
-      { upsert: true, new: true },
+      { upsert: true, returnDocument: 'after' },
     );
     const { employee } = await createEmployee(
       {
@@ -74,13 +75,13 @@ export async function seedTasks(samplePassword: string | ((email: string) => str
   const rows: Array<{
     title: string;
     description?: string;
-    assignee?: unknown;
-    status: string;
-    priority: string;
+    assignee?: Id;
+    status: FieldsOf<typeof Task>['status'];
+    priority: FieldsOf<typeof Task>['priority'];
     due: number;
     start?: number;
     progress?: number;
-    events: Array<{ type: string; from?: string; to?: string; note?: string }>;
+    events: Array<{ type: FieldsOf<typeof TaskEvent>['type']; from?: string; to?: string; note?: string }>;
   }> = [
     {
       title: 'جرد حاويات الملابس في حي الفيصلية',

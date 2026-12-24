@@ -1,4 +1,4 @@
-import { Types, type ClientSession, type FilterQuery } from 'mongoose';
+import { Types, type ClientSession, type QueryFilter } from 'mongoose';
 import { randomUUID } from 'node:crypto';
 import {
   OPEN_OPPORTUNITY_STAGES,
@@ -19,7 +19,7 @@ import { getSetting } from '../../core/settings/service';
 import { claimAttachments } from '../../core/files/service';
 import { canonicalTags } from '../../core/tags/service';
 import type { UserDoc } from '../../core/auth/model';
-import { withTransaction } from '../../db';
+import { withTransaction, type Id } from '../../db';
 import { riyadhDayRange } from '../../core/dates/businessDays';
 import {
   assertSalesTarget,
@@ -46,7 +46,7 @@ import { Opportunity, OpportunityEvent, type OpportunityDoc } from './model';
 
 const isManagerScope = (scope: string) => scope === 'department' || scope === 'all';
 
-export function opportunityScopeFilter(user: UserDoc, authz: Authz): FilterQuery<unknown> {
+export function opportunityScopeFilter(user: UserDoc, authz: Authz): QueryFilter<unknown> {
   if (authz.scope === 'all') return {};
   if (authz.scope === 'department')
     return {
@@ -89,8 +89,8 @@ export async function createOpportunityIn(
     attachmentIds?: string[];
     tags?: string[];
   },
-  owner: { _id: unknown; departmentId?: unknown },
-): Promise<OpportunityDoc & { _id: unknown }> {
+  owner: { _id: Id; departmentId?: Id | null },
+): Promise<OpportunityDoc & { _id: Types.ObjectId }> {
   const actor = actorFrom(req);
   const departmentId = owner.departmentId ?? (await salesDepartmentId());
   const [doc] = await Opportunity.create(
@@ -185,8 +185,8 @@ export function opportunityListFilter(
   authz: Authz,
   q: Partial<ListOpportunitiesQuery>,
   now = new Date(),
-): FilterQuery<unknown> {
-  const filter: FilterQuery<unknown> = {
+): QueryFilter<unknown> {
+  const filter: QueryFilter<unknown> = {
     deletedAt: null,
     ...opportunityScopeFilter(user, authz),
   };
@@ -435,7 +435,7 @@ export async function reassignOpportunities(
 
 async function moveOpportunities(
   session: ClientSession | undefined,
-  rows: { _id: unknown; ownerUserId: unknown }[],
+  rows: { _id: Types.ObjectId; ownerUserId: Types.ObjectId }[],
   toUserId: string,
   actor: Actor,
   reason: string,
@@ -499,7 +499,7 @@ export async function pipelineSummary(
   ownerUserId?: string,
   ownerGroup?: SalesOwnerGroup,
 ) {
-  const filter: FilterQuery<unknown> = {
+  const filter: QueryFilter<unknown> = {
     deletedAt: null,
     ...opportunityScopeFilter(req.auth.user, req.authz!),
   };
@@ -610,7 +610,7 @@ export async function salesHome(req: AuthedRequest, q: SalesHomeQuery = {}, now 
       : null;
   // Tasks, from the one store, with the rule of «المهام والزيارات» (the department's tasks, or one person's).
   const managerIds = managers.map((id) => new Types.ObjectId(id));
-  const taskCond: FilterQuery<unknown> =
+  const taskCond: QueryFilter<unknown> =
     scope === 'me'
       ? { assigneeId: user._id }
       : scope === 'user'

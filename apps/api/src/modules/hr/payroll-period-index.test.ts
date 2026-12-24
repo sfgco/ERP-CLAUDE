@@ -3,7 +3,7 @@ import request from 'supertest';
 import { PAYROLL_RUN_STATES } from '@eayni/shared';
 import { SYSTEM_ACTOR } from '../../core/http/context';
 import { setSetting } from '../../core/settings/service';
-import { ensureCollectionsAndIndexes } from '../../db';
+import { ensureCollectionsAndIndexes, type FieldsOf } from '../../db';
 import { auth, loginAs, makeUser, testApp } from '../../test/helpers';
 import { LIVE_PAYROLL_RUN_STATES, PayrollRun } from './payroll.model';
 
@@ -16,7 +16,7 @@ import { LIVE_PAYROLL_RUN_STATES, PayrollRun } from './payroll.model';
  */
 const PERIOD = '2026-10';
 let seq = 0;
-const runDoc = (period: string, state: string) => ({
+const runDoc = (period: string, state: FieldsOf<typeof PayrollRun>['state']) => ({
   number: `PAY-2026-9${String(++seq).padStart(4, '0')}`,
   period,
   state,

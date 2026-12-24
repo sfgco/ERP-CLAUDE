@@ -24,6 +24,8 @@ import { currentPeriod, nextPeriod } from './payroll.service';
 import { Goal } from './performance.model';
 import { Training, TrainingParticipant } from './training.model';
 import { Offboarding } from './offboarding.model';
+import type { Id } from '../../db';
+import type { Types } from 'mongoose';
 
 const app = () => testApp();
 const SAMPLE_PASSWORD = 'Sample12345!';
@@ -344,7 +346,7 @@ async function logins<T extends string>(names: T[]): Promise<Record<T, string>> 
   return out;
 }
 const userOf = async (name: string) => (await User.findOne({ email: `${name}@eayni.local` }))!;
-const unread = (userId: unknown) => Notification.countDocuments({ userId });
+const unread = (userId: Id) => Notification.countDocuments({ userId });
 
 describe('H4 — integration with the other modules [HR §7.1, §8 المرحلة الرابعة]', () => {
   it('advance → payroll → Finance: one request number from the employee to the payment, the instalment on the payslip, Finance pays, the employee sees the payslip', async () => {
@@ -480,7 +482,7 @@ describe('H4 — integration with the other modules [HR §7.1, §8 المرحل�
   it('tasks, calendar and notifications: HR records reach «مهامي», the shared calendar and the notification center of the right people', async () => {
     await seeded();
     // Training [HR §3.8]: each nominated participant has a task linked to the course and sees the course on the calendar.
-    const course = (await Training.findOne({ deletedAt: null, state: { $in: ['scheduled', 'planned', 'open'] }, startAt: { $gt: new Date() } }).lean()) ?? (await Training.findOne({ deletedAt: null, startAt: { $gt: new Date() } }).lean());
+    const course = (await Training.findOne({ deletedAt: null, state: { $in: ['planned', 'open'] }, startAt: { $gt: new Date() } }).lean()) ?? (await Training.findOne({ deletedAt: null, startAt: { $gt: new Date() } }).lean());
     expect(course, 'an upcoming sample course').toBeTruthy();
     const parts = await TrainingParticipant.find({ trainingId: course!._id }).lean();
     expect(parts.length).toBeGreaterThan(0);
@@ -510,7 +512,7 @@ describe('H4 — integration with the other modules [HR §7.1, §8 المرحل�
     expect(hrTypes.length).toBeGreaterThan(10);
     const noLink = await Notification.find({ type: { $in: hrTypes }, link: { $in: [null, ''] } }).select('type').lean();
     expect([...new Set(noLink.map((n) => n.type))]).toEqual([]);
-    const orphan = await Notification.countDocuments({ userId: { $nin: await User.distinct('_id') } });
+    const orphan = await Notification.countDocuments({ userId: { $nin: await User.find().distinct<'_id', Types.ObjectId>('_id') } });
     expect(orphan).toBe(0);
   }, 600_000);
 });

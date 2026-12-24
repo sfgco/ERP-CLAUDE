@@ -1,4 +1,4 @@
-import type { ClientSession } from 'mongoose';
+import type { ClientSession, Types } from 'mongoose';
 import {
   FIN_ATTACHMENT_KIND_AR,
   FIN_PAYMENT_METHOD_AR,
@@ -31,7 +31,7 @@ import { findPartyByNumbers } from '../../core/parties/service';
 import { resolveRecord } from '../../core/records/resolvers';
 import { getSetting } from '../../core/settings/service';
 import { applyTransition, availableTransitions, getWorkflow, initWorkflow, stageHistory } from '../../core/workflow/engine';
-import { withTransaction } from '../../db';
+import { withTransaction, type FieldsOf } from '../../db';
 import { financeDepartmentEmployees, financeEmployeeCards } from '../hr/financePort';
 import { riyadhDate } from '../../core/dates/businessDays';
 import { OID, departmentNames, finReach, financeRelations, financeUserIds, logRequestEvent, userNames, type FinReach } from './access';
@@ -48,7 +48,7 @@ import { FIN_REQUEST_WORKFLOW } from './workflows';
  * journey: a manager (or a delegate) prepares a draft, the manager sends it, the system numbers it and tells Finance.
  * Golden rule 6: this record is the request for good — Finance attaches its own data to it and never re-creates it.
  */
-export type Doc = FinRequestDoc & { _id: unknown; createdAt: Date; updatedAt: Date };
+export type Doc = FinRequestDoc & { _id: Types.ObjectId; createdAt: Date; updatedAt: Date };
 export const RECORD = 'fin_request';
 /** The steps taken on the request's own page; the Finance steps go through the Finance inbox (`review.service.ts`). */
 const DEPARTMENT_ACTIONS = ['send', 'withdraw'];
@@ -387,7 +387,7 @@ export async function createRequest(req: AuthedRequest, input: FinRequestInput) 
   const { set, touched } = await fieldsFrom(req, departmentId, input);
   const def = await getWorkflow(FIN_REQUEST_WORKFLOW);
   const id = await withTransaction(async (session) => {
-    const wf = await initWorkflow(def);
+    const wf = await initWorkflow<FieldsOf<typeof FinRequest>['state']>(def);
     const number = await nextNumber('financialRequest', session);
     // Dotted keys of `set` become nested paths through an update, so the insert carries only the fixed fields.
     const [made] = await FinRequest.create([{ number, departmentId, requesterUserId: req.auth.user._id, ...wf, state: 'draft', priority: 'normal' }], { session });

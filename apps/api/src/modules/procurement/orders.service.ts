@@ -33,7 +33,7 @@ import { riyadhDate } from '../../core/dates/businessDays';
 import { escapeHtml, htmlDocument } from '../../core/templates/render';
 import { User } from '../../core/auth/model';
 import { Party } from '../../core/parties/model';
-import { withTransaction } from '../../db';
+import { withTransaction, type Id } from '../../db';
 import { opsDeskUserIds } from '../ops/people';
 import { OID, logPrcEvent, prcReach, procurementUserIds, type PrcReach } from './access';
 import { PrcCase } from './model';
@@ -268,6 +268,8 @@ export async function issueOrder(req: AuthedRequest, sourceType: string, sourceI
   if (!a.approved) throw badRequest('لا يصدر أمر شراء قبل اعتماد المالية');
   if (!a.partyId) throw badRequest('لا يصدر أمر شراء لمورد غير مسجل في سجل الأطراف — اطلب إضافته إلى المالية');
   if (a.amountHalalas === null) throw badRequest('لا يوجد مبلغ معتمد من المالية لهذا الطلب');
+  // Checked above; kept in names the transaction below reads narrowed (DECISIONS §48).
+  const { partyId, amountHalalas: approvedHalalas } = a;
   await assertRegistryLines(input.lines, hooks.registryAllowed);
   const t = totalsOf(input);
   if (t.totalHalalas > a.amountHalalas) throw badRequest(`قيمة الأمر ${sar(t.totalHalalas)} تتجاوز ما اعتمدته المالية ${sar(a.amountHalalas)}`, [{ path: 'lines', message: 'قيمة الأمر تتجاوز المبلغ المعتمد' }]);
@@ -289,10 +291,10 @@ export async function issueOrder(req: AuthedRequest, sourceType: string, sourceI
           sourceNumber: row.number,
           departmentId: row.departmentId,
           title: row.title,
-          partyId: a.partyId,
+          partyId,
           supplier: { legalNameAr: party.legalNameAr, crNumber: party.crNumber, vatNumber: party.vatNumber, nationalAddress: party.nationalAddress },
           quoteId: a.quoteId,
-          approvedHalalas: a.amountHalalas,
+          approvedHalalas,
           ...terms,
           issuedByUserId: me.byUserId,
           issuedByName: me.byName,
@@ -399,7 +401,7 @@ export async function startSupply(req: AuthedRequest, id: string, input: PrcOrde
 /** The order follows its receipt rows; the source follows the order (its own workflow, through the port). */
 /** Steps a source takes after the order's transaction commits (Sales and Marketing transitions open their own). */
 type Later = (() => Promise<void>)[];
-async function runLater(req: AuthedRequest, o: { sourceType: string; sourceId: unknown }, later: Later) {
+async function runLater(req: AuthedRequest, o: { sourceType: string; sourceId: Id }, later: Later) {
   for (const f of later) {
     try {
       await f();
@@ -633,7 +635,7 @@ export async function registryLine(ref: OpsOrderRef, session?: ClientSession) {
   return { order: o, line, remaining: sums.get(String(line._id))!.remaining };
 }
 /** Written by Operations' service in the same transaction as its containers and movements — they roll back together. */
-export async function recordRegistryReceipt(req: AuthedRequest, ref: OpsOrderRef, x: { count: number; receivedAt: string; documentAttachmentId: string; containerIds: unknown[]; notes?: string }, session: ClientSession | undefined) {
+export async function recordRegistryReceipt(req: AuthedRequest, ref: OpsOrderRef, x: { count: number; receivedAt: string; documentAttachmentId: string; containerIds: Id[]; notes?: string }, session: ClientSession | undefined) {
   const { order: o, remaining } = await registryLine(ref, session);
   const tol = await tolerance();
   const line = (o.lines as Line[]).find((l) => String(l._id) === ref.lineId)!;

@@ -7,6 +7,7 @@ import { Department } from '../../core/org/model';
 import { departmentManagerUserIds } from '../../core/tasks/jobs';
 import { riyadhDate } from '../../core/dates/businessDays';
 import { FinDelegate, FinRequestEvent } from './requests.model';
+import type { Id } from '../../db';
 
 /**
  * Who is who for Finance [FIN §12; DECISIONS §29 Q4, Q5]. Finance is two explicit roles (never department membership);
@@ -39,7 +40,7 @@ export function managedDepartmentIds(u: Pick<UserDoc, 'roles' | 'departmentId'>)
   }
   return [...out];
 }
-export async function delegateDepartmentIds(userId: unknown, now = new Date()): Promise<string[]> {
+export async function delegateDepartmentIds(userId: Id, now = new Date()): Promise<string[]> {
   const today = riyadhDate(now);
   const rows = await FinDelegate.find({ userId, revokedAt: null, $or: [{ until: null }, { until: { $exists: false } }, { until: { $gte: today } }] })
     .select('departmentId')
@@ -84,7 +85,7 @@ export async function executiveUserIds(): Promise<string[]> {
   return rows.map((u) => String(u._id));
 }
 /** The manager(s) of a department and its active delegates — the people a request's department is told through. */
-export async function departmentSideUserIds(departmentId: unknown): Promise<string[]> {
+export async function departmentSideUserIds(departmentId: Id): Promise<string[]> {
   const today = riyadhDate(new Date());
   const [managers, delegates] = await Promise.all([
     departmentManagerUserIds(String(departmentId)),
@@ -108,6 +109,6 @@ export async function departmentNames(ids?: readonly unknown[]): Promise<Map<str
   return new Map(rows.map((d) => [String(d._id), { nameAr: d.nameAr, code: d.code }]));
 }
 
-export async function logRequestEvent(req: AuthedRequest | null, e: { requestId: unknown; type: string; fields?: string[]; note?: string }, session?: ClientSession): Promise<void> {
+export async function logRequestEvent(req: AuthedRequest | null, e: { requestId: Id; type: string; fields?: string[]; note?: string }, session?: ClientSession): Promise<void> {
   await FinRequestEvent.create([{ ...e, byUserId: req?.auth.user._id, byName: req?.auth.user.displayNameAr ?? 'النظام', at: new Date() }], { session });
 }

@@ -1,4 +1,4 @@
-import { Schema, model, type InferSchemaType } from 'mongoose';
+import { Schema, model, type InferSchemaType, type Types } from 'mongoose';
 import { BD_PROJECT_STATES } from '@eayni/shared';
 
 const oid = Schema.Types.ObjectId;
@@ -78,7 +78,7 @@ const bdProjectSchema = new Schema(
   { timestamps: true },
 );
 export const BdProject = model('BdProject', bdProjectSchema);
-export type BdProjectDoc = InferSchemaType<typeof bdProjectSchema> & { _id: unknown; createdAt?: Date; updatedAt?: Date };
+export type BdProjectDoc = InferSchemaType<typeof bdProjectSchema> & { _id: Types.ObjectId; createdAt?: Date; updatedAt?: Date };
 
 // ---- b4 [BD §1.4, §1.7; plan §5.2–§5.6] — the registers BD keeps ---------------------------------------------------------
 /** Fields every BD register record carries: its number, state, department, people, files, search text and author. */

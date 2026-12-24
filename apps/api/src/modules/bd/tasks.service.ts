@@ -1,5 +1,5 @@
 import { BD_TASK_SOURCE_TYPES, PRIORITY_AR, TASK_STATUS_AR, type BdTaskInput, type BdTaskListQuery, type Priority, type TaskStatus } from '@eayni/shared';
-import type { FilterQuery } from 'mongoose';
+import type { QueryFilter } from 'mongoose';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { Task } from '../../core/tasks/model';
 import { createSystemTask } from '../../core/tasks/service';
@@ -19,7 +19,7 @@ import { refuse } from './errors';
 const OPEN = ['new', 'in_progress', 'waiting_review', 'late'];
 
 /** BD's tasks: linked to a BD record, or assigned by a member of BD. */
-async function bdTasksFilter(): Promise<FilterQuery<unknown>> {
+async function bdTasksFilter(): Promise<QueryFilter<unknown>> {
   return { deletedAt: null, $or: [{ 'source.type': { $in: [...BD_TASK_SOURCE_TYPES] } }, { assignerId: { $in: await bdUserIds() } }] };
 }
 
@@ -27,14 +27,14 @@ export async function listBdTasks(req: AuthedRequest, q: BdTaskListQuery) {
   requireReader(req, 'إدارة المهام');
   const base = await bdTasksFilter();
   const now = new Date();
-  const views: Record<string, FilterQuery<unknown>> = {
+  const views: Record<string, QueryFilter<unknown>> = {
     open: { status: { $in: OPEN } },
     waiting_review: { status: 'waiting_review' },
     late: { status: { $in: OPEN }, $or: [{ status: 'late' }, { dueAt: { $ne: null, $lt: now } }] },
     done: { status: 'done' },
     all: {},
   };
-  const filter: FilterQuery<unknown> = { $and: [base, views[q.view ?? 'open']] };
+  const filter: QueryFilter<unknown> = { $and: [base, views[q.view ?? 'open']] };
   if (q.departmentId) filter.departmentId = q.departmentId;
   if (q.sourceType) filter['source.type'] = q.sourceType;
   const [rows, total, counts] = await Promise.all([

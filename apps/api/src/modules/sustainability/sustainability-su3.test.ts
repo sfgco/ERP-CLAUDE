@@ -79,7 +79,7 @@ describe('Sustainability SU3 — partnerships [SUS §2.2]', () => {
     // «خطة عمل لكل شراكة»: a task in the one tasks store, linked to the partnership.
     // The HR module decides who may receive work: dana needs an employee file (test fixture only).
     const { Employee } = await import('../hr/model');
-    await Employee.create({ employeeNumber: 'EMP-T-1', userId: fx.u.dana._id, firstNameAr: 'دانة', lastNameAr: 'اختبار', fullNameAr: 'دانة اختبار', gender: 'female', nationality: 'سعودي', identity: { type: 'national_id', numberEnc: 'x', last4: '0001' }, workEmail: 'dana@eayni.local', departmentId: fx.u.dana.departmentId, hireDate: new Date('2024-01-01'), status: 'active' });
+    await Employee.create({ employeeNumber: 'EMP-T-1', userId: fx.u.dana._id, firstNameAr: 'دانة', lastNameAr: 'اختبار', fullNameAr: 'دانة اختبار', gender: 'female', nationality: 'سعودي', identity: { type: 'national_id', numberEnc: 'x', last4: '0001' }, workEmail: 'dana@eayni.local', departmentId: fx.u.dana.departmentId ?? undefined, hireDate: new Date('2024-01-01'), status: 'active' });
     const task = await api(fx.t.reem).post('/tasks', { title: 'اجتماع تعريفي مع الجهة', assigneeId: String(fx.u.dana._id), source: { type: 'sustainability_partnership', id } });
     expect(task.status, JSON.stringify(task.body)).toBe(201);
     const page = (await api(fx.t.dana).get(`/sustainability/partnerships/${id}`)).body;

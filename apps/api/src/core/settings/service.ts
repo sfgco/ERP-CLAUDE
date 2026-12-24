@@ -67,7 +67,7 @@ export async function setSetting<K extends SettingKey>(
   const doc = await Setting.findOneAndUpdate(
     { key },
     { $set: { value: parsed.data, updatedBy: actor.userId ?? actor.email } },
-    { upsert: true, new: true },
+    { upsert: true, returnDocument: 'after' },
   ).lean();
   cache.delete(key);
   await recordAudit(actor, {

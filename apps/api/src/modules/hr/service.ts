@@ -1,4 +1,4 @@
-import type { FilterQuery } from 'mongoose';
+import type { QueryFilter } from 'mongoose';
 import {
   EMPLOYEE_SENSITIVE_FIELDS,
   EMPLOYEE_STATUS_AR,
@@ -21,7 +21,7 @@ import { notify } from '../../core/notifications/service';
 import { publish } from '../../core/outbox/service';
 import { User, type UserDoc } from '../../core/auth/model';
 import type { ClientSession } from 'mongoose';
-import { withTransaction } from '../../db';
+import { withTransaction, type FieldsOf, type Id } from '../../db';
 import {
   blindIndex,
   blindIndexCandidates,
@@ -33,7 +33,7 @@ import {
 } from '../../core/auth/crypto';
 import { fieldRestrictions, redact } from '../../core/rbac/service';
 import { Department, Position } from '../../core/org/model';
-import { Employee, EmployeeEvent, type EmployeeDoc } from './model';
+import { Employee, EmployeeEvent, type Contract as ContractModel, type EmployeeDoc } from './model';
 
 export const HR_ROLE_CODES = ['hr_officer', 'hr_manager'];
 
@@ -80,7 +80,7 @@ export async function backfillIdentityHashes(): Promise<number> {
 }
 
 /** Scope → employee filter. 'team' is the direct-manager chain, one level (HR §6.2). */
-export async function employeeScopeFilter(authz: Authz, user: UserDoc): Promise<FilterQuery<unknown>> {
+export async function employeeScopeFilter(authz: Authz, user: UserDoc): Promise<QueryFilter<unknown>> {
   if (authz.scope === 'all') return {};
   const own = { userId: user._id };
   if (authz.scope === 'department') return { $or: [{ departmentId: { $in: authz.departmentIds } }, own] };
@@ -154,8 +154,8 @@ export function revealsSensitive(serialized: Record<string, unknown>): boolean {
 }
 
 async function logEvent(
-  employeeId: unknown,
-  type: string,
+  employeeId: Id,
+  type: FieldsOf<typeof EmployeeEvent>['type'],
   actor: Actor,
   data: { from?: unknown; to?: unknown; changedFields?: string[]; effectiveDate?: Date; reason?: string },
   session?: ClientSession,
@@ -667,7 +667,7 @@ export async function employeeHistory(id: string, hidden: Set<string> = new Set(
 // Contracts [HR §3.9] with the H3b legal checks (docs/HR_H3B_LEGAL.md T6–T9; DECISIONS §22)
 // ==================================================================================================
 export interface ContractInput {
-  type: string;
+  type: FieldsOf<typeof ContractModel>['type'];
   startDate: Date;
   endDate?: Date | null;
   probationEndDate?: Date | null;
@@ -695,7 +695,7 @@ export async function createContract(
   employee: EmployeeDoc,
   body: ContractInput,
   actor: Actor,
-  opts: { session?: ClientSession; renewalOf?: { _id: unknown; renewalCount?: number | null; originalStartDate?: Date | null; startDate: Date } | null; convertedReason?: string } = {},
+  opts: { session?: ClientSession; renewalOf?: { _id: Id; renewalCount?: number | null; originalStartDate?: Date | null; startDate: Date } | null; convertedReason?: string } = {},
 ) {
   const { Contract } = await import('./model');
   const { isSaudi, probationEndDay, probationExcludedDays } = await import('./legal.service');

@@ -11,7 +11,7 @@ import {
   type GovNoteListQuery,
   type GovNoteState,
 } from '@eayni/shared';
-import type { FilterQuery } from 'mongoose';
+import type { QueryFilter } from 'mongoose';
 import { withTransaction } from '../../db';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { conflict, forbidden, notFound } from '../../core/http/errors';
@@ -51,7 +51,7 @@ async function fileRows(ids: unknown[]) {
 
 // ---- Who reads a note -------------------------------------------------------------------------------------------
 /** Governance and the executive read every note; the managers of its department and its responsible employees read it. */
-function circleFilter(r: GovReach): FilterQuery<unknown> | null {
+function circleFilter(r: GovReach): QueryFilter<unknown> | null {
   if (r.member || r.executive) return null;
   return { $or: [{ departmentId: { $in: r.managedDepartmentIds } }, { 'actions.responsibleUserId': r.userId }] };
 }
@@ -194,7 +194,7 @@ export async function requestAction(req: AuthedRequest, id: string, input: GovAc
   const res = await GovNote.findOneAndUpdate(
     { _id: n._id, state: 'open', 'actions.seq': { $ne: seq } },
     { $push: { actions: { seq, responsibleUserId: u!._id, responsibleName: u!.displayNameAr, required: input.required, deadline: input.deadline, state: 'requested', requestedBy: r.userId, requestedAt: new Date() } } },
-    { new: true },
+    { returnDocument: 'after' },
   );
   if (!res) throw conflict('تغيّرت الملاحظة، أعد فتحها');
   await logEvent({ recordType: 'note', recordId: n._id, type: 'action_requested', actionSeq: seq, note: input.required, byUserId: r.userId, byName: r.nameAr });
@@ -225,7 +225,7 @@ export async function replyAction(req: AuthedRequest, id: string, seq: number, i
     const out = await GovNote.findOneAndUpdate(
       { _id: n._id, actions: { $elemMatch: { seq, state: { $in: ['requested', 'returned'] } } } },
       { $set: { 'actions.$[a].state': 'replied', 'actions.$[a].reply': { text: input.text, attachmentIds, at: new Date() } } },
-      { new: true, arrayFilters: [{ 'a.seq': seq }], ...(session ? { session } : {}) },
+      { returnDocument: 'after', arrayFilters: [{ 'a.seq': seq }], ...(session ? { session } : {}) },
     );
     if (!out) throw conflict('تغيّرت حالة الإجراء، أعد فتح الملاحظة');
     await logEvent({ recordType: 'note', recordId: n._id, type: 'action_replied', actionSeq: seq, note: input.text, attachmentIds, byUserId: r.userId, byName: r.nameAr }, session ?? undefined);
@@ -254,7 +254,7 @@ export async function closeAction(req: AuthedRequest, id: string, seq: number) {
   const res = await GovNote.findOneAndUpdate(
     { _id: n._id, actions: { $elemMatch: { seq, state: 'replied' } } },
     { $set: { 'actions.$[a].state': 'closed', 'actions.$[a].closedBy': r.userId, 'actions.$[a].closedByName': r.nameAr, 'actions.$[a].closedAt': new Date() } },
-    { new: true, arrayFilters: [{ 'a.seq': seq }] },
+    { returnDocument: 'after', arrayFilters: [{ 'a.seq': seq }] },
   );
   if (!res) throw conflict('تغيّرت حالة الإجراء، أعد فتح الملاحظة');
   await logEvent({ recordType: 'note', recordId: n._id, type: 'action_closed', actionSeq: seq, byUserId: r.userId, byName: r.nameAr });
@@ -268,7 +268,7 @@ export async function returnAction(req: AuthedRequest, id: string, seq: number, 
   const res = await GovNote.findOneAndUpdate(
     { _id: n._id, actions: { $elemMatch: { seq, state: 'replied' } } },
     { $set: { 'actions.$[a].state': 'returned', 'actions.$[a].returnReason': reason } },
-    { new: true, arrayFilters: [{ 'a.seq': seq }] },
+    { returnDocument: 'after', arrayFilters: [{ 'a.seq': seq }] },
   );
   if (!res) throw conflict('تغيّرت حالة الإجراء، أعد فتح الملاحظة');
   await logEvent({ recordType: 'note', recordId: n._id, type: 'action_returned', actionSeq: seq, note: reason, byUserId: r.userId, byName: r.nameAr });
@@ -282,7 +282,7 @@ export async function closeNote(req: AuthedRequest, id: string, closingNote?: st
   if (n.state === 'closed') throw conflict('أُغلقت الملاحظة من قبل');
   if (n.actions.some((a) => a.state !== 'closed')) throw conflict('تُغلق الملاحظة بعد إغلاق كل إجراءاتها التصحيحية');
   if (!n.actions.length && !closingNote?.trim()) throw refuse([{ path: 'note', message: 'اكتب ملاحظة الإغلاق: لم يُطلب إجراء تصحيحي على هذه الملاحظة' }]);
-  const res = await GovNote.findOneAndUpdate({ _id: n._id, state: 'open' }, { $set: { state: 'closed', closedAt: new Date(), closedBy: r.userId, closedByName: r.nameAr, closingNote: closingNote?.trim() || undefined } }, { new: true });
+  const res = await GovNote.findOneAndUpdate({ _id: n._id, state: 'open' }, { $set: { state: 'closed', closedAt: new Date(), closedBy: r.userId, closedByName: r.nameAr, closingNote: closingNote?.trim() || undefined } }, { returnDocument: 'after' });
   if (!res) throw conflict('تغيّرت الملاحظة، أعد فتحها');
   await logEvent({ recordType: 'note', recordId: n._id, type: 'closed', note: closingNote, byUserId: r.userId, byName: r.nameAr });
   await recordAudit(actorFrom(req), { action: 'update', resource: 'governance.notes', resourceId: String(n._id), after: { number: n.number, state: 'closed' } });
@@ -293,7 +293,7 @@ export async function closeNote(req: AuthedRequest, id: string, closingNote?: st
 export async function listNotes(req: AuthedRequest, q: GovNoteListQuery) {
   const r = govReach(req);
   const circle = circleFilter(r);
-  const filter: FilterQuery<unknown> = { ...(circle ?? {}) };
+  const filter: QueryFilter<unknown> = { ...(circle ?? {}) };
   if (q.state) filter.state = q.state;
   if (q.kind) filter.kind = q.kind;
   if (q.departmentId) filter.departmentId = q.departmentId;

@@ -11,7 +11,7 @@ import { recordAudit } from '../../core/audit/service';
 import { SYSTEM_ACTOR } from '../../core/http/context';
 import { notify } from '../../core/notifications/service';
 import { publish } from '../../core/outbox/service';
-import { withTransaction } from '../../db';
+import { type Id, withTransaction } from '../../db';
 import { OpsJob, OpsTeam, OpsVisit, OpsVisitEvent } from './model';
 import { recordFirstVisitOutcome } from './onTime';
 import { opsDeskUserIds } from './people';
@@ -50,7 +50,7 @@ export interface SourceClosedCause {
 }
 
 /** What cancelling a visit releases, whoever cancels it — the desk's «إلغاء» or FLW-13: the vehicle booked for it. */
-export async function releaseCancelledVisit(visitId: unknown, session?: ClientSession): Promise<void> {
+export async function releaseCancelledVisit(visitId: Id, session?: ClientSession): Promise<void> {
   await followVisitBooking(visitId, 'cancelled', session);
 }
 

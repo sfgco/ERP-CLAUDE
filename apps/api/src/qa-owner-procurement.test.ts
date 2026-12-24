@@ -14,6 +14,8 @@ import {
   upload,
   type PrcFx,
 } from './test/prcFixtures';
+import type { Id } from './db';
+import type { NotificationType } from '@eayni/shared';
 
 /**
  * QA owner FLW-4 (2026-12-24) [PRC §2, §4, §9; FIN §3; EP §9.1; DECISIONS §50, widening §29 Q5 and §31 Q2]: «مفوَّض القسم
@@ -61,7 +63,7 @@ async function toFinance(fx: PrcFx, id: string) {
     (await inboxAct(fx.t.nasser, 'prc_request', id, { action: 'send_to_finance', values: {} })).status,
   ).toBe(200);
 }
-const told = (type: string, user: { _id: unknown }, requestId: string) =>
+const told = (type: NotificationType, user: { _id: Id }, requestId: string) =>
   Notification.countDocuments({ type, userId: user._id, 'data.requestId': requestId });
 /** The department-side page without what depends on who reads it: the same record, field for field. */
 const shared = (b: Record<string, unknown>) => {

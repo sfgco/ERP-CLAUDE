@@ -100,7 +100,7 @@ export async function seedH3a(): Promise<{ runs: number; appraisals: number; tra
   const parts = await training.nominate(done, [String(omar._id), String(yousef._id), String(fahad._id)], noura, actorOf(noura));
   for (const p of parts) {
     const e = await Employee.findById(p.employeeId);
-    const cert = await Attachment.create({ key: `seed/${p.employeeId}-safety-cert.pdf`, originalName: `شهادة-السلامة-${e?.firstNameAr ?? ''}.pdf`, mimeType: 'application/pdf', size: 2048, status: 'uploaded', uploadedBy: e?.userId, uploadedAt: new Date(), ownerType: 'employee', ownerId: String(p.employeeId) });
+    const cert = await Attachment.create({ key: `seed/${p.employeeId}-safety-cert.pdf`, originalName: `شهادة-السلامة-${e?.firstNameAr ?? ''}.pdf`, mimeType: 'application/pdf', size: 2048, status: 'uploaded', uploadedBy: e?.userId ?? undefined, uploadedAt: new Date(), ownerType: 'employee', ownerId: String(p.employeeId) });
     await training.updateParticipant(String(p._id), { status: String(p.employeeId) === String(fahad._id) ? 'not_completed' : 'completed', result: String(p.employeeId) === String(fahad._id) ? 'لم يحضر اليوم الثاني' : 'ناجح', certificateAttachmentId: String(p.employeeId) === String(fahad._id) ? undefined : String(cert._id) }, noura, actorOf(noura));
   }
   await training.updateTraining(done, { state: 'completed' }, actorOf(noura));

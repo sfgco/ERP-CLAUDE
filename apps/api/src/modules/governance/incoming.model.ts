@@ -1,4 +1,4 @@
-import { Schema, model, type InferSchemaType } from 'mongoose';
+import { Schema, model, type InferSchemaType, type Types } from 'mongoose';
 import { GOV_INCOMING_STATES } from '@eayni/shared';
 import { freeze, refuseDeletes } from '../../core/coding/model';
 
@@ -65,63 +65,58 @@ const under = (path: string, field: string) => path === field || path.startsWith
  * update that cancels. A top-level key without an operator is a `$set` (Mongoose casts it so), checked as one.
  */
 function guardLifecycle(schema: Schema, what: string): void {
+  // mongoose 9 hooks have no `next()`: a hook refuses by throwing (DECISIONS §48).
   const refuse = (why: string) => new Error(`${what}: ${why}`);
-  schema.pre(
-    ['updateOne', 'updateMany', 'findOneAndUpdate'],
-    { document: false, query: true },
-    function (next) {
-      const update = this.getUpdate();
-      // A replacement or a pipeline is refused by `freeze`.
-      if (!update || typeof update !== 'object' || Array.isArray(update)) return next();
-      const entries = Object.entries(update as Record<string, unknown>);
-      const plain = Object.fromEntries(entries.filter(([k]) => !k.startsWith('$')));
-      const ops: [string, Record<string, unknown>][] = entries
-        .filter(([k, body]) => k.startsWith('$') && !!body && typeof body === 'object')
-        .map(([k, body]) => [k, body as Record<string, unknown>]);
-      if (Object.keys(plain).length) ops.push(['$set', plain]);
-      /** The operators that write `field` (a path inside it counts; `$rename` writes its target too). */
-      const writers = (field: string) =>
-        ops
-          .filter(
-            ([op, body]) =>
-              Object.keys(body).some((p) => under(p, field)) ||
-              (op === '$rename' && Object.values(body).some((v) => under(String(v), field))),
-          )
-          .map(([op]) => op);
-      if (Object.keys(plain).some((p) => GOV_INCOMING_FROZEN.some((f) => under(p, f))))
-        return next(refuse('لا يُعدَّل ما يعرّف المستند الوارد بعد قيده'));
-      if (writers('attachmentIds').some((op) => !ATTACHMENT_OPERATORS.has(op)))
-        return next(refuse('المرفقات تُضاف فقط، ولا تُزال ولا تُستبدل'));
-      const stateWriters = writers('state');
-      if (stateWriters.some((op) => op !== '$set')) return next(refuse('لا تتغير حالة القيد إلا إلى «ملغي»'));
-      const toState = ops
-        .filter(([op]) => op === '$set')
-        .map(([, body]) => body.state)
-        .find((v) => v !== undefined);
-      if (stateWriters.length && toState !== 'cancelled')
-        return next(refuse('لا تتغير حالة القيد إلا إلى «ملغي»، ولا يُعاد القيد الملغى'));
-      if (toState === 'cancelled' && (this.getFilter() as { state?: unknown }).state !== 'registered')
-        return next(refuse('يُلغى القيد المقيّد فقط، ولا يُعاد إلغاء قيد ملغى'));
-      if (CANCEL_FIELDS.some((f) => writers(f).length) && toState !== 'cancelled')
-        return next(refuse('بيانات الإلغاء تُكتب مع الإلغاء نفسه فقط'));
-      next();
-    },
-  );
-  schema.pre('save', function (next) {
-    if (this.isNew) return next();
-    if (this.isModified('attachmentIds')) return next(refuse('المرفقات تُضاف فقط، ولا تُزال ولا تُستبدل'));
+  schema.pre(['updateOne', 'updateMany', 'findOneAndUpdate'], { document: false, query: true }, function () {
+    const update = this.getUpdate();
+    // A replacement or a pipeline is refused by `freeze`.
+    if (!update || typeof update !== 'object' || Array.isArray(update)) return;
+    const entries = Object.entries(update as Record<string, unknown>);
+    const plain = Object.fromEntries(entries.filter(([k]) => !k.startsWith('$')));
+    const ops: [string, Record<string, unknown>][] = entries
+      .filter(([k, body]) => k.startsWith('$') && !!body && typeof body === 'object')
+      .map(([k, body]) => [k, body as Record<string, unknown>]);
+    if (Object.keys(plain).length) ops.push(['$set', plain]);
+    /** The operators that write `field` (a path inside it counts; `$rename` writes its target too). */
+    const writers = (field: string) =>
+      ops
+        .filter(
+          ([op, body]) =>
+            Object.keys(body).some((p) => under(p, field)) ||
+            (op === '$rename' && Object.values(body).some((v) => under(String(v), field))),
+        )
+        .map(([op]) => op);
+    if (Object.keys(plain).some((p) => GOV_INCOMING_FROZEN.some((f) => under(p, f))))
+      throw refuse('لا يُعدَّل ما يعرّف المستند الوارد بعد قيده');
+    if (writers('attachmentIds').some((op) => !ATTACHMENT_OPERATORS.has(op)))
+      throw refuse('المرفقات تُضاف فقط، ولا تُزال ولا تُستبدل');
+    const stateWriters = writers('state');
+    if (stateWriters.some((op) => op !== '$set')) throw refuse('لا تتغير حالة القيد إلا إلى «ملغي»');
+    const toState = ops
+      .filter(([op]) => op === '$set')
+      .map(([, body]) => body.state)
+      .find((v) => v !== undefined);
+    if (stateWriters.length && toState !== 'cancelled')
+      throw refuse('لا تتغير حالة القيد إلا إلى «ملغي»، ولا يُعاد القيد الملغى');
+    if (toState === 'cancelled' && (this.getFilter() as { state?: unknown }).state !== 'registered')
+      throw refuse('يُلغى القيد المقيّد فقط، ولا يُعاد إلغاء قيد ملغى');
+    if (CANCEL_FIELDS.some((f) => writers(f).length) && toState !== 'cancelled')
+      throw refuse('بيانات الإلغاء تُكتب مع الإلغاء نفسه فقط');
+  });
+  schema.pre('save', function () {
+    if (this.isNew) return;
+    if (this.isModified('attachmentIds')) throw refuse('المرفقات تُضاف فقط، ولا تُزال ولا تُستبدل');
     const cancelling = this.isModified('state') && this.get('state') === 'cancelled';
     if (this.isModified('state') && !cancelling)
-      return next(refuse('لا تتغير حالة القيد إلا إلى «ملغي»، ولا يُعاد القيد الملغى'));
+      throw refuse('لا تتغير حالة القيد إلا إلى «ملغي»، ولا يُعاد القيد الملغى');
     if (CANCEL_FIELDS.some((f) => this.isModified(f)) && !cancelling)
-      return next(refuse('بيانات الإلغاء تُكتب مع الإلغاء نفسه فقط'));
-    next();
+      throw refuse('بيانات الإلغاء تُكتب مع الإلغاء نفسه فقط');
   });
 }
 guardLifecycle(govIncomingSchema, 'سجل الوارد');
 export const GovIncoming = model('GovIncoming', govIncomingSchema);
 export type GovIncomingDoc = InferSchemaType<typeof govIncomingSchema> & {
-  _id: unknown;
+  _id: Types.ObjectId;
   createdAt?: Date;
   updatedAt?: Date;
 };

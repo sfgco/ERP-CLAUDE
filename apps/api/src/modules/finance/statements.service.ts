@@ -21,17 +21,18 @@ import { withTransaction } from '../../db';
 import { OID, departmentNames, finReach, financeUserIds, userNames, type FinReach } from './access';
 import { FinRequest, FinStatement, type FinRequestDoc, type FinStatementDoc } from './requests.model';
 import { sendInSession } from './requests.service';
+import type { Types } from 'mongoose';
 
 /**
  * «إرسال كشف فواتير مجمع» [FIN §4 ب; DECISIONS §29 Q11]: a statement gathers the department's invoices dated inside
  * its period — the ones already sent and the drafts, which are sent with it. «عدد الفواتير» and «إجمالي المبالغ» are
  * always computed from the member requests. The manager or a delegate prepares it; only the manager sends it (Q5).
  */
-type Doc = FinStatementDoc & { _id: unknown; createdAt: Date };
-type Member = FinRequestDoc & { _id: unknown };
+type Doc = FinStatementDoc & { _id: Types.ObjectId; createdAt: Date };
+type Member = FinRequestDoc & { _id: Types.ObjectId };
 const RECORD = 'fin_statement';
 /** A withdrawn or rejected invoice is not part of what the department claims for the period. */
-const COUNTED = { $nin: ['cancelled', 'rejected'] };
+const COUNTED = { $nin: ['cancelled', 'rejected'] as const };
 
 const sideOf = (r: FinReach, departmentId: unknown): 'manager' | 'delegate' | null => (r.managed.includes(String(departmentId)) ? 'manager' : r.delegated.includes(String(departmentId)) ? 'delegate' : null);
 const canRead = (r: FinReach, s: Pick<Doc, 'departmentId' | 'state'>) => !!sideOf(r, s.departmentId) || (r.reader && s.state !== 'draft');

@@ -16,6 +16,7 @@ import { OpsJob } from '../modules/ops/model';
 import { FinCase } from '../modules/finance/cases.model';
 import { Employee } from '../modules/hr/model';
 import { Offboarding } from '../modules/hr/offboarding.model';
+import type { FieldsOf } from '../db';
 
 /** The QA findings of 2026-12-14 that the API answers for; the web side is in apps/web/src/test/qa-2026-12-14.test.ts. */
 const app = () => testApp();
@@ -330,18 +331,21 @@ describe('QA 2026-12-14 — rows a deployed stage holds from before the fixes ar
       stateEnteredAt: new Date(),
     });
     await SalesRequest.collection.updateOne({ _id: sr._id }, { $set: { state: 'closed' } });
-    const job = (state: string, sourceType: string) => ({
+    const job = (
+      state: FieldsOf<typeof OpsJob>['state'],
+      sourceType: FieldsOf<typeof OpsJob>['sourceType'],
+    ) => ({
       sourceType,
       sourceId: sr._id,
       number: sr.number,
       departmentCode: 'sales',
       referredAt: new Date(),
       state,
-      phase: 'completed',
+      phase: 'completed' as const,
     });
     const opsSales = await OpsJob.create(job('closed', 'sales_request'));
     const opsOther = await OpsJob.create(job('closed', 'sus_initiative'));
-    const fin = (sourceType: string, extra: Record<string, unknown>) =>
+    const fin = (sourceType: FieldsOf<typeof FinCase>['sourceType'], extra: Record<string, unknown>) =>
       FinCase.create({
         sourceType,
         sourceId: String(oid()),

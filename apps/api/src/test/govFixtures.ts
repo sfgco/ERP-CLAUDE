@@ -9,6 +9,7 @@ import { Branch, Site } from '../core/org/model';
 import { Counter } from '../core/numbering/model';
 import { ensureCodingRegistry } from '../core/coding';
 import { CodingClassification, DocumentCode, DocumentCodeEvent } from '../core/coding/model';
+import type { Id } from '../db';
 
 /**
  * Shared fixtures of the Governance tests [GOV; DECISIONS §34]. Every name and text is invented (public repo rule).
@@ -56,7 +57,7 @@ export async function govSetup() {
 export type GovFx = Awaited<ReturnType<typeof govSetup>>;
 
 /** A file uploaded by `user` and not yet claimed by any record. */
-export async function govFile(user: { _id: unknown }, name = 'إثبات-تجريبي.pdf'): Promise<string> {
+export async function govFile(user: { _id: Id }, name = 'إثبات-تجريبي.pdf'): Promise<string> {
   const a = await Attachment.create({ key: `test/gov/${Date.now()}-${Math.random()}`, originalName: name, mimeType: 'application/pdf', size: 1200, status: 'uploaded', uploadedBy: user._id, uploadedAt: new Date() });
   return String(a._id);
 }

@@ -14,6 +14,7 @@ import { socialAdapter, socialAdapters_, type SocialAdapter, type SocialContext 
 import { systemImportActuals } from './analysis.service';
 import { MktConnection, MktContentItem, MktPlan, MktPlatformAccount, MktProject } from './model';
 import { logEvent } from './service';
+import type { FieldsOf, Id } from '../../db';
 
 /**
  * Marketing M4 [MKT §16 «المرحلة الرابعة — جدولة المحتوى والربط الآلي بمنصات التواصل وبرنامج الإحالة»]:
@@ -125,7 +126,7 @@ export async function disconnectAccount(req: AuthedRequest, projectId: string, a
 }
 
 /** Tokens for the adapter call only — decrypted in memory, never returned to a caller of the API. */
-async function contextFor(accountId: unknown): Promise<{ ctx: SocialContext; adapter: SocialAdapter; projectId: unknown; platform: string; connectedByUserId: unknown } | null> {
+async function contextFor(accountId: Id | null | undefined): Promise<{ ctx: SocialContext; adapter: SocialAdapter; projectId: FieldsOf<typeof MktPlatformAccount>['projectId']; platform: string; connectedByUserId: FieldsOf<typeof MktConnection>['connectedByUserId'] } | null> {
   const conn = await MktConnection.findOne({ accountId }).lean();
   const acc = conn ? await MktPlatformAccount.findOne({ _id: accountId, deletedAt: null }).lean() : null;
   const adapter = conn ? socialAdapter(conn.provider) : undefined;
@@ -142,7 +143,7 @@ async function contextFor(accountId: unknown): Promise<{ ctx: SocialContext; ada
 // ------------------------------------------------------------------------------------------------
 // Metrics from connected accounts [MKT §12.2 ملاحظة]
 // ------------------------------------------------------------------------------------------------
-async function syncOne(accountId: unknown, now: Date): Promise<number> {
+async function syncOne(accountId: Id, now: Date): Promise<number> {
   const c = await contextFor(accountId);
   if (!c?.adapter.fetchMetrics) return 0;
   const period = riyadhPeriod(now);

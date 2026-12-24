@@ -41,7 +41,7 @@ import { FinReceipt } from './receipts.model';
  * and salary advances; a department manager only their own department — whatever filter they send.
  */
 type Row = Record<string, unknown>;
-type Case = FinCaseDoc & { _id: unknown };
+type Case = FinCaseDoc & { _id: Types.ObjectId };
 const HR_SOURCES: FinSourceType[] = ['hr_payroll_run', 'hr_settlement', 'hr_advance'];
 const REGISTER: FinRequestState[] = ['approved', 'awaiting_payment', 'paid', 'closed'];
 const LABEL = new Map<string, string>(FIN_REPORTS.map((r) => [r.resource, r.labelAr]));

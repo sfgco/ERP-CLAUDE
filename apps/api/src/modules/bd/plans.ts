@@ -11,6 +11,7 @@ import { activeUserIn, logBdEvent } from './records';
 import { getRecord } from './registers';
 import { PLAN } from './kinds';
 import { refuse } from './errors';
+import type { Types } from 'mongoose';
 
 /**
  * The activities of an operating plan [BD §1.7 «الخطط التشغيلية — إعداد ومتابعة الخطط»; plan §9.1; DECISIONS §35 Q20]: a BD
@@ -18,7 +19,7 @@ import { refuse } from './errors';
  * member — moves it; «غير منفذ» and «ملغى» need a note; the plan runs once an activity does. Linked target cells and the
  * project are read-only links.
  */
-type Plan = { _id: unknown; state: string; activities: { seq: number; responsibleUserId: unknown; state: string }[] };
+type Plan = { _id: Types.ObjectId; state: string; activities: { seq: number; responsibleUserId: unknown; state: string }[] };
 async function loadPlan(req: AuthedRequest, id: string) {
   if (!OID.test(id)) throw notFound('الخطة التشغيلية غير موجودة');
   const r = bdReach(req);

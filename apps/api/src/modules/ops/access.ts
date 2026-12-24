@@ -6,6 +6,7 @@ import { forbidden } from '../../core/http/errors';
 import { effectivePermission, type Effective } from '../../core/rbac/service';
 import { User } from '../../core/auth/model';
 import { OpsJobEvent } from './model';
+import type { Id } from '../../db';
 
 /**
  * Who may do what in Operations [OPS §7; DECISIONS §28 Q11]. Enforced here whatever the grants say (golden rule 1).
@@ -61,6 +62,6 @@ export const riyadhDay = (d: Date): string => new Date(d.getTime() + 3 * 3600_00
 export const dayStart = (day: string): Date => new Date(`${day}T00:00:00+03:00`);
 export const dayEnd = (day: string): Date => new Date(dayStart(day).getTime() + 24 * 3600_000);
 
-export async function logJobEvent(req: AuthedRequest | null, e: { jobId: unknown; type: string; from?: string; to?: string; note?: string }, session?: ClientSession): Promise<void> {
+export async function logJobEvent(req: AuthedRequest | null, e: { jobId: Id; type: string; from?: string; to?: string; note?: string }, session?: ClientSession): Promise<void> {
   await OpsJobEvent.create([{ ...e, byUserId: req?.auth.user._id, byName: req?.auth.user.displayNameAr ?? 'النظام', at: new Date() }], { session });
 }

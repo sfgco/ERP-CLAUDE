@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Types, type ClientSession, type FilterQuery, type HydratedDocument } from 'mongoose';
+import { Types, type ClientSession, type QueryFilter, type HydratedDocument } from 'mongoose';
 import {
   PRICE_UNIT_AR,
   QUOTE_STATE_AR,
@@ -9,6 +9,7 @@ import {
   type CreateQuoteInput,
   type DirectSaleInput,
   type QuoteApprovalLevel,
+  type QuoteState,
 } from '@eayni/shared';
 import { badRequest, conflict, forbidden, notFound } from '../../core/http/errors';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
@@ -150,7 +151,7 @@ export async function approvalLevelFor(
 function scopeFilter(
   req: AuthedRequest,
   eff: { scope: string; departmentIds: string[] },
-): FilterQuery<unknown> {
+): QueryFilter<unknown> {
   if (eff.scope === 'all') return {};
   if (eff.scope === 'department')
     return {
@@ -176,7 +177,7 @@ async function loadFor(
 export async function quoteScopeFilter(
   req: AuthedRequest,
   action: 'view' | 'edit' = 'view',
-): Promise<FilterQuery<unknown> | null> {
+): Promise<QueryFilter<unknown> | null> {
   const eff = await permissionOn(req, 'sales.quotes', action);
   return eff ? { deletedAt: null, ...scopeFilter(req, eff) } : null;
 }
@@ -198,7 +199,7 @@ function seesInternal(req: AuthedRequest, q: QuoteDoc, eff: { scope: string }): 
 const INTERNAL_KEYS = ['discountTotalHalalas', 'maxDiscountBp', 'approval', 'internalNotes'] as const;
 function serialize(
   req: AuthedRequest,
-  q: QuoteDoc & { _id: unknown },
+  q: QuoteDoc & { _id: Types.ObjectId },
   eff: { scope: string },
   extra: Record<string, unknown> = {},
 ) {
@@ -420,8 +421,8 @@ export function quoteListFilter(
   req: AuthedRequest,
   eff: { scope: string; departmentIds: string[] },
   query: Partial<ListQuotesQuery>,
-): FilterQuery<unknown> {
-  const filter: FilterQuery<unknown> = { deletedAt: null, ...scopeFilter(req, eff) };
+): QueryFilter<unknown> {
+  const filter: QueryFilter<unknown> = { deletedAt: null, ...scopeFilter(req, eff) };
   for (const k of ['state', 'customerId', 'opportunityId', 'requestId'] as const)
     if (query[k]) filter[k] = query[k];
   // Beside the scope, never over it: the scope of a representative is this same key [SAL §15].
@@ -445,7 +446,7 @@ export async function listQuotes(req: AuthedRequest, query: ListQuotesQuery) {
   }
   if (query.q) {
     const qq = query.q.toUpperCase();
-    filter.$and = [...((filter.$and as FilterQuery<unknown>[] | undefined) ?? []), { $or: [{ number: qq }, { code: qq }] }];
+    filter.$and = [...((filter.$and as QueryFilter<unknown>[] | undefined) ?? []), { $or: [{ number: qq }, { code: qq }] }];
   }
   const [rows, total] = await Promise.all([
     Quote.find(filter)
@@ -568,8 +569,8 @@ async function logAndAudit(
 }
 async function moveState(
   q: QuoteHydrated,
-  from: string,
-  to: string,
+  from: QuoteState,
+  to: QuoteState,
   set: Record<string, unknown> = {},
   unset: string[] = [],
   session?: ClientSession | null,
@@ -1028,7 +1029,7 @@ export async function sendQuote(
         stage: { $in: ['new', 'in_progress', 'contacted', 'meeting_scheduled', 'negotiating'] },
       },
       { $set: { stage: 'quote_sent', lastContactAt: now } },
-      { new: false },
+      { returnDocument: 'before' },
     );
     if (o)
       await OpportunityEvent.create({
@@ -1214,7 +1215,7 @@ export async function respondQuote(
       const o = await Opportunity.findOneAndUpdate(
         { _id: q.opportunityId, stage: { $nin: ['won', 'lost'] } },
         { $set: { stage: 'negotiating', lastContactAt: now } },
-        { new: false },
+        { returnDocument: 'before' },
       );
       if (o && o.stage !== 'negotiating')
         await OpportunityEvent.create({

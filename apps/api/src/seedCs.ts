@@ -18,6 +18,7 @@ import { Invoice } from './modules/finance/invoices.model';
 import { createReactivation, runInactivityJob } from './modules/cs/inactivity.service';
 import { setTarget } from './modules/cs/kpi.service';
 import { createCustomer } from './modules/cs/service';
+import type { Id } from './db';
 
 /**
  * Sample Customer Service data for local testing [CS §6.4, §6.5, §6.9]: two files opened by the department and
@@ -131,7 +132,7 @@ function samplePdf(title: string): Buffer {
 async function seedWalkFixes(): Promise<{ sampleFiles: number; extraInactive: number }> {
   let sampleFiles = 0;
   let extraInactive = 0;
-  const attach = async (key: string, name: string, title: string, ownerType: string, ownerId: unknown, uploadedBy: unknown) => {
+  const attach = async (key: string, name: string, title: string, ownerType: string, ownerId: unknown, uploadedBy: Id | undefined) => {
     const body = samplePdf(title);
     await storage().putObject(key, body, 'application/pdf');
     const [a] = await Attachment.create([{ key, originalName: name, mimeType: 'application/pdf', size: body.length, status: 'uploaded', uploadedBy, ownerType, ownerId: String(ownerId), sensitive: true, uploadedAt: new Date() }]);
@@ -145,7 +146,7 @@ async function seedWalkFixes(): Promise<{ sampleFiles: number; extraInactive: nu
       sampleFiles += 1;
       const invoice = (await Invoice.findOne({ deletedAt: null, customerId: contract.customerId }).sort({ issueDateTime: -1 })) ?? (await Invoice.findOne({ deletedAt: null }).sort({ issueDateTime: -1 }));
       if (invoice) {
-        const inv = await attach('seed/cs-sample-invoice.pdf', 'فاتورة-تجريبية.pdf', `invoice ${invoice.number}`, 'invoice', invoice._id, invoice.issuedByUserId);
+        const inv = await attach('seed/cs-sample-invoice.pdf', 'فاتورة-تجريبية.pdf', `invoice ${invoice.number}`, 'invoice', invoice._id, invoice.issuedByUserId ?? undefined);
         await Invoice.updateOne({ _id: invoice._id }, { $set: { pdfAttachmentId: inv } });
         sampleFiles += 1;
       }
