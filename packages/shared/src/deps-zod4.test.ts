@@ -8,12 +8,19 @@ import {
   paginationSchema,
   requiredAr,
   strictDateSchema,
+  zodIssues,
 } from './schemas/common';
 import { govDay, govNeed, govTaskInputSchema } from './schemas/governance';
 import { itHalalas, itNeed } from './schemas/it';
 import { itAssetMoveSchema } from './schemas/itAssets';
 import { legalNeed } from './schemas/legal';
 import { prcOrderInputSchema, prcOrderLineInputSchema } from './schemas/procurementOrders';
+import { departmentUpdateSchema } from './schemas/org';
+import { updateNewsSchema } from './schemas/news';
+import { bdProjectUpdateSchema, bdPlanInputSchema } from './schemas/bd';
+import { setFinSettingSchema } from './schemas/finance';
+import { issueOpsMonthlyReportSchema } from './schemas/opsCoding';
+import { itPreventiveDaysSchema } from './schemas/itAssets';
 
 /**
  * zod 4 (`infra-deps-zod4`, DECISIONS §48): the Arabic answers of the shared schemas, pinned word for word on zod 3
@@ -172,5 +179,55 @@ describe('zod 4 — the rest of the shapes: lists, refines, days, dates, default
     expect(paginationSchema.parse({ page: '3', limit: '10' })).toEqual({ page: 3, limit: 10 });
     expect(answers(paginationSchema, { page: '0', limit: 'all' })).toEqual(['page=<zod>', 'limit=<zod>']);
     expect(prcOrderInputSchema.shape.vatRatePercent.parse(undefined)).toBe(15);
+  });
+});
+
+describe('zod 4 — what zod 3 did that zod 4 does otherwise, kept as zod 3 did it [DECISIONS §48]', () => {
+  it('an edit (`partialAr`, `optionalAr`) leaves out what it does not send — zod 4 alone would fill in the defaults', () => {
+    expect(departmentUpdateSchema.parse({})).toEqual({});
+    expect(departmentUpdateSchema.parse({ nameAr: 'التشغيل' })).toEqual({ nameAr: 'التشغيل' });
+    expect(departmentUpdateSchema.parse({ active: false })).toEqual({ active: false });
+    expect(updateNewsSchema.parse({})).toEqual({});
+    expect(bdProjectUpdateSchema.parse({ reason: 'تعديل الموعد' })).toEqual({ reason: 'تعديل الموعد' });
+  });
+
+  it('a setting’s value may be left out at the route; the setting’s own schema answers for it', () => {
+    expect(setFinSettingSchema.parse({})).toEqual({});
+  });
+
+  it('`.apply(strictAr, …)`: an unknown key answers the object’s own words', () => {
+    expect(answers(issueOpsMonthlyReportSchema, { period: '2026-11', code: 'OPS-1' })).toEqual([
+      '=لا يُقبل رقم أو حقل غير معروف: النظام يحسب التقرير ويصدر رمزه',
+    ]);
+  });
+
+  it('a record’s bad key answers the key’s own words', () => {
+    expect(answers(itPreventiveDaysSchema, { 'Not A Type': 30 })).toEqual([
+      'Not A Type=نوع الجهاز غير معروف',
+    ]);
+    expect(answers(itPreventiveDaysSchema, { laptop: 'شهر' })).toEqual(['laptop=عدد الأيام رقم']);
+  });
+
+  it('`zodIssues`: a wrong kind answers once; a list’s size comes before its items', () => {
+    const wrong = z.object({
+      name: z.string(requiredAr('الاسم مطلوب')).min(1, 'الاسم مطلوب'),
+      ids: z.array(z.string()).max(2, 'اثنان على الأكثر'),
+    });
+    const r = wrong.safeParse({ name: [], ids: 'abc' });
+    expect(r.success).toBe(false);
+    const listed = zodIssues(r.error!.issues).map(
+      (i) => `${i.path.join('.')}=${AR.test(i.message) ? i.message : '<zod>'}`,
+    );
+    expect(listed).toEqual(['name=الاسم مطلوب', 'ids=<zod>']);
+    const pair = z.array(z.string().regex(/^\d+$/, 'رقم فقط')).min(3, 'ثلاثة على الأقل');
+    const p = pair.safeParse(['x', '1']);
+    expect(zodIssues(p.error!.issues).map((i) => `${i.path.join('.')}=${i.message}`)).toEqual([
+      '=ثلاثة على الأقل',
+      '0=رقم فقط',
+    ]);
+  });
+
+  it('known difference: a fraction for a whole number answers «عدد صحيح» alone — zod 3 added the range after it', () => {
+    expect(answers(bdPlanInputSchema, { year: 1.5, title: 'خطة التشغيل' })).toEqual(['year=السنة عدد صحيح']);
   });
 });

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { objectIdSchema, riyadhDaySchema } from './schemas/common';
+import { objectIdSchema, riyadhDaySchema, zodMessages, strictAr } from './schemas/common';
 
 /**
  * «الترميز» — the cooperative's official document-coding policy POL-ADM-001 [DECISIONS §47]. A document approved for good
@@ -95,19 +95,16 @@ export const CODE_EVENT_AR: Record<CodeEventType, string> = {
 
 // ---- What a module gives the service (NUM2) ------------------------------------------------------------------------
 const text = (required: string, max: number, long: string) =>
-  z.string({ required_error: required, invalid_type_error: required }).trim().min(1, required).max(max, long);
+  z.string(zodMessages(required, required)).trim().min(1, required).max(max, long);
 
 /** The owning module's kind key of the document (`gov.letter`, `sales.contract`, …). */
 export const codingDocumentTypeSchema = z
-  .string({
-    required_error: 'نوع المستند في النظام مطلوب',
-    invalid_type_error: 'نوع المستند في النظام مطلوب',
-  })
+  .string(zodMessages('نوع المستند في النظام مطلوب', 'نوع المستند في النظام مطلوب'))
   .regex(/^[a-z][a-zA-Z0-9]*(?:[._-][a-zA-Z0-9]+)*$/, 'نوع المستند في النظام غير صالح')
   .max(60, 'نوع المستند في النظام لا يتجاوز 60 حرفاً');
 /** A page of the app (`/governance/letters/…`): never another site. */
 export const codingLinkSchema = z
-  .string({ required_error: 'رابط المستند مطلوب', invalid_type_error: 'رابط المستند مطلوب' })
+  .string(zodMessages('رابط المستند مطلوب', 'رابط المستند مطلوب'))
   .trim()
   .max(300, 'رابط المستند لا يتجاوز 300 حرف')
   .regex(/^\/(?![/\\])\S*$/, 'رابط المستند صفحة داخل النظام تبدأ بـ «/»');
@@ -127,11 +124,11 @@ const documentFields = {
 export const issueCodeInputSchema = z
   .object({
     classification: z
-      .string({ required_error: 'التصنيف مطلوب', invalid_type_error: 'التصنيف مطلوب' })
+      .string(zodMessages('التصنيف مطلوب', 'التصنيف مطلوب'))
       .regex(CODING_CODE_PATTERN, 'رمز التصنيف بصيغة XXX-XXX'),
     ...documentFields,
   })
-  .strict('لا يُقبل رقم أو حقل غير معروف: النظام هو المرجع الوحيد للأرقام');
+  .apply(strictAr, 'لا يُقبل رقم أو حقل غير معروف: النظام هو المرجع الوحيد للأرقام');
 export type IssueCodeInput = z.infer<typeof issueCodeInputSchema>;
 
 /** `issueAmendedCode`'s input: the reason, and what changed about the document (by default the original's). */
@@ -144,7 +141,7 @@ export const amendCodeInputSchema = z
     departmentId: objectIdSchema.optional(),
     link: codingLinkSchema.optional(),
   })
-  .strict('لا يُقبل رقم أو حقل غير معروف: النظام هو المرجع الوحيد للأرقام');
+  .apply(strictAr, 'لا يُقبل رقم أو حقل غير معروف: النظام هو المرجع الوحيد للأرقام');
 export type AmendCodeInput = z.infer<typeof amendCodeInputSchema>;
 
 /** `registerIncoming`'s input: the document, and the sender's own number and name (control 8). */
@@ -154,7 +151,7 @@ export const registerIncomingInputSchema = z
     originalNumber: text('رقم المستند لدى الجهة المرسلة مطلوب', 100, 'الرقم الأصلي لا يتجاوز 100 حرف'),
     senderName: text('اسم الجهة المرسلة مطلوب', 200, 'اسم الجهة المرسلة لا يتجاوز 200 حرف'),
   })
-  .strict('لا يُقبل رقم أو حقل غير معروف: النظام هو المرجع الوحيد للأرقام');
+  .apply(strictAr, 'لا يُقبل رقم أو حقل غير معروف: النظام هو المرجع الوحيد للأرقام');
 export type RegisterIncomingInput = z.infer<typeof registerIncomingInputSchema>;
 
 export const cancelReasonSchema = text('سبب الإلغاء مطلوب', 500, 'سبب الإلغاء لا يتجاوز 500 حرف');
@@ -162,7 +159,7 @@ export const cancelReasonSchema = text('سبب الإلغاء مطلوب', 500, 
 // ---- The registry screen «الترميز» ----------------------------------------------------------------------------------
 const part = (required: string) =>
   z
-    .string({ required_error: required, invalid_type_error: required })
+    .string(zodMessages(required, required))
     .trim()
     .toUpperCase()
     .regex(CODING_PART_PATTERN, `${required}: ثلاثة أحرف إنجليزية`);
@@ -179,7 +176,7 @@ export const addClassificationSchema = z
     /** The reference of «إدارة الجودة والتطوير»'s approval, when there is one. */
     approvalRef: z.string().trim().max(200, 'مرجع الموافقة لا يتجاوز 200 حرف').optional(),
   })
-  .strict('حقل غير معروف');
+  .apply(strictAr, 'حقل غير معروف');
 export type AddClassificationInput = z.infer<typeof addClassificationSchema>;
 
 /** A rename: the names only, never the code (DECISIONS §47 C9). */
@@ -188,12 +185,12 @@ export const renameClassificationSchema = z
     nameAr: text('الاسم العربي مطلوب', 80, 'الاسم العربي لا يتجاوز 80 حرفاً').optional(),
     nameEn: text('الاسم الإنجليزي مطلوب', 120, 'الاسم الإنجليزي لا يتجاوز 120 حرفاً').optional(),
   })
-  .strict('لا يُعدَّل رمز التصنيف؛ يُعدَّل الاسم فقط')
+  .apply(strictAr, 'لا يُعدَّل رمز التصنيف؛ يُعدَّل الاسم فقط')
   .refine((v) => v.nameAr !== undefined || v.nameEn !== undefined, { message: 'لا يوجد ما يُعدَّل' });
 
 export const deactivateClassificationSchema = z
   .object({ note: z.string().trim().max(300, 'الملاحظة لا تتجاوز 300 حرف').optional() })
-  .strict('حقل غير معروف');
+  .apply(strictAr, 'حقل غير معروف');
 
 /** `coding.registryEditors`: the role codes that manage the registry (DECISIONS §47 C1) — never empty. */
 export const codingRegistryEditorsSchema = z
@@ -202,9 +199,7 @@ export const codingRegistryEditorsSchema = z
       .string()
       .trim()
       .regex(/^[a-z][a-z0-9_]*$/, 'رمز دور غير صالح'),
-    {
-      invalid_type_error: 'قائمة الأدوار غير صالحة',
-    },
+    zodMessages(undefined, 'قائمة الأدوار غير صالحة'),
   )
   .min(1, 'اختر دوراً واحداً على الأقل يدير التصنيفات')
   .max(20, 'عشرون دوراً على الأكثر');

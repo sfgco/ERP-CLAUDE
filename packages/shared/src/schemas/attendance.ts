@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { objectIdSchema, riyadhDaySchema, strictDateSchema } from './common';
+import { objectIdSchema, riyadhDaySchema, strictDateSchema, partialAr } from './common';
 import { LEAVE_TYPES, type LeaveType } from './hrRequests';
 
 /**
@@ -47,7 +47,7 @@ export const shiftSchema = z.object({
   notes: z.string().trim().max(500).optional(),
 });
 export type ShiftInput = z.infer<typeof shiftSchema>;
-export const shiftUpdateSchema = shiftSchema.partial();
+export const shiftUpdateSchema = shiftSchema.apply(partialAr);
 
 /** «إسناد الموظفين إلى فترات العمل» and «ربط الموظفين بفروعهم ومواقع تشغيلهم» [HR §3.4 أولاً 4–5]. */
 export const shiftAssignmentSchema = z.object({

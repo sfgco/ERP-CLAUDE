@@ -1,7 +1,8 @@
 import express from 'express';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { govTaskInputSchema, itAssetMoveSchema, prcOrderInputSchema } from '@eayni/shared';
+import { z } from 'zod';
+import { govTaskInputSchema, itAssetMoveSchema, objectIdSchema, prcOrderInputSchema } from '@eayni/shared';
 import { errorHandler } from './core/http/errors';
 import { validate } from './core/http/validate';
 import { govApi as api, govSetup } from './test/govFixtures';
@@ -37,6 +38,12 @@ const bare = express()
   .use(express.json({ limit: '1mb' }))
   .post('/move', validate(itAssetMoveSchema), (_req, res) => void res.json({ ok: true }))
   .post('/order', validate(prcOrderInputSchema), (req, res) => void res.json(req.body))
+  // A list with a minimum above one, as a form of two linked records would have it.
+  .post(
+    '/pair',
+    validate(z.object({ ids: z.array(objectIdSchema).min(2, 'اختر سجلين على الأقل') })),
+    (_req, res) => void res.json({ ok: true }),
+  )
   .get(
     '/task',
     validate(govTaskInputSchema.pick({ priority: true }), 'query'),
@@ -103,19 +110,41 @@ describe('zod 4 — the answer of a refused request, through the real routes [DE
     });
     // Past 50 field messages: the first 50 and their count.
     const many = pinned(
-      await post({ ...ok, assigneeUserIds: Array.from({ length: 60 }, (_, i) => `bad-${i}`) }),
+      await post({
+        ...ok,
+        title: 'ab',
+        assigneeUserIds: Array.from({ length: 50 }, (_, i) => `bad-${i}`),
+        priority: 'x',
+      }),
     );
     expect(many).toMatchObject({
       status: 400,
       code: 'validation_error',
-      message: 'الموظفون المسؤولون لا يتجاوزون 50',
-      detailsTotal: 61,
+      message: 'عنوان المهمة قصير: 3 أحرف على الأقل',
+      detailsTotal: 52,
     });
     expect(many.details).toHaveLength(50);
     expect(many.details.slice(0, 2)).toEqual([
-      'assigneeUserIds=الموظفون المسؤولون لا يتجاوزون 50',
+      'title=عنوان المهمة قصير: 3 أحرف على الأقل',
       'assigneeUserIds.0=موظف غير صالح',
     ]);
+    // A list longer than its limit answers the limit. zod 3 then checked every item too (61 messages here); zod 4.6.6
+    // stops at the limit — the fix of GHSA-mrhx-c7xc-m3w5 — with the same headline.
+    expect(
+      pinned(await post({ ...ok, assigneeUserIds: Array.from({ length: 60 }, (_, i) => `bad-${i}`) })),
+    ).toEqual({
+      status: 400,
+      code: 'validation_error',
+      message: 'الموظفون المسؤولون لا يتجاوزون 50',
+      details: ['assigneeUserIds=الموظفون المسؤولون لا يتجاوزون 50'],
+    });
+    // A value of the wrong kind answers its kind once, as on zod 3 (zod 4 alone would add its length after it).
+    expect(pinned(await post({ ...ok, title: [], assigneeUserIds: 'r'.repeat(60) }))).toEqual({
+      status: 400,
+      code: 'validation_error',
+      message: 'عنوان المهمة مطلوب',
+      details: ['title=عنوان المهمة مطلوب', 'assigneeUserIds=اختر الموظف المسؤول'],
+    });
     // And the valid task still goes through.
     expect((await api(fx.t.ziad).post('/governance/tasks', ok)).status).toBe(201);
   });
@@ -215,6 +244,21 @@ describe('zod 4 — the answer of a refused request, through validate() and erro
       code: 'validation_error',
       message: 'اختر الأولوية: عادي أو عاجل',
       details: ['priority=اختر الأولوية: عادي أو عاجل'],
+    });
+  });
+
+  it('a list too short with a bad item: the size first, then the item, as zod 3 listed them', async () => {
+    expect(
+      pinned(
+        (await request(bare)
+          .post('/pair')
+          .send({ ids: ['x'] })) as unknown as Answer,
+      ),
+    ).toEqual({
+      status: 400,
+      code: 'validation_error',
+      message: 'اختر سجلين على الأقل',
+      details: ['ids=اختر سجلين على الأقل', 'ids.0=معرّف غير صالح'],
     });
   });
 });

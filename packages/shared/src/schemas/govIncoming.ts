@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { strictAr } from './common';
 import {
   govBlank,
   govDay,
@@ -77,7 +78,7 @@ export const govIncomingInputSchema = z
     },
     govNeed('بيانات المستند الوارد مطلوبة'),
   )
-  .strict(NO_NUMBER);
+  .apply(strictAr, NO_NUMBER);
 export type GovIncomingInput = z.infer<typeof govIncomingInputSchema>;
 
 /** After registration: the summary, the notes and added files only (I4). */
@@ -91,13 +92,13 @@ export const govIncomingEditSchema = z
     },
     govNeed('بيانات التعديل مطلوبة'),
   )
-  .strict(FROZEN);
+  .apply(strictAr, FROZEN);
 export type GovIncomingEditInput = z.infer<typeof govIncomingEditSchema>;
 
 /** «إحالة إلى إدارة» (I6). */
 export const govIncomingReferSchema = z
   .object({ departmentId: govId('اختر الإدارة المحال إليها') }, govNeed('اختر الإدارة المحال إليها'))
-  .strict('حقل غير معروف');
+  .apply(strictAr, 'حقل غير معروف');
 export type GovIncomingReferInput = z.infer<typeof govIncomingReferSchema>;
 
 /** «إلغاء القيد»: the reason is required (control 5). */
@@ -114,12 +115,12 @@ export const govIncomingCancelSchema = z
     },
     govNeed('سبب الإلغاء مطلوب'),
   )
-  .strict('حقل غير معروف');
+  .apply(strictAr, 'حقل غير معروف');
 
 /** The list: search by the code, the original number, the sender or the subject; the period is the received date. */
 export const govIncomingListQuerySchema = z.object({
   q: govOptText(200, 'نص البحث').optional(),
-  state: govBlank(z.enum(GOV_INCOMING_STATES, { errorMap: () => ({ message: 'حالة القيد غير معروفة' }) })),
+  state: govBlank(z.enum(GOV_INCOMING_STATES, { error: 'حالة القيد غير معروفة' })),
   referredDepartmentId: govBlank(govId('الإدارة غير صالحة')),
   from: govBlank(govDay('من تاريخ')),
   to: govBlank(govDay('إلى تاريخ')),

@@ -17,6 +17,7 @@ import {
   type GovLetterState,
   type GovLetterTransitionCode,
   type SettingKey,
+  zodIssues,
 } from '@eayni/shared';
 import type { FilterQuery } from 'mongoose';
 import { withTransaction } from '../../db';
@@ -603,7 +604,7 @@ export async function setLetterSetting(req: AuthedRequest, key: string, value: u
   const parsed = def.schema.safeParse(value);
   if (!parsed.success)
     throw refuse(
-      parsed.error.issues.map((i) => ({ path: ['value', ...i.path].join('.'), message: i.message })),
+      zodIssues(parsed.error.issues).map((i) => ({ path: ['value', ...i.path].join('.'), message: i.message })),
       'القيمة غير صحيحة',
     );
   if ((GOV_LETTER_IMAGE_KEYS as readonly string[]).includes(key) && parsed.data) {

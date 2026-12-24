@@ -186,4 +186,4 @@ r.get('/log', ...authed, reader('سجل تطوير الأعمال'), validate(bd
 r.get('/savings', ...authed, validate(bdSavingsQuerySchema, 'query'), json((req) => savings.listSavings(req, req.query as never)));
 r.post('/savings/:id/decision', ...authed, gate((req) => savings.requireFinance(req)), validate(bdSavingDecisionSchema), json((req) => savings.decideSaving(req, req.params.id, req.body)));
 r.get('/settings', ...authed, reader('إعدادات تطوير الأعمال'), json((req) => settings.listBdSettings(req)));
-r.put('/settings/:key', ...authed, manager('تعديل إعدادات تطوير الأعمال'), validate(z.object({ value: z.unknown() })), json((req) => settings.setBdSetting(req, req.params.key, (req.body as { value: unknown }).value)));
+r.put('/settings/:key', ...authed, manager('تعديل إعدادات تطوير الأعمال'), validate(z.object({ value: z.unknown().optional() })), json((req) => settings.setBdSetting(req, req.params.key, (req.body as { value: unknown }).value)));

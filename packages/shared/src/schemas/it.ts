@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { calendarDaySchema, objectIdSchema } from './common';
+import { calendarDaySchema, objectIdSchema, zodMessages } from './common';
 
 /**
  * IT module [IT §7; docs/IT_PLAN.md; DECISIONS §32]. it1: the IT inbox over the records that already carry IT's work —
@@ -13,7 +13,7 @@ import { calendarDaySchema, objectIdSchema } from './common';
  * received null»): the field's own Arabic words, so the headline of a refused write is its first field's message
  * (core `headlineOf`). `typeMessage` when the wrong kind deserves other words (an amount typed as text).
  */
-export const itNeed = (message: string, typeMessage = message) => ({ required_error: message, invalid_type_error: typeMessage });
+export const itNeed = (message: string, typeMessage = message) => zodMessages(message, typeMessage);
 /** A required id of the database with the words of the thing to choose («اختر المورد»). */
 export const itId = (message: string) => z.string(itNeed(message)).regex(/^[a-f\d]{24}$/i, 'معرّف غير صالح');
 /** A required day `YYYY-MM-DD` with the words of the day («تاريخ البداية مطلوب»). */
@@ -138,7 +138,7 @@ export const itCaseActionSchema = z
     action: itText('اختر الإجراء', 1, 40, 'الإجراء غير معروف'),
     reason: itOptText(2000, 'السبب').optional(),
     note: z.string(itNeed('الملاحظة نص')).trim().max(5000, 'الملاحظة لا تتجاوز 5000 حرف').optional(),
-    values: z.record(z.unknown(), itNeed('القيم غير صالحة')).default({}),
+    values: z.record(z.string(), z.unknown(), itNeed('القيم غير صالحة')).default({}),
   })
   .strict();
 export type ItCaseActionInput = z.infer<typeof itCaseActionSchema>;

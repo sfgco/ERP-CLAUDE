@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { requiredAr } from './common';
+import { requiredAr, strictAr } from './common';
 
 /**
  * NUM2 — Operations' documents in the coding policy [POL-ADM-001; OPS §5, §6; DECISIONS §47 «NUM2: التشغيل»]. Only
@@ -48,7 +48,7 @@ export const opsMonthlyReportTitle = (period: string): string => `التقرير
 /** «إصدار نهائي»: the month only — the figures are the system's, never sent by the caller. */
 export const issueOpsMonthlyReportSchema = z
   .object({ period: month })
-  .strict('لا يُقبل رقم أو حقل غير معروف: النظام يحسب التقرير ويصدر رمزه');
+  .apply(strictAr, 'لا يُقبل رقم أو حقل غير معروف: النظام يحسب التقرير ويصدر رمزه');
 export type IssueOpsMonthlyReportInput = z.infer<typeof issueOpsMonthlyReportSchema>;
 
 const reason = (required: string) =>
@@ -57,7 +57,7 @@ const reason = (required: string) =>
 /** «إصدار معدّل» of an issued report: a new snapshot of the same month, with the reason (control 6). */
 export const amendOpsMonthlyReportSchema = z
   .object({ reason: reason('سبب الإصدار المعدّل مطلوب') })
-  .strict('لا يُقبل رقم أو حقل غير معروف: النظام يحسب التقرير ويصدر رمزه');
+  .apply(strictAr, 'لا يُقبل رقم أو حقل غير معروف: النظام يحسب التقرير ويصدر رمزه');
 export type AmendOpsMonthlyReportInput = z.infer<typeof amendOpsMonthlyReportSchema>;
 
 /** «إلغاء» of an issued report: it keeps its code, «ملغي» with the reason (control 5). */

@@ -1,5 +1,13 @@
 import { z } from 'zod';
-import { emailSchema, objectIdSchema, paginationSchema, phoneSchema, riyadhDaySchema } from './common';
+import {
+  emailSchema,
+  objectIdSchema,
+  paginationSchema,
+  phoneSchema,
+  riyadhDaySchema,
+  partialAr,
+  dateTimeAr,
+} from './common';
 import { OPPORTUNITY_STAGES, SALES_OWNER_GROUPS } from './sales';
 import { CONTRACT_STATES } from './salesPricing';
 
@@ -155,7 +163,7 @@ export const createCustomerSchema = z.object({
       title: z.string().trim().min(2).max(200),
       serviceType: z.string().trim().max(40).optional(),
       expectedValueHalalas: z.number().int().min(0).optional(),
-      nextFollowUpAt: z.string().datetime({ offset: true }).optional(),
+      nextFollowUpAt: z.string().apply(dateTimeAr).optional(),
     })
     .optional(),
   /** Set when the duplicate warning (same normalized name) was shown and the manager confirmed anyway. */
@@ -165,7 +173,7 @@ export type CreateCustomerInput = z.infer<typeof createCustomerSchema>;
 
 export const updateCustomerSchema = z
   .object({ ...customerCore })
-  .partial()
+  .apply(partialAr)
   .extend({ classification: z.enum(CUSTOMER_CLASSIFICATIONS).nullable().optional() });
 export type UpdateCustomerInput = z.infer<typeof updateCustomerSchema>;
 
@@ -215,7 +223,7 @@ export const createCommunicationLogSchema = z.object({
   outcome: z.string().trim().max(2000).optional(),
   customerNeed: z.string().trim().max(2000).optional(),
   nextStep: z.string().trim().max(2000).optional(),
-  nextFollowUpAt: z.string().datetime({ offset: true }).optional(),
+  nextFollowUpAt: z.string().apply(dateTimeAr).optional(),
   attachmentIds: z.array(objectIdSchema).max(10).default([]),
   opportunityId: objectIdSchema.optional(),
 });
