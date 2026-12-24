@@ -1,5 +1,6 @@
 import {
   FINAL_STATES,
+  FINANCE_OPTION_TYPES,
   STATE_HOLDER,
   type RequestHolder,
   type RequestRoute,
@@ -19,14 +20,21 @@ import {
  *   that never takes «رفع طلب إلى المشتريات» or «إحالة إلى التشغيل» when the answer is no. Forward means no step that
  *   asks for a reason (a refusal, a cancellation, a postponement, a return) and no step back to the start.
  * - Sales is not a stage of the strip: it is where the request starts and returns between stages (`atSales`).
+ * - FLW-1b [SAL §5.2, §5.3 «عند الحاجة»; DECISIONS §50]: on a sorting or cleaning contract Finance is ahead only when
+ *   «تحويل للمالية» is chosen (`needsFinanceApproval`) — and then until Finance approved it, even after a return to
+ *   Sales cleared an earlier approval, as «إحالة إلى التشغيل» waits for it (FLW-1). Not chosen, the strip shows no
+ *   Finance before or after the referral to Operations, unless the request really passes there (Procurement's
+ *   purchase goes to Finance, or the log says it went).
  */
 export interface RoutableRequest {
   type: string;
   state: string;
   holder?: string | null;
   needsProcurement?: boolean | null;
+  needsFinanceApproval?: boolean | null;
   needsOperations?: boolean | null;
   scrap?: { direction?: string | null } | null;
+  finance?: { decision?: string | null } | null;
 }
 export interface RoutableWorkflow {
   states: Record<string, { category?: string }>;
@@ -133,8 +141,14 @@ export function planRoute(
     const required: External[] = [];
     if (r.needsProcurement && codes.has('send_to_procurement') && ahead('procurement'))
       required.push('procurement');
-    const financeAsked = r.type !== 'scrap' || r.scrap?.direction === 'buy';
-    if (financeAsked && def.states.at_finance && ahead('finance')) required.push('finance');
+    const financeOption = (FINANCE_OPTION_TYPES as readonly string[]).includes(r.type);
+    if (financeOption && r.needsFinanceApproval !== true) excluded.add('send_to_finance');
+    const financeAsked = financeOption
+      ? r.needsFinanceApproval === true
+      : r.type !== 'scrap' || r.scrap?.direction === 'buy';
+    const financeAhead =
+      ahead('finance') || (financeOption && financeAsked && r.finance?.decision !== 'approved');
+    if (financeAsked && def.states.at_finance && financeAhead) required.push('finance');
     if (r.needsOperations !== false && hasState('ops') && ahead('ops')) required.push('ops');
     // When the answers leave no way forward (an edited workflow, a request from before the questions), the strip
     // relaxes the answers rather than show a route that cannot happen.

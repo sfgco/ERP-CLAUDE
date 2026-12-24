@@ -128,6 +128,13 @@ export const REQUEST_ROUTE_QUESTIONS: Record<
   materialSale: { procurement: 'none', operations: 'inherent' },
 };
 /**
+ * FLW-1b [SAL §5.2 «استكمال الاعتمادات المالية والمشتريات عند الحاجة», §5.3, §6.1; DECISIONS §50]: the types whose pass
+ * through Finance before Operations is the request's own option «تحويل للمالية» (`needsFinanceApproval`) — owner,
+ * 2026-12-24: «حط خيار ان يمديك تحولها للمالية». Chosen, the contract reaches Operations only after Finance approved it
+ * and «مسار الطلب» shows Finance; not chosen, it goes to Operations directly. Any other type refuses the option.
+ */
+export const FINANCE_OPTION_TYPES: readonly SalesServiceType[] = ['sortingContract', 'cleaningContract'];
+/**
  * «مسار الطلب» as the request's page shows it: the departments outside Sales the request passes, in order — the ones
  * it already passed (`done`), the one holding it now (`current`) and the ones still ahead (`next`). Computed when read
  * from the type's workflow, the two answers and the request's own log; nothing of it is stored (DECISIONS §42 Q16).
@@ -333,7 +340,7 @@ export const createSalesRequestSchema = z.object({
   ownerUserId: objectIdSchema.optional(),
   /** Container sale: supply / manufacturing / outside supplier needed → Procurement (default true for CSR). */
   needsProcurement: z.boolean().optional(),
-  /** Sorting / cleaning: Finance approval needed before Operations («عند الحاجة»). */
+  /** Sorting / cleaning: «تحويل للمالية» — Finance approves before Operations («عند الحاجة», FLW-1b). */
   needsFinanceApproval: z.boolean().optional(),
   needsOperations: z.boolean().optional(),
 });
