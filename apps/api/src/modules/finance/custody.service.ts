@@ -7,7 +7,7 @@ import { riyadhDate } from '../../core/dates/businessDays';
 import { claimAttachments } from '../../core/files/service';
 import { notify } from '../../core/notifications/service';
 import { getSetting } from '../../core/settings/service';
-import { withTransaction } from '../../db';
+import { withTransaction, type Id } from '../../db';
 import { OID, departmentNames, departmentSideUserIds, finReach, financeUserIds, type FinReach } from './access';
 import { FinCustody, FinCustodyEvent, type FinCustodyDoc } from './payments.model';
 
@@ -18,7 +18,7 @@ import { FinCustody, FinCustodyEvent, type FinCustodyDoc } from './payments.mode
  * the owner's values — empty until given, and nothing is refused or late on an empty rule.
  */
 export const CUSTODY_TYPE = 'custody';
-type Custody = FinCustodyDoc & { _id: unknown; createdAt: Date; updatedAt: Date };
+type Custody = FinCustodyDoc & { _id: Types.ObjectId; createdAt: Date; updatedAt: Date };
 export const custodyBalance = (c: Pick<Custody, 'amountHalalas' | 'settledHalalas' | 'returnedHalalas'>) => c.amountHalalas - (c.settledHalalas ?? 0) - (c.returnedHalalas ?? 0);
 const BALANCE = { $subtract: ['$amountHalalas', { $add: ['$settledHalalas', '$returnedHalalas'] }] };
 const who = (req: AuthedRequest | null) => ({ byUserId: req?.auth.user._id, byName: req?.auth.user.displayNameAr ?? 'النظام' });
@@ -30,7 +30,7 @@ async function closeIfSettled(custodyId: unknown, session: ClientSession | undef
 /** A payment on a «عهدة» request hands that money to the employee: the custody opens, or grows by a later payment. */
 export async function custodyPaidInSession(
   req: AuthedRequest,
-  r: { requestId: unknown; number: string; departmentId: unknown; departmentCode: string; holderEmployeeId?: unknown; holderName: string; purpose: string },
+  r: { requestId: Id; number: string; departmentId: Id; departmentCode: string; holderEmployeeId?: Id | null; holderName: string; purpose: string },
   p: { number: string; amountHalalas: number; paidAt: string },
   session: ClientSession | undefined,
 ): Promise<void> {
@@ -50,7 +50,7 @@ export async function custodyPaidInSession(
 }
 
 /** The payment that handed the money over was reversed: only what is still in the employee's hand can be taken back. */
-export async function custodyReversedInSession(req: AuthedRequest, requestId: unknown, p: { number: string; amountHalalas: number }, session: ClientSession | undefined): Promise<void> {
+export async function custodyReversedInSession(req: AuthedRequest, requestId: Id, p: { number: string; amountHalalas: number }, session: ClientSession | undefined): Promise<void> {
   const c = await FinCustody.findOne({ requestId }).session(session ?? null).lean();
   if (!c) return;
   const res = await FinCustody.updateOne({ _id: c._id, $expr: { $gte: [BALANCE, p.amountHalalas] } }, { $inc: { amountHalalas: -p.amountHalalas } }, { session });

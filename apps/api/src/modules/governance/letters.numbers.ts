@@ -1,5 +1,6 @@
 import type { ClientSession } from 'mongoose';
 import { GovLetterEvent } from './letters.model';
+import type { Id } from '../../db';
 
 /**
  * «رقم الصادر» [POL-ADM-001; DECISIONS §47 NUM2 G1–G4]: an outgoing letter takes its official code `LTR-OUT-YYYY-NNN` from
@@ -11,11 +12,11 @@ export const LETTER_CODE_CLASSIFICATION = 'LTR-OUT';
 export const LETTER_DOCUMENT_TYPE = 'gov.letter';
 
 export interface LetterEventInput {
-  letterId: unknown;
+  letterId: Id;
   type: string;
   number?: string;
   note?: string;
-  byUserId?: unknown;
+  byUserId?: Id;
   byName?: string;
   at?: Date;
 }

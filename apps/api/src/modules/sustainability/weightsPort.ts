@@ -5,6 +5,7 @@ import type { ReceiptSource } from '../ops/weights/receipts';
 import { OID, perm } from './access';
 import { SusDestruction, SusEntity, SusInitiative } from './model';
 import { entityNames, logEvent } from './service';
+import type { Id } from '../../db';
 
 /**
  * What the Operations weights store needs from Sustainability's records [SUS §6.2.4, §10; DECISIONS §28 Q8]: the
@@ -57,7 +58,7 @@ export function registerReceiptHandler(sourceType: string, fn: ReceiptHandler): 
   handlers.set(sourceType, fn);
 }
 
-export async function onReceipt(req: AuthedRequest, source: { type: string; id?: unknown }, change: { addKg: number; photoIds?: string[]; note: string; corrected?: boolean }, session?: ClientSession): Promise<void> {
+export async function onReceipt(req: AuthedRequest, source: { type: string; id?: Id | null }, change: { addKg: number; photoIds?: string[]; note: string; corrected?: boolean }, session?: ClientSession): Promise<void> {
   if (source.type !== 'initiative' && source.type !== 'destruction') {
     const handler = handlers.get(source.type);
     if (handler && source.id) await handler(req, source.id, change, session);

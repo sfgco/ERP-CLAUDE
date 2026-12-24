@@ -1,5 +1,5 @@
 import { BD_PROJECT_STATE_AR, PRIORITY_AR, TASK_STATUS_AR, normalizeArabic, type BdProjectInput, type BdProjectListQuery, type BdProjectState, type BdProjectUpdate, type Priority, type TaskStatus } from '@eayni/shared';
-import type { FilterQuery } from 'mongoose';
+import type { QueryFilter } from 'mongoose';
 import { withTransaction } from '../../db';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { badRequest, forbidden, notFound } from '../../core/http/errors';
@@ -30,7 +30,7 @@ const RT = 'project';
 const today = () => riyadhDate(new Date());
 
 /** Who reads a project: BD and the executive all; its responsible employee and the concerned department's manager theirs. */
-function circle(r: BdReach): FilterQuery<unknown> | null {
+function circle(r: BdReach): QueryFilter<unknown> | null {
   if (r.member || r.executive) return null;
   return { $or: [{ responsibleUserId: r.userId }, { departmentId: { $in: r.managedDepartmentIds } }] };
 }
@@ -98,7 +98,7 @@ export async function listProjects(req: AuthedRequest, q: BdProjectListQuery) {
   const r = bdReach(req);
   // BD and the executive read every project; anyone else the projects he is responsible for or his department's.
   const c = circle(r);
-  const filter: FilterQuery<unknown> = { deletedAt: null, ...(c ?? {}) };
+  const filter: QueryFilter<unknown> = { deletedAt: null, ...(c ?? {}) };
   if (q.state && q.state !== 'running' && q.state !== 'new') filter.state = q.state;
   if (q.departmentId) filter.departmentId = q.departmentId;
   if (q.q) filter.searchText = { $regex: escapeRegex(normalizeArabic(q.q).toLowerCase()) };

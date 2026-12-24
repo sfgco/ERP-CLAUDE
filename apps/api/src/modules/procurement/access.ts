@@ -7,6 +7,7 @@ import { Department } from '../../core/org/model';
 import { departmentManagerUserIds } from '../../core/tasks/jobs';
 import { delegateDepartmentIds, managedDepartmentIds } from '../finance/access';
 import { PrcEvent } from './model';
+import type { Id } from '../../db';
 
 /**
  * Who is who for Procurement [PRC §9; docs/PRC_PLAN.md §5; DECISIONS §31 Q2, Q7]. Procurement is two roles, implied
@@ -97,12 +98,12 @@ export async function departmentNames(ids?: readonly unknown[]): Promise<Map<str
 /** One append-only row of «سجل الإجراءات» on a source (plan §3.9). */
 export async function logPrcEvent(
   req: AuthedRequest | null,
-  e: { sourceType: PrcSourceType; sourceId: unknown; type: string; from?: string; to?: string; note?: string; fields?: string[] },
+  e: { sourceType: PrcSourceType; sourceId: Id; type: string; from?: string; to?: string; note?: string; fields?: string[] },
   session?: ClientSession,
 ): Promise<void> {
   await PrcEvent.create([{ ...e, byUserId: req?.auth.user._id, byName: req?.auth.user.displayNameAr ?? 'النظام', at: new Date() }], { session });
 }
-export async function prcEventsOf(sourceType: PrcSourceType, sourceId: unknown) {
+export async function prcEventsOf(sourceType: PrcSourceType, sourceId: Id) {
   return (await PrcEvent.find({ sourceType, sourceId }).sort({ at: 1 }).lean()).map((e) => ({
     _id: String(e._id),
     type: e.type,

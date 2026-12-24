@@ -1,4 +1,4 @@
-import type { FilterQuery, Model } from 'mongoose';
+import type { QueryFilter, Model } from 'mongoose';
 import { STALE_PAGE, type StaleAnswer, type StaleRow } from '@eayni/shared';
 import type { AuthedRequest } from '../http/context';
 import { getSetting } from '../settings/service';
@@ -62,13 +62,13 @@ export async function staleDocs<R = any>(
   q: {
     cutoff: Date;
     finalStates: readonly string[];
-    visibility: FilterQuery<unknown>;
+    visibility: QueryFilter<unknown>;
     stateField?: string;
     dateField?: string;
   },
 ): Promise<R[]> {
   const date = q.dateField ?? 'stateEnteredAt';
-  const filter: FilterQuery<unknown> = {
+  const filter: QueryFilter<unknown> = {
     deletedAt: null,
     [q.stateField ?? 'state']: { $nin: [...q.finalStates] },
     [date]: { $ne: null, $lt: q.cutoff },

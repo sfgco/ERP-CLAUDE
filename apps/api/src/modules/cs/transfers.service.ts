@@ -25,7 +25,7 @@ import { publish } from '../../core/outbox/service';
 import { getSetting } from '../../core/settings/service';
 import { applyTransition, availableTransitions, getWorkflow } from '../../core/workflow/engine';
 import { User } from '../../core/auth/model';
-import { withTransaction } from '../../db';
+import { withTransaction, type FieldsOf, type Id } from '../../db';
 import { csCustomerCards } from '../crm/service';
 import { OID, csAgents, csDepartmentId, csManagerUserIds, dayEnd, dayStart, departmentCodeOf, departmentIdOf, eventsOf, isWide, logEvent, managersOf, membersOf, perm, userNames } from './access';
 import { moveConversation } from './conversations.service';
@@ -216,7 +216,7 @@ export async function listTransfers(req: AuthedRequest, q: ListCsTransfersQuery)
   ]);
   return { items: await cards(rows, q.view === 'incoming' || !r.view ? 'receiving' : 'cs'), total, page: q.page, limit: q.limit };
 }
-export async function transfersOfConversation(conversationId: unknown) {
+export async function transfersOfConversation(conversationId: Id) {
   const rows = await CsTransfer.find({ deletedAt: null, conversationId }).sort({ transferredAt: 1 }).lean();
   return cards(rows, 'cs');
 }
@@ -301,7 +301,8 @@ export async function createTransfer(req: AuthedRequest, conversationId: string,
           followUpUserId: followUp,
           transferredAt: now,
           targetDate: input.targetDate,
-          state: def.initialState,
+          // The workflow's configuration names its states as text; the transfer's schema lists them (DECISIONS §48).
+          state: def.initialState as FieldsOf<typeof CsTransfer>['state'],
           stateEnteredAt: now,
           createdByUserId: req.auth.user._id,
         },

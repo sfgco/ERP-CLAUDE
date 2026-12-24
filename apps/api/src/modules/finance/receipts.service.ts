@@ -1,5 +1,5 @@
 import type { RequestHandler } from 'express';
-import { Types, type ClientSession, type FilterQuery } from 'mongoose';
+import { Types, type ClientSession, type QueryFilter } from 'mongoose';
 import {
   COLLECTION_STATE_AR,
   FIN_RECEIPT_KIND_AR,
@@ -27,7 +27,7 @@ import { getSetting } from '../../core/settings/service';
 import { claimAttachments } from '../../core/files/service';
 import { composeAndSend } from '../../core/email/service';
 import { escapeHtml, htmlDocument } from '../../core/templates/render';
-import { withTransaction } from '../../db';
+import { withTransaction, type Id } from '../../db';
 import { permissionOn } from '../crm/service';
 import { markOrderClosed, reopenOrder } from '../sales/orders.service';
 import { markScrapTransferred, unmarkScrapTransferred } from '../sales/scrapFinance';
@@ -94,7 +94,7 @@ async function allocate(inv: { _id: unknown }, amount: number, mirror: Row, sess
   const after = await Invoice.findOneAndUpdate(
     { _id: inv._id, deletedAt: null, ...ISSUED, remainingHalalas: { $gte: amount } },
     { $inc: { collectedHalalas: amount, remainingHalalas: -amount }, $push: { payments: mirror } },
-    { session, new: true },
+    { session, returnDocument: 'after' },
   );
   if (!after) throw conflict('سُجِّل تحصيل آخر على الفاتورة في الوقت نفسه أو المبلغ يتجاوز المتبقي؛ حدّث الصفحة', { code: 'allocation_conflict', invoiceId: String(inv._id) });
   const state = collectionState({ totalHalalas: after.totalHalalas, collectedHalalas: after.collectedHalalas, remainingHalalas: after.remainingHalalas, dueDate: after.dueDate }, now);
@@ -105,7 +105,7 @@ async function allocate(inv: { _id: unknown }, amount: number, mirror: Row, sess
   }
   // F7 [Q8]: sold scrap collected in full — the request's «حالة تحويل المبلغ» becomes «تم التحويل» with Finance's figures.
   if (state === 'collected' && after.source === 'scrap' && (after.docType ?? 'invoice') === 'invoice' && after.sourceRef?.id)
-    await markScrapTransferred(String(after.sourceRef.id), { amountHalalas: after.collectedHalalas, proofAttachmentId: mirror.proofAttachmentId, at: (mirror.paidAt as Date) ?? now, byUserId: mirror.byUserId, via: 'receipt', number: String(mirror.receiptNumber ?? '') }, session);
+    await markScrapTransferred(String(after.sourceRef.id), { amountHalalas: after.collectedHalalas, proofAttachmentId: mirror.proofAttachmentId as Id | undefined, at: (mirror.paidAt as Date) ?? now, byUserId: mirror.byUserId as Id | undefined, via: 'receipt', number: String(mirror.receiptNumber ?? '') }, session);
   return { after, state };
 }
 
@@ -366,7 +366,7 @@ export async function reverseReceipt(req: AuthedRequest, id: string, reason: str
       // totals are read from the ledger net of reversals (`receivedOn`), so the reversal row is all they need.
       if (a.targetType === 'initiative') await addRevenueReceived(String(a.targetId), -a.amountHalalas, session);
       if (a.targetType !== 'invoice') continue;
-      const after = await Invoice.findOneAndUpdate({ _id: a.targetId }, { $inc: { collectedHalalas: -a.amountHalalas, remainingHalalas: a.amountHalalas }, $pull: { payments: { receiptId: rec._id } } }, { session, new: true });
+      const after = await Invoice.findOneAndUpdate({ _id: a.targetId }, { $inc: { collectedHalalas: -a.amountHalalas, remainingHalalas: a.amountHalalas }, $pull: { payments: { receiptId: rec._id } } }, { session, returnDocument: 'after' });
       if (!after) continue;
       await Invoice.updateOne({ _id: after._id }, { $set: { collectionState: collectionState({ totalHalalas: after.totalHalalas, collectedHalalas: after.collectedHalalas, remainingHalalas: after.remainingHalalas, dueDate: after.dueDate }, now) } }, { session });
       if (after.salesOrderId) await reopenOrder(String(after.salesOrderId), session);
@@ -445,7 +445,7 @@ async function shape(rows: Receipt[]) {
 export async function listReceipts(req: AuthedRequest, q: FinReceiptListQuery) {
   assertReader(req);
   await adoptEmbeddedPayments();
-  const f: FilterQuery<unknown> = {};
+  const f: QueryFilter<unknown> = {};
   if (q.customerId) f.customerId = new Types.ObjectId(q.customerId);
   if (q.invoiceId) f['allocations.targetId'] = new Types.ObjectId(q.invoiceId);
   if (q.from || q.to) f.receivedAt = { ...(q.from ? { $gte: q.from } : {}), ...(q.to ? { $lte: q.to } : {}) };
@@ -496,7 +496,7 @@ export async function openInvoices(req: AuthedRequest, customerId: string) {
 export async function invoicedCustomers(req: AuthedRequest, q: string) {
   const eff = await permissionOn(req, 'finance.invoices', 'view');
   if (!eff) throw forbidden();
-  const f: FilterQuery<unknown> = { deletedAt: null, ...ISSUED, customerId: { $ne: null }, ...scopeFilter(req, eff) };
+  const f: QueryFilter<unknown> = { deletedAt: null, ...ISSUED, customerId: { $ne: null }, ...scopeFilter(req, eff) };
   if (q) {
     const rx = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
     f.$and = [{ $or: [{ 'customer.nameAr': rx }, { 'customer.legalNameAr': rx }, { externalNumber: rx }, { number: rx }] }];

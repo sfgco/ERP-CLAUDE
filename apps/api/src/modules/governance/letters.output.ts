@@ -16,6 +16,7 @@ import { BRAND_LOCKUP } from '../../core/templates/brandLogo';
 import { escapeHtml } from '../../core/templates/render';
 import type { GovLetterDoc } from './letters.model';
 import { LETTER_SEAL_OWNER, letterDates, numberOf } from './letters.service';
+import type { Types } from 'mongoose';
 
 /**
  * The letter's two outputs [DECISIONS §34 GOV-r د], laid out like the cooperative's letterhead: the logo at the top
@@ -24,7 +25,7 @@ import { LETTER_SEAL_OWNER, letterDates, numberOf } from './letters.service';
  * the settings — empty prints nothing, never a placeholder. The signature and the stamp are placed on an approved
  * letter only, from the files in force when it was approved. A letter not yet approved says so at the top.
  */
-type Letter = GovLetterDoc & { _id: unknown };
+type Letter = GovLetterDoc & { _id: Types.ObjectId };
 
 interface Image {
   bytes: Buffer;

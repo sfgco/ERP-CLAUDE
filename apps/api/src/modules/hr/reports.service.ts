@@ -1,4 +1,4 @@
-import type { FilterQuery } from 'mongoose';
+import type { QueryFilter } from 'mongoose';
 import ExcelJS from 'exceljs';
 import { EVENT_REPORT_TYPE, withFixedReportTypes, type CreateEmployeeReportInput } from '@eayni/shared';
 import { badRequest, forbidden, notFound } from '../../core/http/errors';
@@ -211,7 +211,7 @@ export function requestOverdue(dueDate: Date | null | undefined, now = new Date(
   return !!dueDate && dueDate < riyadhDayStartOf(riyadhDate(now));
 }
 
-export async function visibilityFilter(user: UserDoc, authz: Authz): Promise<FilterQuery<unknown>> {
+export async function visibilityFilter(user: UserDoc, authz: Authz): Promise<QueryFilter<unknown>> {
   if (authz.scope === 'all') return {};
   // The one who asked for a report reads the report that answers it (EP4, DECISIONS §40 Q3).
   const or: Record<string, unknown>[] = [

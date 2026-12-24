@@ -19,6 +19,7 @@ import { activeMetrics, analysisCells, buildCards, type Scope } from './analysis
 import { MktCampaign, MktExpense, MktPlan, MktProject, MktTracking } from './model';
 import { marketingLeads } from '../crm/service';
 import { contentTypeLabel } from './plans.service';
+import type { FieldsOf } from '../../db';
 
 /**
  * Marketing reports [MKT §5] on the core export builder (field picker, preview, Excel, printable HTML — §15.7).
@@ -237,7 +238,8 @@ const REPORTS: { resource: string; labelAr: string; fields: ExportField[]; rows:
         ...projectFilter(c.scope.projectIds),
         ...(c.f.campaignId ? { campaignId: c.f.campaignId } : {}),
         ...(c.f.requestType ? { requestType: c.f.requestType } : {}),
-        ...(c.f.state ? { state: c.f.state } : {}),
+        // The report's filter is free text; a state the schema does not list matches nothing.
+        ...(c.f.state ? { state: c.f.state as FieldsOf<typeof MktExpense>['state'] } : {}),
       })
         .sort({ requestedAt: 1 })
         .limit(c.limit)

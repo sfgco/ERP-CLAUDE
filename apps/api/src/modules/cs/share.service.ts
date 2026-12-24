@@ -22,7 +22,7 @@ import { composeAndSend, markSentExternally } from '../../core/email/service';
 import { Attachment } from '../../core/files/model';
 import { storage } from '../../core/files/storage';
 import { getSetting, setSetting } from '../../core/settings/service';
-import { withTransaction } from '../../db';
+import { withTransaction, type Id } from '../../db';
 import { csAddContact, csCustomerBase, csListCustomers, csSalesLogMeta, setCustomerSegment } from '../crm/service';
 import { certificatesForShare as salesCertificates, contractFileForShare, contractsForShare, requestsForShare } from '../sales/share';
 import { invoiceFileForShare, lastInvoiceForShare } from '../finance/share';
@@ -54,7 +54,7 @@ export async function sharePolicy(): Promise<CsSharePolicy> {
 }
 const recipientMask = (r: string) => (r.includes('@') ? r.replace(/^(.).*(@.*)$/, '$1***$2') : r.replace(/\d(?=\d{3})/g, '•'));
 
-async function log(req: AuthedRequest, e: { customerId: unknown; action: 'view' | 'download' | 'send'; dataKind: CsShareKind; recordType?: string; recordId?: unknown; recordNumber?: string; attachmentId?: unknown; channel?: string; recipient?: string; conversationId?: unknown; note?: string; emailMessageId?: unknown }) {
+async function log(req: AuthedRequest, e: { customerId: Id; action: 'view' | 'download' | 'send'; dataKind: CsShareKind; recordType?: string; recordId?: Id; recordNumber?: string; attachmentId?: Id; channel?: string; recipient?: string; conversationId?: Id; note?: string; emailMessageId?: Id }) {
   await CsShareLog.create({ ...e, byUserId: req.auth.user._id, byName: req.auth.user.displayNameAr });
   await recordAudit(actorFrom(req), { action: e.action === 'view' ? 'view' : e.action === 'download' ? 'download' : 'send', resource: 'cs.share', resourceId: String(e.recordId ?? e.customerId), sensitive: true, meta: { customerId: String(e.customerId), dataKind: e.dataKind, channel: e.channel } });
 }

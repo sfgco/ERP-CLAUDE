@@ -5,6 +5,7 @@ import type { AuthedRequest } from '../../../core/http/context';
 import { nextNumber } from '../../../core/numbering/service';
 import { assertMaterials, materialNames } from './materials';
 import { WeightReceipt, type ReceiptDoc } from './model';
+import type { Id } from '../../../db';
 
 /**
  * The one weights store [SUS §6.2.4, §10; OPS §2.4, §5; DECISIONS §28 Q8] — append-only rows, written by Operations
@@ -13,11 +14,11 @@ import { WeightReceipt, type ReceiptDoc } from './model';
  */
 export interface ReceiptSource {
   type: OpsReceiptSource;
-  id?: unknown;
+  id?: Id | null;
   number?: string;
   label?: string;
-  entityId?: unknown;
-  customerId?: unknown;
+  entityId?: Id | null;
+  customerId?: Id | null;
   region?: string;
 }
 const riyadhDay = (d: Date): string => new Date(d.getTime() + 3 * 3600_000).toISOString().slice(0, 10);
@@ -34,8 +35,8 @@ export async function insertReceipt(
   input: SusReceiptInput,
   origin: 'form' | 'ops_stage' | 'ops_module',
   session?: ClientSession,
-  correction?: { supersedesId: unknown; reason: string },
-  visitId?: unknown,
+  correction?: { supersedesId: Id; reason: string },
+  visitId?: Id,
 ) {
   const [doc] = await WeightReceipt.create(
     [
@@ -67,7 +68,7 @@ export async function insertReceipt(
   return doc;
 }
 
-export async function receiptCards(rows: (ReceiptDoc & { _id: unknown })[]) {
+export async function receiptCards(rows: (ReceiptDoc & { _id: Types.ObjectId })[]) {
   const names = await materialNames();
   return rows.map((r) => ({
     _id: String(r._id),
@@ -94,7 +95,7 @@ export async function receiptCards(rows: (ReceiptDoc & { _id: unknown })[]) {
   }));
 }
 /** Receipt rows of one record, newest first, superseded rows included (the history stays readable). */
-export async function receiptsOf(sourceType: OpsReceiptSource, sourceId: unknown) {
+export async function receiptsOf(sourceType: OpsReceiptSource, sourceId: Id) {
   return receiptCards(await WeightReceipt.find({ sourceType, sourceId }).sort({ at: -1 }).lean());
 }
 

@@ -36,7 +36,7 @@ export const disciplineRouter = Router();
 
 const HR_ROLES = ['hr_officer', 'hr_manager'];
 /** The states an action's employee sees: delivered to them, and after (HR_PLAN §6). */
-const DELIVERED_STATES = ['delivered', 'appealed', 'objection_window', 'court_objection', 'upheld'];
+const DELIVERED_STATES = ['delivered', 'appealed', 'objection_window', 'court_objection', 'upheld'] as const;
 const isHr = (req: AuthedRequest) => req.auth.roleCodes.some((c) => HR_ROLES.includes(c));
 const employeeNames = async (ids: unknown[]) => {
   const rows = await Employee.find({ _id: { $in: ids } }).select('fullNameAr employeeNumber departmentId positionId').lean();

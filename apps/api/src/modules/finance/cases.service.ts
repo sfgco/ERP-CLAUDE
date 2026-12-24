@@ -1,4 +1,4 @@
-import type { ClientSession } from 'mongoose';
+import type { ClientSession, Types } from 'mongoose';
 import {
   FIN_APPROVER_ROLE_AR,
   FIN_CASE_KIND_AR,
@@ -27,7 +27,7 @@ import { notify } from '../../core/notifications/service';
 import { Department } from '../../core/org/model';
 import { Party } from '../../core/parties/model';
 import { getSetting } from '../../core/settings/service';
-import { withTransaction } from '../../db';
+import { withTransaction, type Id } from '../../db';
 import { logger } from '../../logger';
 import { executiveUserIds, finReach, financeUserIds, hasRole, type FinReach } from './access';
 import { assertFinanceStep, requiredApproval, type AuthorityAnswer } from './authority';
@@ -46,7 +46,7 @@ import { invoicesAwaitingMyApproval } from './invoiceDrafts.service';
  * over the department requests and the thin stages of Sales, Marketing and HR; the state, number and log stay on the
  * source. Finance's own data — the verified figures, the classification, the approval steps — lives on `finCases`.
  */
-type Case = FinCaseDoc & { _id: unknown; createdAt: Date; updatedAt: Date };
+type Case = FinCaseDoc & { _id: Types.ObjectId; createdAt: Date; updatedAt: Date };
 const REVIEW_STATES: FinRequestState[] = ['sent', 'under_review'];
 const OPEN_STATES: FinRequestState[] = ['sent', 'under_review', 'needs_completion', 'awaiting_approval'];
 /** Flags Finance computes on its own file; the rest are mirrored from the source. */
@@ -62,7 +62,7 @@ function assertReader(r: FinReach) {
   if (!r.reader) throw forbidden('وارد المالية لموظفي المالية ومديرها والإدارة التنفيذية');
 }
 
-export async function logCaseEvent(req: AuthedRequest | null, caseId: unknown, type: string, extra: { note?: string; data?: unknown } = {}, session?: ClientSession): Promise<void> {
+export async function logCaseEvent(req: AuthedRequest | null, caseId: Id, type: string, extra: { note?: string; data?: unknown } = {}, session?: ClientSession): Promise<void> {
   await FinCaseEvent.create([{ caseId, type, byUserId: req?.auth.user._id, byName: req?.auth.user.displayNameAr ?? 'النظام', at: new Date(), note: extra.note ?? '', data: extra.data }], { session });
 }
 
@@ -78,7 +78,7 @@ export async function logCaseEvent(req: AuthedRequest | null, caseId: unknown, t
  */
 const CLOSABLE: FinRequestState[] = [...OPEN_STATES, 'approved'];
 const APPROVAL_ONLY_SOURCES: FinSourceType[] = ['sales_request', 'prc_request', 'mkt_ticket'];
-type Pending = Pick<FinCaseDoc, 'number' | 'sourceType' | 'sourceId' | 'state' | 'stateAr' | 'sourceClosed'> & { _id: unknown };
+type Pending = Pick<FinCaseDoc, 'number' | 'sourceType' | 'sourceId' | 'state' | 'stateAr' | 'sourceClosed'> & { _id: Id };
 
 /**
  * The move itself, once per file, in one transaction by the system: «مغلق» and the closing date — when the source
@@ -93,7 +93,7 @@ async function closeWithSource(c: Pending): Promise<boolean> {
     const prior = await FinCase.findOneAndUpdate(
       { _id: c._id, kind: 'approval_only', closedAt: null, finState: { $in: CLOSABLE } },
       { $set: { finState: 'closed', closedAt: at, reviewDueAt: null, lateNotifiedAt: null }, $pull: { flags: 'authority_unset' } },
-      { session, new: false },
+      { session, returnDocument: 'before' },
     )
       .select('finState')
       .lean();

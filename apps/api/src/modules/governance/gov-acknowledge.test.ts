@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { Notification } from '../../core/notifications/model';
 import { dayFromToday, govApi as api, govSetup, sendTask, type GovFx } from '../../test/govFixtures';
 import { GovAcknowledgment } from './model';
+import type { Id } from '../../db';
+import type { NotificationType } from '@eayni/shared';
 
 /**
  * R13 — «مقروء — تم الاطلاع» on a Governance task, oversight note and corrective action [DECISIONS §42 Q45 (a), Q46 (a)]:
@@ -9,7 +11,7 @@ import { GovAcknowledgment } from './model';
  * it — once, with their name and the time, in an append-only log Governance reads. Opening a page signs nothing; the named
  * employee still answers. Names are invented.
  */
-const told = (userId: unknown, type: string) => Notification.countDocuments({ userId, type });
+const told = (userId: Id, type: NotificationType) => Notification.countDocuments({ userId, type });
 
 async function noteOnSales(fx: GovFx) {
   const res = await api(fx.t.ziad).post('/governance/notes', {

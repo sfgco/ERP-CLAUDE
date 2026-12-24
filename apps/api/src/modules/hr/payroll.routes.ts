@@ -210,7 +210,7 @@ financePayrollRouter.get(
   requireAuth(),
   authorize('finance.payroll', 'view'),
   asyncHandler(async (req: AuthedRequest, res) => {
-    const states = req.query.all === 'true' ? { $in: ['at_finance', 'finance_returned', 'finance_approved', 'paid', 'closed'] } : { $in: ['at_finance', 'finance_approved'] };
+    const states = req.query.all === 'true' ? { $in: ['at_finance', 'finance_returned', 'finance_approved', 'paid', 'closed'] as const } : { $in: ['at_finance', 'finance_approved'] as const };
     const items = await PayrollRun.find({ deletedAt: null, state: states }).sort({ period: -1 }).limit(100).lean();
     res.json({ items: items.map((r) => ({ ...r, policySnapshot: undefined })) });
   }),

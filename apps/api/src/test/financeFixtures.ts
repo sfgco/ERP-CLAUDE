@@ -6,6 +6,7 @@ import { encrypt } from '../core/auth/crypto';
 import { Party } from '../core/parties/model';
 import { Employee } from '../modules/hr/model';
 import { normalizeArabic } from '@eayni/shared';
+import type { Id, FieldsOf } from '../db';
 
 /**
  * Shared fixtures of the Finance tests. Every supplier, VAT number, commercial registration and IBAN here is invented
@@ -44,7 +45,7 @@ export async function finSetup() {
   };
   const t = {} as Record<keyof typeof u, string>;
   for (const k of Object.keys(u) as (keyof typeof u)[]) t[k] = await loginAs(u[k].email);
-  const party = (legalNameAr: string, roles: string[], extra: Record<string, unknown> = {}) => Party.create({ legalNameAr, normalizedName: normalizeArabic(legalNameAr), roles, ...extra });
+  const party = (legalNameAr: string, roles: FieldsOf<typeof Party>['roles'], extra: Record<string, unknown> = {}) => Party.create({ legalNameAr, normalizedName: normalizeArabic(legalNameAr), roles, ...extra });
   const p = {
     paper: await party('مؤسسة ورق تجريبية', ['supplier'], { vatNumber: '311111111100003', crNumber: '1010000001' }),
     fuel: await party('شركة وقود تجريبية', ['supplier'], { crNumber: '1010000002' }),
@@ -96,7 +97,7 @@ export async function sentInvoice(fx: FinFx, token: string, extra: Record<string
   return sent.body as { _id: string; number: string; state: string };
 }
 
-export async function makeEmployee(user: { _id: unknown; email: string }, departmentId: unknown, n: number, extra: Record<string, unknown> = {}) {
+export async function makeEmployee(user: { _id: Id; email: string }, departmentId: Id, n: number, extra: Record<string, unknown> = {}) {
   return Employee.create({
     employeeNumber: `EMP-T-${n}`,
     userId: user._id,

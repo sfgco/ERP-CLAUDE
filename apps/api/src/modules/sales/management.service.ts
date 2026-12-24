@@ -1,4 +1,4 @@
-import { Types, type ClientSession, type FilterQuery } from 'mongoose';
+import { Types, type ClientSession, type QueryFilter } from 'mongoose';
 import {
   OPEN_OPPORTUNITY_STAGES,
   OPEN_TASK_STATUSES,
@@ -982,7 +982,7 @@ export function revenueDocumentsScope(
   req: AuthedRequest,
   eff: Eff,
   q: { ownerUserId?: string; serviceType?: string; noService?: boolean },
-): FilterQuery<unknown> {
+): QueryFilter<unknown> {
   return {
     $and: [
       invoiceScopeFilter(req, eff),
@@ -1407,12 +1407,12 @@ export async function salesDashboard(req: AuthedRequest, q: SalesDashboardQuery,
 async function libraryScope(req: AuthedRequest, action: 'view' | 'create' | 'edit' | 'delete') {
   const eff = await permissionOn(req, 'sales.library', action);
   if (!eff) throw forbidden();
-  if (eff.scope === 'all') return { eff, filter: {} as FilterQuery<unknown> };
+  if (eff.scope === 'all') return { eff, filter: {} as QueryFilter<unknown> };
   return {
     eff,
     filter: {
       departmentId: { $in: eff.departmentIds.map((d) => new Types.ObjectId(d)) },
-    } as FilterQuery<unknown>,
+    } as QueryFilter<unknown>,
   };
 }
 
@@ -1458,7 +1458,7 @@ export async function createLibraryDoc(req: AuthedRequest, input: CreateLibraryD
   if (!att) throw badRequest('الملف غير موجود');
   if (att.mimeType !== 'application/pdf')
     throw badRequest('الإجراءات والتعليمات تُرفع بصيغة PDF', [{ path: 'attachmentId', message: 'PDF فقط' }]);
-  let previous: { _id: unknown; version?: number | null } | null = null;
+  let previous: { _id: Types.ObjectId; version?: number | null } | null = null;
   if (input.replacesId) {
     previous = await SalesLibraryDoc.findOne({
       _id: input.replacesId,
@@ -1522,7 +1522,7 @@ export async function deleteLibraryDoc(req: AuthedRequest, id: string) {
   const doc = await SalesLibraryDoc.findOneAndUpdate(
     { _id: id, deletedAt: null, replacedById: null, ...filter },
     { $set: { deletedAt: new Date() } },
-    { new: true },
+    { returnDocument: 'after' },
   ).lean();
   if (!doc) throw notFound();
   await recordAudit(actorFrom(req), {

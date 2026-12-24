@@ -1,4 +1,4 @@
-import { Types, type FilterQuery, type HydratedDocument } from 'mongoose';
+import { Types, type QueryFilter, type HydratedDocument } from 'mongoose';
 import {
   CLOSING_TRANSITIONS,
   CONTAINER_SPEC_KEYS,
@@ -54,7 +54,7 @@ import { Task } from '../../core/tasks/model';
 import { departmentManagerUserIds } from '../../core/tasks/jobs';
 import { Department } from '../../core/org/model';
 import { User, type UserDoc } from '../../core/auth/model';
-import { withTransaction } from '../../db';
+import { isPresent, withTransaction, type Id } from '../../db';
 import { assertFinanceStep } from '../finance/authority';
 import { quotePeopleOf, recommendationOf } from '../procurement/share';
 import { cancelOrderOf } from '../procurement/supply.share';
@@ -145,7 +145,7 @@ export async function incomingHoldersFor(req: AuthedRequest): Promise<RequestHol
 }
 
 /** Sales scope (own / department / all) OR a receiving department's queue (current or past holder). */
-export async function visibilityFilter(req: AuthedRequest): Promise<FilterQuery<unknown> | null> {
+export async function visibilityFilter(req: AuthedRequest): Promise<QueryFilter<unknown> | null> {
   const or: Record<string, unknown>[] = [];
   const eff = await permissionOn(req, 'sales.requests', 'view');
   if (eff) {
@@ -249,7 +249,7 @@ async function opsVisitPlan(r: Pick<SalesRequestDoc, 'type' | 'details'> & { _id
   return { count, scheduled: plan.scheduled, done: plan.done };
 }
 /** «المواد» from the one list, or «لا يوجد» alone; «جهة الاتصال في الموقع» from the customer file (R4). */
-async function assertDetailsRefs(customerId: unknown, details: Record<string, unknown>) {
+async function assertDetailsRefs(customerId: Id, details: Record<string, unknown>) {
   const codes = details.materialCodes as string[] | undefined;
   if (codes?.length) {
     if (codes.includes(OPS_MATERIAL_NONE)) {
@@ -331,7 +331,7 @@ export async function routesOf(
     | 'workflowType'
     | 'scrap'
     | 'finance'
-  > & { _id: unknown })[],
+  > & { _id: Types.ObjectId })[],
 ) {
   if (!rows.length) return new Map<string, ReturnType<typeof planRoute>>();
   const [log, defs] = await Promise.all([
@@ -395,7 +395,7 @@ export async function createRequest(req: AuthedRequest, input: CreateSalesReques
           needsFinanceApproval: input.needsFinanceApproval ?? false,
           needsOperations: input.needsOperations ?? input.type !== 'assetReturn',
           // SAL-c: the cooperative sells — the money follows the scrap sale's «بيع» path (invoice, then a receipt).
-          ...(input.type === 'materialSale' ? { scrap: { direction: 'sell' }, materialSale: { priceItemId: details.priceItemId } } : {}),
+          ...(input.type === 'materialSale' ? { scrap: { direction: 'sell' }, materialSale: { priceItemId: details.priceItemId as Id | undefined } } : {}),
           assetReturn:
             input.type === 'assetReturn' && details.nextConversationAt
               ? { nextConversationAt: new Date(details.nextConversationAt as string) }
@@ -607,7 +607,7 @@ export interface ListQuery {
 export async function listRequests(req: AuthedRequest, q: ListQuery) {
   const base = await visibilityFilter(req);
   if (!base) throw forbidden();
-  const filter: FilterQuery<unknown> = { deletedAt: null, ...base };
+  const filter: QueryFilter<unknown> = { deletedAt: null, ...base };
   if (q.view === 'mine') filter.ownerUserId = req.auth.user._id;
   if (q.view === 'incoming') {
     const holders = await incomingHoldersFor(req);
@@ -797,7 +797,7 @@ async function salesSide(r: SalesRequestDoc): Promise<string[]> {
 }
 
 /** The Sales types sold by weight whose money follows the «بيع» path: invoiced by Finance, then a receipt. */
-const SOLD_BY_WEIGHT = ['scrap', 'materialSale'];
+const SOLD_BY_WEIGHT: readonly SalesServiceType[] = ['scrap', 'materialSale'];
 /**
  * «بيع مواد» (SAL-c) [DECISIONS §44 Q40 (a), O6; SAL §7.1]: what a step writes on a material sale.
  * - «اعتماد سعر الطن»: the effective price of the price-list item, read at that moment and kept on the request; no
@@ -1082,7 +1082,7 @@ export async function transitionRequest(req: AuthedRequest, id: string, input: S
         if (unsetFinance)
           update.$unset = { 'finance.decision': 1, 'finance.decidedAt': 1, 'finance.decidedByUserId': 1 };
         doc = await SalesRequest.findOneAndUpdate({ _id: r._id, state: fromState, deletedAt: null }, update, {
-          new: true,
+          returnDocument: 'after',
           session,
         });
         return !!doc;
@@ -1102,7 +1102,7 @@ export async function transitionRequest(req: AuthedRequest, id: string, input: S
             endAt: new Date(scheduledEvent.startAt.getTime() + scheduledEvent.durationMin * 60_000),
             ownerId: req.auth.user._id,
             participantIds: [d.ownerUserId],
-            departmentIds: [req.auth.user.departmentId, d.departmentId].filter(Boolean),
+            departmentIds: [req.auth.user.departmentId, d.departmentId].filter(isPresent),
             link: { type: 'sales_request', id: String(d._id), label: d.number },
           },
         ],
@@ -1210,7 +1210,7 @@ function handoffEvents(from: RequestHolder, to: RequestHolder, code: string, toS
 
 /** Notifications 7–10 [SAL §14], hand-off visibility [SAL §3 ملاحظة, §19] and the OPS §2.2 Finance notice for scrap. */
 async function notifyAfterTransition(
-  r: SalesRequestDoc & { _id: unknown },
+  r: SalesRequestDoc & { _id: Types.ObjectId },
   from: RequestHolder,
   to: RequestHolder,
   code: string,

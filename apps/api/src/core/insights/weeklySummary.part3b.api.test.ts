@@ -16,6 +16,7 @@ import { GovNote, GovNotice, GovTask } from '../../modules/governance/model';
 import { BdRisk } from '../../modules/bd/model';
 import { runWeeklySummaries, summaryDepartments } from './weeklySummary';
 import { WeeklySummary } from './weeklySummary.model';
+import type { FieldsOf } from '../../db';
 
 /**
  * Insights I9 part 3b — «الملخص الأسبوعي» for Marketing, Sustainability, Governance and Business Development
@@ -110,7 +111,11 @@ async function seedWeeks({ depts, ids }: Ctx) {
   });
   await content('reel', '2026-12-20T01:00:00+03:00');
   // Campaigns running: two in the week (one across the month), one the week before; a cancelled one is not counted.
-  const campaign = (startDate: string, endDate: string, state = 'running') =>
+  const campaign = (
+    startDate: string,
+    endDate: string,
+    state: FieldsOf<typeof MktCampaign>['state'] = 'running',
+  ) =>
     MktCampaign.create({
       number: num('MCP'),
       projectId: project,
@@ -127,7 +132,11 @@ async function seedWeeks({ depts, ids }: Ctx) {
   await campaign('2026-12-14', '2026-12-16', 'cancelled');
 
   // Sustainability — kilograms received from its own sources: 400 in the week, 200 before; a grant accepted each week.
-  const receipt = (receivedOn: string, weightKg: number, sourceType = 'entity') =>
+  const receipt = (
+    receivedOn: string,
+    weightKg: number,
+    sourceType: FieldsOf<typeof WeightReceipt>['sourceType'] = 'entity',
+  ) =>
     WeightReceipt.create({
       number: num('WGT'),
       receivedOn,

@@ -342,7 +342,7 @@ export function registerHrModule(): void {
     const c = await Contract.findOne({ number: n }).select('number employeeId').lean();
     return c ? [{ id: String(c._id), linkId: String(c.employeeId), label: c.number }] : [];
   });
-  const PAYROLL_AT_FINANCE = ['at_finance', 'finance_returned', 'finance_approved', 'paid', 'closed'];
+  const PAYROLL_AT_FINANCE = ['at_finance', 'finance_returned', 'finance_approved', 'paid', 'closed'] as const;
   registerRecordAccess('hr_payroll_run', async (req, id) => {
     if (!/^[0-9a-f]{24}$/i.test(id)) return false;
     if (await permissionOn(req, 'hr.payroll')) return !!(await PayrollRun.exists({ _id: id, deletedAt: null }));

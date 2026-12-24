@@ -1,4 +1,4 @@
-import { Schema, model, type InferSchemaType } from 'mongoose';
+import { Schema, model, type InferSchemaType, type Types } from 'mongoose';
 import { GOV_LETTER_STATES } from '@eayni/shared';
 
 /**
@@ -62,7 +62,7 @@ const govLetterSchema = new Schema(
 );
 export const GovLetter = model('GovLetter', govLetterSchema);
 export type GovLetterDoc = InferSchemaType<typeof govLetterSchema> & {
-  _id: unknown;
+  _id: Types.ObjectId;
   createdAt?: Date;
   updatedAt?: Date;
 };

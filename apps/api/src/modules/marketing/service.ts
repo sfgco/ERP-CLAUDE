@@ -31,7 +31,7 @@ import { createSystemTask } from '../../core/tasks/service';
 import { Task } from '../../core/tasks/model';
 import { CalendarEvent } from '../../core/calendar/model';
 import { riyadhDate } from '../../core/dates/businessDays';
-import { withTransaction } from '../../db';
+import { withTransaction, type Id } from '../../db';
 import {
   assertMarketingMembers,
   assertWide,
@@ -64,8 +64,8 @@ export async function logEvent(
   req: AuthedRequest | null,
   e: {
     recordType: 'project' | 'campaign' | 'plan' | 'content' | 'expense' | 'ticket' | 'asset';
-    recordId: unknown;
-    projectId?: unknown;
+    recordId: Id;
+    projectId?: Id | null;
     type: string;
     from?: string;
     to?: string;
@@ -300,7 +300,7 @@ export async function setProjectState(req: AuthedRequest, id: string, input: { s
   const from = p.state;
   const updated = await withTransaction(async (session) => {
     // Conditional on the state we read: a concurrent change loses with 409 and writes no history.
-    const doc = await MktProject.findOneAndUpdate({ _id: p._id, state: from }, { $set: { state: input.state } }, { new: true, session });
+    const doc = await MktProject.findOneAndUpdate({ _id: p._id, state: from }, { $set: { state: input.state } }, { returnDocument: 'after', session });
     if (!doc) throw conflict('تغيّرت حالة المشروع من مستخدم آخر، حدّث الصفحة');
     await logEvent(req, { recordType: 'project', recordId: p._id, projectId: p._id, type: 'state_changed', from, to: input.state, note: input.reason?.trim() }, session);
     await recordAudit(actorFrom(req), { action: 'transition', resource: 'marketing.projects', resourceId: String(p._id), before: { state: from }, after: { state: input.state, reason: input.reason } }, session);

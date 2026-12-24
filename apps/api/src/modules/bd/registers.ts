@@ -1,5 +1,5 @@
 import { normalizeArabic, type BdRegisterQuery, type NumberPrefixKey } from '@eayni/shared';
-import type { FilterQuery, Model } from 'mongoose';
+import type { QueryFilter, Model, Types } from 'mongoose';
 import { withTransaction } from '../../db';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { badRequest, forbidden, notFound } from '../../core/http/errors';
@@ -9,6 +9,9 @@ import { nextNumber } from '../../core/numbering/service';
 import { Department } from '../../core/org/model';
 import { OID, bdReach, type BdReach } from './access';
 import { escapeRegex, eventsOf, fileRows, logBdEvent } from './records';
+
+/** A BD record as the registers read it: its fields by name, and its id (DECISIONS §48). */
+export type BdRow = Record<string, unknown> & { _id: Types.ObjectId };
 
 /**
  * The register engine of Business Development's own records [BD §1.4, §1.6, §1.7; plan §5.2–§5.7]: operating plans,
@@ -26,9 +29,9 @@ export interface ActionDef {
   /** A reason is needed: the message when it is missing. */
   noteRequired?: string;
   /** Extra checks and fields to set; may throw a refusal. */
-  run?: (doc: Record<string, unknown>, ctx: ActionCtx) => Promise<Record<string, unknown> | void>;
+  run?: (doc: BdRow, ctx: ActionCtx) => Promise<Record<string, unknown> | void>;
   /** After the change is saved: notifications, a follow-up task. */
-  after?: (doc: Record<string, unknown>, ctx: ActionCtx) => Promise<void>;
+  after?: (doc: BdRow, ctx: ActionCtx) => Promise<void>;
 }
 export interface ActionCtx {
   req: AuthedRequest;
@@ -40,7 +43,7 @@ export interface RegisterKind {
   recordType: string;
   /** The task source, record-access and file owner type (`bd_plan`, …). */
   sourceType: string;
-  model: Model<Record<string, unknown>>;
+  model: Model<BdRow>;
   numberKey: NumberPrefixKey;
   resource: string;
   nameAr: string;
@@ -48,21 +51,21 @@ export interface RegisterKind {
   initial: string;
   stateAr: Record<string, string>;
   /** A worker: someone other than a BD member who may act on (and read) this record — its responsible, its owner. */
-  isWorker?: (doc: Record<string, unknown>, r: BdReach) => boolean;
+  isWorker?: (doc: BdRow, r: BdReach) => boolean;
   /** Besides BD and the executive, who reads: the worker and the concerned department's manager by default. */
-  circle?: (r: BdReach) => FilterQuery<unknown>;
+  circle?: (r: BdReach) => QueryFilter<unknown>;
   build: (req: AuthedRequest, r: BdReach, input: Record<string, unknown>) => Promise<Record<string, unknown>>;
   search: (doc: Record<string, unknown>) => string[];
-  row: (doc: Record<string, unknown>) => Record<string, unknown>;
-  detail?: (doc: Record<string, unknown>, req: AuthedRequest, r: BdReach) => Promise<Record<string, unknown>>;
-  listFilter?: (q: BdRegisterQuery) => FilterQuery<unknown>;
+  row: (doc: BdRow) => Record<string, unknown>;
+  detail?: (doc: BdRow, req: AuthedRequest, r: BdReach) => Promise<Record<string, unknown>>;
+  listFilter?: (q: BdRegisterQuery) => QueryFilter<unknown>;
   actions: Record<string, ActionDef>;
-  onCreated?: (doc: Record<string, unknown>, req: AuthedRequest, r: BdReach, input: Record<string, unknown>) => Promise<void>;
+  onCreated?: (doc: BdRow, req: AuthedRequest, r: BdReach, input: Record<string, unknown>) => Promise<void>;
 }
 
 const str = (v: unknown) => (v == null ? '' : String(v));
 
-function circleOf(kind: RegisterKind, r: BdReach): FilterQuery<unknown> | null {
+function circleOf(kind: RegisterKind, r: BdReach): QueryFilter<unknown> | null {
   if (r.member || r.executive) return null;
   return kind.circle ? kind.circle(r) : { departmentId: { $in: r.managedDepartmentIds } };
 }
@@ -70,11 +73,11 @@ async function loadVisible(kind: RegisterKind, req: AuthedRequest, id: string) {
   if (!OID.test(id)) throw notFound(`${kind.nameAr} غير موجود`);
   const r = bdReach(req);
   const c = circleOf(kind, r);
-  const doc = (await kind.model.findOne({ _id: id, deletedAt: null, ...(c ?? {}) }).lean()) as Record<string, unknown> | null;
+  const doc = (await kind.model.findOne({ _id: id, deletedAt: null, ...(c ?? {}) }).lean()) as BdRow | null;
   if (!doc) throw notFound(`${kind.nameAr} غير موجود`);
   return { doc, r };
 }
-function allowed(kind: RegisterKind, who: Who, doc: Record<string, unknown>, r: BdReach) {
+function allowed(kind: RegisterKind, who: Who, doc: BdRow, r: BdReach) {
   if (who === 'manager') return r.manager;
   if (who === 'member') return r.member;
   return r.member || !!kind.isWorker?.(doc, r);
@@ -100,7 +103,7 @@ const deptNames = async (ids: unknown[]) => {
   const rows = uniq.length ? await Department.find({ _id: { $in: uniq } }).select('nameAr').lean() : [];
   return new Map(rows.map((d) => [String(d._id), d.nameAr]));
 };
-function baseRow(kind: RegisterKind, doc: Record<string, unknown>, depts: Map<string, string>) {
+function baseRow(kind: RegisterKind, doc: BdRow, depts: Map<string, string>) {
   return {
     _id: str(doc._id),
     number: str(doc.number),
@@ -117,7 +120,7 @@ function baseRow(kind: RegisterKind, doc: Record<string, unknown>, depts: Map<st
 export async function listRecords(kind: RegisterKind, req: AuthedRequest, q: BdRegisterQuery) {
   const r = bdReach(req);
   const c = circleOf(kind, r);
-  const filter: FilterQuery<unknown> = { deletedAt: null, ...(c ?? {}), ...(kind.listFilter ? kind.listFilter(q) : {}) };
+  const filter: QueryFilter<unknown> = { deletedAt: null, ...(c ?? {}), ...(kind.listFilter ? kind.listFilter(q) : {}) };
   if (q.state) filter.state = q.state;
   if (q.departmentId) filter.departmentId = q.departmentId;
   if (q.q) filter.searchText = { $regex: escapeRegex(normalizeArabic(q.q).toLowerCase()) };
@@ -128,7 +131,7 @@ export async function listRecords(kind: RegisterKind, req: AuthedRequest, q: BdR
   ]);
   const depts = await deptNames(rows.map((d) => (d as Record<string, unknown>).departmentId));
   return {
-    items: rows.map((d) => baseRow(kind, d as Record<string, unknown>, depts)),
+    items: rows.map((d) => baseRow(kind, d as BdRow, depts)),
     total,
     page: q.page,
     limit: q.limit,
@@ -164,7 +167,7 @@ export async function createRecord(kind: RegisterKind, req: AuthedRequest, input
     await claimAttachments(attachmentIds, kind.sourceType, str(created._id), r.userId, session ?? undefined);
     await logBdEvent({ recordType: kind.recordType, recordId: created._id, type: 'created', byUserId: r.userId, byName: r.nameAr }, session ?? undefined);
     await recordAudit(actorFrom(req), { action: 'create', resource: kind.resource, resourceId: str(created._id), after: { number, state: kind.initial } }, session ?? undefined);
-    return created.toObject() as Record<string, unknown>;
+    return created.toObject() as BdRow;
   });
   if (kind.onCreated) await kind.onCreated(doc, req, r, input);
   return getRecord(kind, req, str(doc._id));

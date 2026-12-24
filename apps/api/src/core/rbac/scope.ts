@@ -1,4 +1,4 @@
-import type { FilterQuery } from 'mongoose';
+import type { QueryFilter } from 'mongoose';
 import type { Authz } from '../http/context';
 
 /**
@@ -23,16 +23,16 @@ export async function scopeFilter<T>(
   authz: Authz,
   userId: string,
   fields: ScopeFields,
-): Promise<FilterQuery<T>> {
+): Promise<QueryFilter<T>> {
   if (authz.scope === 'all') return {};
   if (authz.scope === 'department' && fields.departmentField) {
     const own = fields.ownerFields.map((f) => ({ [f]: userId }));
-    return { $or: [{ [fields.departmentField]: { $in: authz.departmentIds } }, ...own] } as FilterQuery<T>;
+    return { $or: [{ [fields.departmentField]: { $in: authz.departmentIds } }, ...own] } as QueryFilter<T>;
   }
   if (authz.scope === 'team') {
     const team = await resolveTeamUserIds(userId);
     const ids = [userId, ...team];
-    return { $or: fields.ownerFields.map((f) => ({ [f]: { $in: ids } })) } as FilterQuery<T>;
+    return { $or: fields.ownerFields.map((f) => ({ [f]: { $in: ids } })) } as QueryFilter<T>;
   }
-  return { $or: fields.ownerFields.map((f) => ({ [f]: userId })) } as FilterQuery<T>;
+  return { $or: fields.ownerFields.map((f) => ({ [f]: userId })) } as QueryFilter<T>;
 }
