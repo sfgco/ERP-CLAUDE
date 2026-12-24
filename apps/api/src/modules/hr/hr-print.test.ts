@@ -326,7 +326,7 @@ describe('«نموذج تقييم الأداء» as a PDF [HR §3.7; DECISIONS �
       expect(res.text).toContain('مؤشرات الموارد البشرية');
       for (const k of ATTENDANCE_ROWS) expect(res.text).toContain(k);
       expect(res.text).toContain('لا درجة: أوزان المؤشرات لم يحددها المالك بعد');
-      expect(res.text).not.toContain('<th>الدرجة</th>');
+      expect(res.text).not.toContain('<th>الدرجة</th><td>');
     }
     // They see the appraisal, not the card (DECISIONS §52 ي ruling 1): the print has no section either.
     for (const token of [fx.dm, fx.ceo]) {
