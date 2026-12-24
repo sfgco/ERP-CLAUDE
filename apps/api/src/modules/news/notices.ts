@@ -1,4 +1,4 @@
-import type { FilterQuery, Types } from 'mongoose';
+import type { QueryFilter, Types } from 'mongoose';
 import {
   NEWS_NOTICE_LIMIT,
   TEAM_LEAD_GRANTS,
@@ -30,7 +30,7 @@ const TEAM_GRANTS_NEWS = TEAM_LEAD_GRANTS.some((g) => g.resource === 'news');
  * The items live for this viewer now. His own items are left out: the author has seen what he wrote («مؤقت حتى اعتماد
  * المالك»). A subset of `visibilityFilter`'s published branch, so nothing here is outside what he may read.
  */
-export function liveForViewer(user: UserDoc, now = new Date()): FilterQuery<NewsDoc> {
+export function liveForViewer(user: UserDoc, now = new Date()): QueryFilter<NewsDoc> {
   return {
     state: 'published',
     deletedAt: null,

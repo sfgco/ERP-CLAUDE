@@ -88,9 +88,9 @@ newsViewSchema.pre(
   { document: false, query: true },
   appendOnly,
 );
-newsViewSchema.pre('save', function (next) {
-  if (!this.isNew) return next(new Error('سجل الاطلاع على الأخبار لا يُعدَّل ولا يُحذف'));
-  next();
+// mongoose 9: a pre hook throws its refusal (no `next`) [DECISIONS §48].
+newsViewSchema.pre('save', function () {
+  if (!this.isNew) throw new Error('سجل الاطلاع على الأخبار لا يُعدَّل ولا يُحذف');
 });
 newsViewSchema.pre('deleteOne', { document: true, query: false }, appendOnly);
 export const NewsView = model('NewsView', newsViewSchema);
