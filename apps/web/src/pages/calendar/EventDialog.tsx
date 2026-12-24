@@ -13,6 +13,7 @@ import { Alert, Badge, Button, DateInput, Dialog, Field, Input, Select, Textarea
 import { useToast } from '@/shared/ui/Toast';
 import { eventStatusLabel, statusTone, type CalendarStatus } from './eventStatus';
 import { EventMinutesPanel } from './MinutesPages';
+import { mayActOnEvent, visitTypeLabel } from './eventForm';
 
 /** One calendar item as `GET /calendar/events` returns it [EP §13]. */
 export interface Ev {
@@ -42,11 +43,18 @@ export interface Ev {
   /** «اجتماع داخلي للقسم» of the department in `departmentIds` (Q22 (b)). */
   departmentMeeting?: boolean;
   departmentIds?: string[];
+  /** «اجتماع للجميع» (DECISIONS §52 ج): every employee is invited. */
+  allStaffMeeting?: boolean;
+  /** «نوع الزيارة» of a «زيارة», a code of Operations' list (DECISIONS §52 هـ). */
+  visitType?: string;
   /** MKT §9 occasion; the departments the shared-calendar rules added (Q23). */
   shared?: boolean;
   ruleDepartmentIds?: string[];
-  /** How the caller sees it: as before, as a member of the department, or by a shared-calendar rule (read only). */
-  viewAs?: 'edit' | 'department' | 'rule';
+  /**
+   * How the caller sees it: as before, as any employee (a meeting of every employee), as a member of the department, or
+   * by a shared-calendar rule — the last three read only.
+   */
+  viewAs?: 'edit' | 'all_staff' | 'department' | 'rule';
   readOnly: boolean;
   source: 'event' | 'module';
   link?: { type: string; id: string; label?: string };
@@ -110,7 +118,8 @@ export function EventDialog({
     onError: (e) => toast(errorMessage(e), 'error'),
   });
   if (!ev) return null;
-  const mine = ev.ownerId === meId || ev.participantIds?.includes(meId ?? '');
+  // The organizer and the participants act on it; a meeting of every employee, its organizer alone (§52 ج).
+  const mayAct = mayActOnEvent(ev, meId);
   const href = linkTo(ev.link);
   return (
     <Dialog open onClose={onClose} title={ev.title}>
@@ -121,6 +130,7 @@ export function EventDialog({
           <Badge tone={statusTone[ev.status]}>{eventStatusLabel(ev)}</Badge>
         </div>
         {ev.viewAs === 'department' && <Alert kind="info">{t('calendar.readOnlyDepartment')}</Alert>}
+        {ev.viewAs === 'all_staff' && <Alert kind="info">{t('calendar.readOnlyAllStaff')}</Alert>}
         {ev.viewAs === 'rule' && <Alert kind="info">{t('calendar.readOnlyRule')}</Alert>}
         <dl className="grid grid-cols-[110px_1fr] gap-x-2 gap-y-1">
           {ev.ownerNameAr && (
@@ -133,6 +143,18 @@ export function EventDialog({
             <>
               <dt className="text-slate-500">{t('calendar.departmentMeeting')}</dt>
               <dd>{lookupName(depts.data?.items, ev.departmentIds?.[0]) || '—'}</dd>
+            </>
+          )}
+          {ev.allStaffMeeting && (
+            <>
+              <dt className="text-slate-500">{t('calendar.audience')}</dt>
+              <dd>{t('calendar.audiences.all_staff')}</dd>
+            </>
+          )}
+          {ev.type === 'visit' && visitTypeLabel(ev.visitType) && (
+            <>
+              <dt className="text-slate-500">{t('calendar.visitType')}</dt>
+              <dd>{visitTypeLabel(ev.visitType)}</dd>
             </>
           )}
           {!!ev.ruleDepartmentIds?.length && (
@@ -258,7 +280,7 @@ export function EventDialog({
         )}
         {/* The meeting's minutes [EP §13; DECISIONS §47 NUM2 M10]: the API says who reads them and who writes them. */}
         {ev.type === 'meeting' && ev.source === 'event' && <EventMinutesPanel eventId={ev._id} />}
-        {!ev.readOnly && mine && ev.status !== 'cancelled' && (
+        {mayAct && (
           <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
             <Button variant="secondary" onClick={() => setMode('status')}>
               {t('calendar.setStatus')}
