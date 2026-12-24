@@ -10,6 +10,7 @@ import { PageHeader } from '@/shared/ui';
 import { MyOffboardingPage } from './OffboardingPage';
 import { MyAppraisalsCard } from './PerformancePage';
 import { MyTrainingPage } from './TrainingPage';
+import { NoEmployeeFile, useHasEmployeeFile } from './employeeFile';
 
 interface SubList {
   key: string;
@@ -58,10 +59,12 @@ function SubLists({ label, lists }: { label: string; lists: SubList[] }) {
 /**
  * «طلباتي» [EP §9, §11; HR §3.5, §3.10] (DECISIONS §40 Q10–Q12): my HR requests with «رفع طلب» — my resignation / end of
  * service listed among them, still the `EOS-…` record (§22 note 1) whose own page `/me/offboarding` stays — then the
- * tickets I opened. The end-of-service list stands alone only for a user who cannot raise an HR request.
+ * tickets I opened. The end-of-service list stands alone only for a user who cannot raise an HR request. An HR request and
+ * a resignation belong to an employee file: without one only the tickets are listed (QA HR-5).
  */
 export function MyRequestsTab() {
   const { can } = useAuth();
+  const hasFile = useHasEmployeeFile();
   return (
     <SubLists
       label="nav.portal.tabs.requests"
@@ -69,7 +72,7 @@ export function MyRequestsTab() {
         {
           key: 'requests',
           label: 'nav.portal.lists.hrRequests',
-          show: can('hr.requests', 'create'),
+          show: can('hr.requests', 'create') && hasFile,
           element: <RequestsListPage view="mine" />,
         },
         {
@@ -81,7 +84,7 @@ export function MyRequestsTab() {
         {
           key: 'offboarding',
           label: 'nav.myOffboarding',
-          show: can('hr.offboarding', 'create') && !can('hr.requests', 'create'),
+          show: can('hr.offboarding', 'create') && !can('hr.requests', 'create') && hasFile,
           element: <MyOffboardingPage />,
         },
       ]}
@@ -97,9 +100,12 @@ export function MyRequestsTab() {
 export function MyPerformanceTab() {
   const { t } = useTranslation();
   const { can } = useAuth();
+  const hasFile = useHasEmployeeFile();
   const appraisals = can('hr.goals', 'view');
   const training = can('hr.training', 'view');
   if (!appraisals && !training) return <ForbiddenPage />;
+  // QA HR-5: appraisals and courses are an employee file's; without one neither card asks for them.
+  if (!hasFile) return <NoEmployeeFile title={t('nav.portal.tabs.performance')} />;
   return (
     <>
       <PageHeader title={t('nav.portal.tabs.performance')} subtitle={t('performance.myTabHint')} />

@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/lib/auth';
 import { get } from '@/lib/api';
 import { useDepartments } from '@/lib/lookups';
+import { hasEmployeeFile } from '@/lib/employeeFile';
 import type { NavContext, NavMetas } from './portalNav';
 
 const META = { staleTime: 60_000 } as const;
@@ -103,7 +104,8 @@ export function useNavContext(): NavContext & { pending: boolean } {
     scope: (resource) => user?.permissions.find((p) => p.resource === resource)?.scope,
     hasRole: (...roles) => !!user?.roles.some((r) => roles.includes(r.role)),
     department: departmentCode,
-    employee: !!user?.employeeId,
+    // HR's own lookup, the one its «ملفي» endpoints answer by (QA HR-5); the stored link only before the API sends it.
+    employee: hasEmployeeFile(user),
     team: !!team.data?.items.length,
     teamInbox: inbox.data?.total ?? 0,
     pending: team.isPending || inbox.isPending,
