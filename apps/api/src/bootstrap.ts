@@ -85,7 +85,7 @@ import { registerRecordResolver } from './core/records/resolvers';
 import { registerNumberLookup, singleHit } from './core/records/numberSearch';
 import { CalendarEvent } from './core/calendar/model';
 import { takeOverModuleTargets } from './core/targets/takeover';
-import { repairRetiredSalesStates } from './modules/sales/repairs';
+import { raiseDiscountApprovalLevels, repairRetiredSalesStates } from './modules/sales/repairs';
 import { logger } from './logger';
 import { repairRetiredSalesMirrors } from './modules/ops/repairs';
 import { repairFinanceMirrors } from './modules/finance/repairs';
@@ -184,8 +184,9 @@ export const registerCoreJobs = registerModules;
  * Bump when an ensure* function below changes what it writes for the same definitions (the marker then differs and
  * one container applies the baseline again after the deploy).
  */
-// 2: Governance's takeover of the modules' target rows (g6); 3: the QA repairs of rows written before 2026-12-15 (§41.2, §41.8).
-const BASELINE_LOGIC_VERSION = 3;
+// 2: Governance's takeover of the modules' target rows (g6); 3: the QA repairs of rows written before 2026-12-15 (§41.2, §41.8);
+// 4: the quotes with a discount waiting below the executive's level, raised to it (§52 أ).
+const BASELINE_LOGIC_VERSION = 4;
 
 /**
  * Everything the baseline writes, as data. Its hash is the marker kept in the database (core/baseline): a deploy whose
@@ -270,6 +271,8 @@ export async function applyBaseline(): Promise<{ departmentsCreated: number; rep
   const finance = await repairFinanceMirrors();
   const repaired = {
     salesStates: await repairRetiredSalesStates(),
+    // DECISIONS §52 أ: a discounted quote waiting at the Sales manager's level goes to the executive.
+    discountLevels: await raiseDiscountApprovalLevels(),
     opsMirrorStates: await repairRetiredSalesMirrors(),
     settlementBanks: await snapshotSettlementBanks(),
     financeMirrorStates: finance.states,

@@ -28,9 +28,9 @@ export const DISCOUNT_STATE_TONE: Record<DiscountApprovalState, 'slate' | 'green
   cancelled: 'red',
 };
 
-/** A line of the form asks for a discount when its percentage is above zero. */
+/** A line of the form asks for a discount when its percentage, rounded to basis points as `linesPayload` sends it, is above zero. */
 export const draftsHaveDiscount = (lines: readonly { discountPercent: string }[]): boolean =>
-  lines.some((l) => Number(l.discountPercent) > 0);
+  lines.some((l) => Math.round(Number(l.discountPercent) * 100) > 0);
 /** Saving waits for the reason while a line carries a discount (the API refuses it too). */
 export const needsDiscountReason = (lines: readonly { discountPercent: string }[], reason: string): boolean =>
   draftsHaveDiscount(lines) && !reason.trim();

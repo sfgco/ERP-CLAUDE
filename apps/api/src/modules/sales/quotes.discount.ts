@@ -104,6 +104,17 @@ export function discountFacts(q: Pick<QuoteDoc, 'discountReason'> & Partial<Disc
     : {};
 }
 
+/** «خصم 2.5% بقيمة 150.00 ر.س» — the percentage and the amount, so the smallest discount is never «0.0%»; «بلا خصم». */
+export function discountSummaryAr(q: Partial<DiscountFacts>): string {
+  if (!quoteHasDiscount(q)) return 'بلا خصم';
+  const pct = ((q.maxDiscountBp ?? 0) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  const amount = ((q.discountTotalHalalas ?? 0) / 100).toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  return `خصم ${pct}% بقيمة ${amount} ر.س`;
+}
+
 /** The approvers' notice: «خصم X% — السبب: …», the discount always named as the executive's. */
 export function discountNoticeAr(q: Pick<QuoteDoc, 'discountReason'> & Partial<DiscountFacts>): string {
   if (!quoteHasDiscount(q)) return '';

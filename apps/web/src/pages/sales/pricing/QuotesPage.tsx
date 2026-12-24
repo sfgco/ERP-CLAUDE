@@ -333,9 +333,6 @@ export function QuoteBuilderDialog({
                 <Badge tone={preview.approval.level === 'none' ? 'green' : 'amber'}>
                   {t(`sales.quotes.levels.${preview.approval.level}`)}
                 </Badge>
-                {preview.approval.limitsUnset && (
-                  <span className="ms-1 text-xs text-amber-700">{t('sales.quotes.limitsUnsetShort')}</span>
-                )}
               </span>
             </div>
           )}

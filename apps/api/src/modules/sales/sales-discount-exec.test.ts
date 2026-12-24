@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
+import { Types } from 'mongoose';
 import { DISCOUNT_EXECUTIVE_ONLY_AR, DISCOUNT_REASON_REQUIRED_AR } from '@eayni/shared';
 import { auth, testApp } from '../../test/helpers';
 import { setup } from '../../test/salesFixtures';
@@ -9,6 +10,7 @@ import { AuditLog } from '../../core/audit/model';
 import { Notification } from '../../core/notifications/model';
 import { Quote, QuoteEvent } from './quotes.model';
 import { toCustomerQuoteDto } from './quotes.service';
+import { raiseDiscountApprovalLevels } from './repairs';
 
 /**
  * «كل الخصومات تمر على الإدارة التنفيذية» [SAL §7.2, §7.3, §15; DECISIONS §52 أ — قرار المالك]: any discount, whatever
@@ -61,19 +63,29 @@ describe('every discount goes to the executive, whatever the limits [DECISIONS �
     expect(
       await Notification.exists({ userId: u.mgr._id, type: 'sales.quote.approval_requested' }),
     ).toBeFalsy();
-    // Even the smallest discount by amount counts.
+    // Even the smallest discount by amount counts: one halala off 60,000 SAR is 1 bp, the executive's at the preview and
+    // the draft already, and the notice names the amount rather than «0.0%».
+    const tiny = [{ itemId: cardboardId, quantity: 1, discountHalalas: 1 }];
+    const tinyPreview = await as(t.reem).post('/sales/quotes/preview', { lines: tiny });
+    expect(tinyPreview.body).toMatchObject({ maxDiscountBp: 1, approval: { level: 'executive' } });
     const byAmount = await as(t.reem).post('/sales/quotes', {
       customerId,
-      lines: [{ itemId: cardboardId, quantity: 1, discountHalalas: 1 }],
+      lines: tiny,
       discountReason: REASON,
     });
     expect(byAmount.status, JSON.stringify(byAmount.body)).toBe(201);
+    expect(byAmount.body.approval.requiredLevel).toBe('executive');
+    expect(byAmount.body.lines[0]).toMatchObject({ discountHalalas: 1, discountPercentBp: 1 });
+    await Notification.deleteMany({});
     const sub2 = await as(t.reem).post(`/sales/quotes/${byAmount.body._id}/submit`);
     expect(sub2.body).toMatchObject({ state: 'pending_approval', approval: { requiredLevel: 'executive' } });
+    const tinyNotice = await Notification.findOne({ userId: u.ceo._id }).lean();
+    expect(tinyNotice?.bodyAr).toContain('بقيمة 0.01 ر.س');
+    expect(tinyNotice?.bodyAr).not.toContain('0.0%');
   });
 
   it('the Sales manager may neither approve nor refuse a discount (403), nor sees the button; the representative neither', async () => {
-    const { t, customerId, cardboardId } = await setup();
+    const { t, u, customerId, cardboardId } = await setup();
     await withLimits();
     const q = await as(t.reem).post('/sales/quotes', {
       customerId,
@@ -90,10 +102,30 @@ describe('every discount goes to the executive, whatever the limits [DECISIONS �
     expect((await as(t.mgr).get(`/sales/quotes/${id}`)).body.canApprove).toBe(false);
     expect((await as(t.ceo).get(`/sales/quotes/${id}`)).body.canApprove).toBe(true);
     expect((await Quote.findById(id).lean())!.state).toBe('pending_approval');
-    // A quote sent at the manager's level before the rule is the executive's too.
+    // A quote sent at the manager's level before the rule is the executive's too …
     await Quote.updateOne({ _id: id }, { $set: { 'approval.requiredLevel': 'manager' } });
     expect((await as(t.mgr).post(`/sales/quotes/${id}/approve`)).status).toBe(403);
     expect((await as(t.mgr).get(`/sales/quotes/${id}`)).body.canApprove).toBe(false);
+    // … and the baseline's repair sends it there, once: the executive's queue, not the manager's; notified; logged.
+    await Notification.deleteMany({});
+    expect(await raiseDiscountApprovalLevels()).toBe(1);
+    const queue = async (token: string) =>
+      (await as(token).get('/sales/quotes?awaitingMyApproval=true')).body.items.map(
+        (x: { _id: string }) => x._id,
+      );
+    expect(await queue(t.ceo)).toContain(id);
+    expect(await queue(t.mgr)).not.toContain(id);
+    expect((await as(t.ceo).get(`/sales/quotes/${id}`)).body.approval.requiredLevel).toBe('executive');
+    expect(
+      await Notification.exists({ userId: u.ceo._id, type: 'sales.quote.approval_requested' }),
+    ).toBeTruthy();
+    expect(
+      await QuoteEvent.exists({ quoteId: id, type: 'approval_requested', 'data.raisedFrom': 'manager' }),
+    ).toBeTruthy();
+    expect(
+      await AuditLog.exists({ resource: 'sales.quotes', resourceId: id, 'meta.repair': 'DECISIONS §52 أ' }),
+    ).toBeTruthy();
+    expect(await raiseDiscountApprovalLevels()).toBe(0);
   });
 
   it('the executive approves: the approver and the time are kept on the quote, its event and the audit, and shown in «الخصم والاعتماد»', async () => {
@@ -217,6 +249,80 @@ describe('every discount goes to the executive, whatever the limits [DECISIONS �
     const byManager = await as(t.mgr).post(`/sales/quotes/${q.body._id}/approve`);
     expect(byManager.status, JSON.stringify(byManager.body)).toBe(200);
     expect(byManager.body.approval).toMatchObject({ approvedLevel: 'manager', approvedByName: 'sultan' });
+  });
+
+  it('the submit moves the quote as it was read: an edit landing meanwhile answers 409, never an approval below the executive', async () => {
+    const { t, customerId, cardboardId } = await setup();
+    const real = Quote.updateOne.bind(Quote);
+    // A PATCH that adds a discount lands between the submit's read and its move.
+    const editLandsDuringSubmit = (id: string) =>
+      vi.spyOn(Quote, 'updateOne').mockImplementationOnce((async (...args: unknown[]) => {
+        await Quote.collection.updateOne(
+          { _id: new Types.ObjectId(id) },
+          {
+            $set: {
+              'lines.0.discountPercentBp': 500,
+              maxDiscountBp: 500,
+              discountTotalHalalas: 3_000_00,
+              discountReason: REASON,
+              updatedAt: new Date(Date.now() + 1000),
+            },
+          },
+        );
+        return (real as (...a: unknown[]) => unknown)(...args);
+      }) as never);
+    const plain = () =>
+      as(t.reem).post('/sales/quotes', { customerId, lines: [{ itemId: cardboardId, quantity: 1 }] });
+    // No discount when read: the auto-approval refuses to move it.
+    const a = (await plain()).body._id as string;
+    editLandsDuringSubmit(a);
+    const auto = await as(t.reem).post(`/sales/quotes/${a}/submit`);
+    vi.restoreAllMocks();
+    expect(auto.status, JSON.stringify(auto.body)).toBe(409);
+    expect((await Quote.findById(a).lean())!.state).toBe('draft');
+    // «always» mode: the move to the manager's level refuses too.
+    await setSetting('sales.quoteApprovalMode', 'always', SYSTEM_ACTOR);
+    const b = (await plain()).body._id as string;
+    editLandsDuringSubmit(b);
+    const toManager = await as(t.reem).post(`/sales/quotes/${b}/submit`);
+    vi.restoreAllMocks();
+    expect(toManager.status, JSON.stringify(toManager.body)).toBe(409);
+    expect((await Quote.findById(b).lean())!.state).toBe('draft');
+    // Read again, it goes to the executive.
+    const again = await as(t.reem).post(`/sales/quotes/${b}/submit`);
+    expect(again.body).toMatchObject({ state: 'pending_approval', approval: { requiredLevel: 'executive' } });
+  });
+
+  it('a refusal note is not shown as the next approver’s note; the approvals log keeps each event’s own reason', async () => {
+    const { t, customerId, cardboardId } = await setup();
+    const first = 'سبب تجريبي أول';
+    const second = 'سبب تجريبي ثانٍ';
+    const q = await as(t.reem).post('/sales/quotes', {
+      customerId,
+      lines: [{ itemId: cardboardId, quantity: 1, discountPercentBp: 300 }],
+      discountReason: first,
+    });
+    const id = q.body._id as string;
+    await as(t.reem).post(`/sales/quotes/${id}/submit`);
+    const refused = await as(t.ceo).post(`/sales/quotes/${id}/reject-approval`, { note: 'خصم مرتفع' });
+    expect(refused.body.state).toBe('draft');
+    expect(refused.body.discountApproval.refused).toMatchObject({ byName: 'abdullah', note: 'خصم مرتفع' });
+    expect((await as(t.reem).patch(`/sales/quotes/${id}`, { discountReason: second })).status).toBe(200);
+    const resubmitted = await as(t.reem).post(`/sales/quotes/${id}/submit`);
+    expect(resubmitted.body.approval.note ?? null).toBeNull();
+    expect(resubmitted.body.discountApproval).toMatchObject({ note: null, refused: null, reason: second });
+    const ok = await as(t.ceo).post(`/sales/quotes/${id}/approve`, {});
+    expect(ok.body.state).toBe('approved');
+    expect(ok.body.approval.note ?? null).toBeNull();
+    expect(ok.body.discountApproval.note).toBeNull();
+    const log = (await as(t.mgr).get('/sales/quotes/approvals-log')).body.items as {
+      type: string;
+      discountReason: string;
+    }[];
+    const reasons = (type: string) => log.filter((e) => e.type === type).map((e) => e.discountReason);
+    expect(reasons('approval_rejected')).toEqual([first]);
+    expect(reasons('approved')).toEqual([second]);
+    expect(reasons('approval_requested').sort()).toEqual([first, second].sort());
   });
 
   it('the request page reads the summary from its quotes; the customer’s copy and DTO carry no discount and no reason', async () => {

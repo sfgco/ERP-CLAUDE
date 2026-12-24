@@ -41,6 +41,9 @@ describe('the discount reason in the quote form and the direct sale', () => {
   it('appears with any discount above zero, however small, and holds the save until it is written', () => {
     expect(draftsHaveDiscount([{ discountPercent: '' }, { discountPercent: '0' }])).toBe(false);
     expect(draftsHaveDiscount([{ discountPercent: '' }, { discountPercent: '0.1' }])).toBe(true);
+    // The same rounding as the payload (basis points): what is sent as 0 asks for no reason, 0.01% does.
+    expect(draftsHaveDiscount([{ discountPercent: '0.004' }])).toBe(false);
+    expect(draftsHaveDiscount([{ discountPercent: '0.01' }])).toBe(true);
     expect(needsDiscountReason([{ discountPercent: '1' }], '   ')).toBe(true);
     expect(needsDiscountReason([{ discountPercent: '1' }], 'كمية كبيرة')).toBe(false);
     // No discount: no reason is asked and nothing waits.

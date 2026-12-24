@@ -52,6 +52,7 @@ import {
   discountNoticeAr,
   discountReasonForNew,
   discountReasonOnEdit,
+  discountSummaryAr,
   discountView,
   submitLevelFor,
 } from './quotes.discount';
@@ -99,8 +100,10 @@ export async function computeLines(lines: CreateQuoteInput['lines']) {
     if (discountHalalas > list)
       return issues.push({ path: `lines.${i}.discountHalalas`, message: 'الخصم يتجاوز سعر القائمة' });
     discountHalalas = Math.max(0, discountHalalas);
+    // DECISIONS §52 أ: an amount off, however small, is a discount — at least 1 bp, so it needs the executive too.
     const discountPercentBp =
-      l.discountPercentBp ?? (list ? roundHalfUp((discountHalalas * 10_000) / list) : 0);
+      l.discountPercentBp ??
+      (list ? Math.max(discountHalalas > 0 ? 1 : 0, roundHalfUp((discountHalalas * 10_000) / list)) : 0);
     const net = list - discountHalalas;
     const lineTotal = net * l.quantity;
     const vat = roundHalfUp((lineTotal * VAT_RATE_BP) / 10_000);
@@ -611,9 +614,11 @@ async function moveState(
   set: Record<string, unknown> = {},
   unset: string[] = [],
   session?: ClientSession | null,
+  /** More of the quote as it was read (the submit: nothing written since — DECISIONS §52 أ). */
+  guard: FilterQuery<unknown> = {},
 ) {
   const r = await Quote.updateOne(
-    { _id: q._id, state: from },
+    { _id: q._id, state: from, ...guard },
     {
       $set: { state: to, ...set },
       ...(unset.length ? { $unset: Object.fromEntries(unset.map((k) => [k, 1])) } : {}),
@@ -634,6 +639,7 @@ async function approveWithCode(
   set: Record<string, unknown>,
   unset: string[],
   log: { type: 'approved' | 'auto_approved'; note?: string; data: Record<string, unknown> },
+  guard: FilterQuery<unknown> = {},
 ): Promise<string> {
   const customer = (await customerLabels([q.customerId])).get(String(q.customerId));
   const actor = actorFrom(req);
@@ -649,7 +655,7 @@ async function approveWithCode(
       actor,
       session,
     );
-    await moveState(q, from, 'approved', { ...set, code }, unset, session);
+    await moveState(q, from, 'approved', { ...set, code }, unset, session, guard);
     // The approval's event and audit are in the same transaction as its code: all or nothing.
     await logAndAudit(q, log.type, from, 'approved', req, log.note, { ...log.data, code }, session);
     return code;
@@ -670,9 +676,17 @@ export async function submitQuote(req: AuthedRequest, id: string) {
   const matrix = await approvalLevelFor(q.maxDiscountBp ?? 0);
   const { limitsUnset } = matrix;
   let level = matrix.level;
-  const escalationUnset = ['approval.escalatedFrom', 'approval.escalationReason', 'approval.approvedLevel'];
+  // A refusal's note does not stay on the quote as if its next approver had written it.
+  const escalationUnset = [
+    'approval.escalatedFrom',
+    'approval.escalationReason',
+    'approval.approvedLevel',
+    'approval.note',
+  ];
   // DECISIONS §52 أ: a discount — even one priced before the rule — needs its reason and goes to the executive.
   level = submitLevelFor(q, level);
+  // … and the quote moves as it was read: an edit landing meanwhile (a discount added) answers 409, never auto-approved.
+  const unchanged: FilterQuery<unknown> = q.updatedAt ? { updatedAt: q.updatedAt } : {};
   if (level === 'none') {
     await approveWithCode(
       q,
@@ -685,6 +699,7 @@ export async function submitQuote(req: AuthedRequest, id: string) {
       },
       escalationUnset,
       { type: 'auto_approved', data: { level } },
+      unchanged,
     );
     return getQuote(req, id);
   }
@@ -712,7 +727,9 @@ export async function submitQuote(req: AuthedRequest, id: string) {
         ? { 'approval.escalatedFrom': escalatedFrom, 'approval.escalationReason': 'author_is_only_approver' }
         : {}),
     },
-    escalatedFrom ? ['approval.approvedLevel'] : escalationUnset,
+    escalatedFrom ? ['approval.approvedLevel', 'approval.note'] : escalationUnset,
+    null,
+    unchanged,
   );
   await logAndAudit(q, 'approval_requested', 'draft', 'pending_approval', req, undefined, {
     level,
@@ -725,7 +742,7 @@ export async function submitQuote(req: AuthedRequest, id: string) {
   await notify({
     userIds: approvers,
     type: 'sales.quote.approval_requested',
-    bodyAr: `${q.number} — خصم ${((q.maxDiscountBp ?? 0) / 100).toFixed(1)}%${discountNoticeAr(q)}${escalatedFrom ? ' — مُصعَّد إليك لأن مُعِدّ العرض هو المعتمد الوحيد في مستواه' : ''}`,
+    bodyAr: `${q.number} — ${discountSummaryAr(q)}${discountNoticeAr(q)}${escalatedFrom ? ' — مُصعَّد إليك لأن مُعِدّ العرض هو المعتمد الوحيد في مستواه' : ''}`,
     link: `/sales/quotes/${q._id}`,
     data: { quoteId: id },
   });
@@ -774,7 +791,7 @@ export async function decideQuote(
         'approval.approvedByName': req.auth.user.displayNameAr,
         'approval.approvedAt': new Date(),
         'approval.approvedLevel': approvedLevel,
-        'approval.note': note,
+        'approval.note': note ?? null,
       },
       [],
       { type: 'approved', note, data: { level, approvedLevel, ...discountFacts(q) } },
@@ -829,7 +846,7 @@ export async function approvalsLog(
   return {
     items: events.map((e) => {
       const q = byId.get(String(e.quoteId))!;
-      const data = (e.data ?? {}) as { level?: string; approvedLevel?: string };
+      const data = (e.data ?? {}) as { level?: string; approvedLevel?: string; discountReason?: string };
       return {
         _id: String(e._id),
         at: e.at,
@@ -839,7 +856,7 @@ export async function approvalsLog(
         customer: customers.get(String(q.customerId))?.nameAr ?? '',
         maxDiscountBp: q.maxDiscountBp ?? 0,
         // DECISIONS §52 أ: the discount's reason beside the decision.
-        discountReason: q.discountReason ?? '',
+        discountReason: data.discountReason ?? q.discountReason ?? '',
         totalHalalas: q.totalHalalas,
         requiredLevel: data.level ?? q.approval?.requiredLevel ?? 'none',
         approvedLevel: data.approvedLevel ?? null,
