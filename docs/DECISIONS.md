@@ -3206,7 +3206,7 @@ The rulings below are the builder's on what the owner's request and the specs le
   | التقرير الشهري — العرض الحي | التنمية المستدامة | `/sustainability/monthly-report` | أُضيف في infra-notes-pdf |
   | تقارير الأثر | التنمية المستدامة | `/sustainability/impact` | كان موجوداً |
   | تقارير خدمة العملاء | خدمة العملاء | `/cs/reports` | كان موجوداً |
-  | ملف العميل وما يُشارك معه | خدمة العملاء | `/cs/customers/:id` | لم يُبنَ بعد (`infra-qa-owner-cs` دُمج؛ ما يُشارك يمر بسياسة المشاركة وسجلها — يُبنى مع البند ح «مستندات العميل») |
+  | ملف العميل وما يُشارك معه | خدمة العملاء | `/cs/customers/:id` | قيد البناء على `cs-notes-pdf` (`infra-qa-owner-cs` والبند ح دُمجا) |
   | شهادات التدوير والأثر لعملاء التطبيق (CS §6.2) | خدمة العملاء | — | ينتظر قرار تطبيق العملاء (§36): المستند لم يُبنَ |
   | تقارير التسويق | التسويق | `/marketing/reports` | كان موجوداً |
   | تحليل المشروع (المستهدف والفعلي) | التسويق | `/marketing/projects/:id` › التحليل | أُضيف في infra-notes-pdf |
