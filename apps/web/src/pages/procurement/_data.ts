@@ -75,6 +75,8 @@ export interface PrcRequestFull extends PrcRequestRow {
   rejection: { reason: string; byName: string; at: string } | null;
   withdrawal: { reason: string; byName: string; at: string } | null;
   side: 'manager' | 'delegate' | null;
+  /** FLW-4: the department's delegate reads this request and takes no step on it (read only). */
+  departmentReader?: boolean;
   missing: { path: string; message: string }[];
   actions: { code: 'send' | 'answer' | 'withdraw'; labelAr: string; requireReason: boolean }[];
   can: { edit: boolean; delete: boolean };
