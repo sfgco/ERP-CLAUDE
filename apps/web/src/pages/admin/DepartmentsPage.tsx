@@ -24,7 +24,7 @@ import {
 import { useToast } from '@/shared/ui/Toast';
 import { useDepartments, type Dept } from './_shared';
 
-/** Departments and sub-departments [HR §3.1.1–3.1.2]. QA ADM-2: the code is small, beside the Arabic name. */
+/** Departments and sub-departments [HR §3.1.1–3.1.2]. QA ADM-2: the Arabic name first, the code small beside it. */
 export function DepartmentsPage() {
   const { t } = useTranslation();
   const toast = useToast();
@@ -79,13 +79,13 @@ export function DepartmentsPage() {
         ) : depts.isLoading ? (
           <Spinner />
         ) : (
-          <Table head={[t('common.code'), t('common.name'), t('admin.org.parent'), t('common.status'), '']}>
+          <Table head={[t('common.name'), t('common.code'), t('admin.org.parent'), t('common.status'), '']}>
             {depts.data?.items.map((d) => (
               <tr key={d._id}>
+                <Td className="font-medium">{d.nameAr}</Td>
                 <Td>
                   <TechCode>{d.code}</TechCode>
                 </Td>
-                <Td className="font-medium">{d.nameAr}</Td>
                 <Td>{name(d.parentId)}</Td>
                 <Td>
                   {d.active ? (

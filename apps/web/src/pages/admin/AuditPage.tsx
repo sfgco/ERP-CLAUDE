@@ -141,11 +141,15 @@ export function AuditPage() {
                     </Badge>
                     {r.sensitive && <Badge tone="amber">{t('audit.sensitive')}</Badge>}
                   </div>
-                  <TechCode className="mt-0.5 block">{r.action}</TechCode>
+                  <div className="mt-0.5">
+                    <TechCode>{r.action}</TechCode>
+                  </div>
                 </Td>
                 <Td className="text-xs">
                   <div>{auditResourceLabel(r.resource, labels.resources, labels.modules)}</div>
-                  <TechCode className="mt-0.5 block">{r.resource}</TechCode>
+                  <div className="mt-0.5">
+                    <TechCode>{r.resource}</TechCode>
+                  </div>
                 </Td>
                 <Td className="text-xs">
                   <AuditRecordRef row={r} />

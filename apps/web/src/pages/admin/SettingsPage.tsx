@@ -82,7 +82,9 @@ export function SettingsPage() {
                           {row.labelAr} {row.provisional && <Badge tone="amber">{row.group === 'marketing' || row.group === 'sustainability' || row.group === 'legal' || row.group === 'coding' ? t('admin.settings.provisionalOwner') : t('admin.settings.provisional')}</Badge>}
                         </div>
                         {row.descriptionAr && <div className="text-xs text-slate-500">{row.descriptionAr}</div>}
-                        <TechCode className="block">{row.key}</TechCode>
+                        <div>
+                          <TechCode>{row.key}</TechCode>
+                        </div>
                         <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
                           {t('admin.settings.default')}: <code dir="ltr" className="break-all">{JSON.stringify(row.default)}</code>
                           {row.isDefault && <Badge>{t('admin.settings.isDefault')}</Badge>}

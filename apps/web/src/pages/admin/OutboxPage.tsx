@@ -129,7 +129,9 @@ export function OutboxPage() {
                   <div className="text-slate-800">
                     {outboxEventLabel(r.type, labels.events, labels.families, labels.modules)}
                   </div>
-                  <TechCode className="mt-0.5 block">{r.type}</TechCode>
+                  <div className="mt-0.5">
+                    <TechCode>{r.type}</TechCode>
+                  </div>
                 </Td>
                 <Td className="text-xs">
                   <TechCode>

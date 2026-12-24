@@ -45,8 +45,8 @@ describe('QA ADM-1 — the audit log names the document of each entry', () => {
 
   it('the screen shows the codes beside their names and no longer hides the record id in a tooltip', () => {
     const page = read('pages/admin/AuditPage.tsx');
-    expect(page).toContain('<TechCode className="mt-0.5 block">{r.action}</TechCode>');
-    expect(page).toContain('<TechCode className="mt-0.5 block">{r.resource}</TechCode>');
+    expect(page).toContain('<TechCode>{r.action}</TechCode>');
+    expect(page).toContain('<TechCode>{r.resource}</TechCode>');
     expect(page).not.toMatch(/title=\{\[r\.resource, r\.resourceId\]/);
   });
 });
@@ -81,9 +81,9 @@ describe('QA ADM-2 — the admin screens name every code in Arabic, the code bes
   it('roles, outbox, settings, departments and positions show their codes through TechCode', () => {
     for (const [file, code] of [
       ['pages/admin/RolesPage.tsx', '<TechCode>{g.resource}</TechCode>'],
-      ['pages/admin/RolesPage.tsx', '<TechCode className="ms-2">{r.code}</TechCode>'],
-      ['pages/admin/OutboxPage.tsx', '<TechCode className="mt-0.5 block">{r.type}</TechCode>'],
-      ['pages/admin/SettingsPage.tsx', '<TechCode className="block">{row.key}</TechCode>'],
+      ['pages/admin/RolesPage.tsx', '<TechCode>{r.code}</TechCode>'],
+      ['pages/admin/OutboxPage.tsx', '<TechCode>{r.type}</TechCode>'],
+      ['pages/admin/SettingsPage.tsx', '<TechCode>{row.key}</TechCode>'],
       ['pages/admin/DepartmentsPage.tsx', '<TechCode>{d.code}</TechCode>'],
       ['pages/admin/PositionsPage.tsx', '<TechCode>{p.code}</TechCode>'],
     ])

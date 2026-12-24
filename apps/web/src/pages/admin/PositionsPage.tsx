@@ -21,7 +21,7 @@ type F = {
   active: boolean;
 };
 
-/** Positions with job descriptions [HR §3.1.4]. QA ADM-2: the code is small, beside the Arabic title. */
+/** Positions with job descriptions [HR §3.1.4]. QA ADM-2: the Arabic title first, the code small beside it. */
 export function PositionsPage() {
   const { t } = useTranslation();
   const depts = useDepartments();
@@ -33,8 +33,8 @@ export function PositionsPage() {
       endpoint="/org/positions"
       lookup="positions"
       columns={[
-        { label: t('common.code'), render: (p) => <TechCode>{p.code}</TechCode> },
         { label: t('hr.position'), render: (p) => <span className="font-medium">{p.titleAr}</span> },
+        { label: t('common.code'), render: (p) => <TechCode>{p.code}</TechCode> },
         { label: t('admin.users.department'), render: (p) => name(p.departmentId) },
         { label: t('hr.grade'), render: (p) => p.grade },
       ]}

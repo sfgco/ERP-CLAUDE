@@ -34,7 +34,7 @@ export function RolesPage() {
               key={r.code}
               title={
                 <span>
-                  {r.nameAr} <TechCode className="ms-2">{r.code}</TechCode>
+                  {r.nameAr} <TechCode>{r.code}</TechCode>
                 </span>
               }
               actions={r.system && <Badge>{t('admin.roles.system')}</Badge>}
@@ -57,7 +57,10 @@ export function RolesPage() {
                       <span className="flex flex-wrap gap-1">
                         {g.actions.map((a) => (
                           <Badge key={a} tone="blue">
-                            {labels.actions[a] ?? a} <TechCode className="ms-1">{a}</TechCode>
+                            <span className="flex items-center gap-1">
+                              {labels.actions[a] ?? a}
+                              <TechCode>{a}</TechCode>
+                            </span>
                           </Badge>
                         ))}
                         <Badge tone="brand">{t(`admin.roles.scopes.${g.scope}`)}</Badge>
