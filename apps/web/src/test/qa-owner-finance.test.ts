@@ -83,6 +83,12 @@ const caseFile: FinCaseFile = {
     advanceRequired: false,
   },
   closedAt: '2026-12-22T09:00:00.000Z',
+  closedWithSource: {
+    at: '2026-12-22T09:00:00.000Z',
+    sourceStateAr: 'تم الإغلاق بنجاح',
+    event: 'sales.request.closed_success',
+    transition: 'close_success',
+  },
   lists: { expenseTypes: [], taxCategories: [], costCentres: [] },
 };
 const meta: FinInboxMeta = {
@@ -177,5 +183,49 @@ describe('QA owner FLW-3 — the closed approval-only file on Finance’s screen
     // Not the payable file's «أُرشف … لا تُسجَّل عليه مدفوعات» notice, and no raw code.
     expect(html).not.toContain(ar.fin.pay.closed.split('{{at}}')[0]!);
     expect(html).not.toContain('closed_with_source');
+  });
+
+  it('FLW-3: the notice names the state the source had when the file closed, not the one it moved to since (a return after the receipt)', () => {
+    const PID = '64b0000000000000000000cc';
+    const purchase: FinCaseFile = {
+      ...caseFile,
+      sourceType: 'prc_request',
+      sourceTypeAr: 'طلب شراء',
+      sourceId: PID,
+      number: 'PRQ-2026-00001',
+      stateAr: 'استلام جزئي',
+      closedWithSource: {
+        at: caseFile.closedAt!,
+        sourceStateAr: 'تم الاستلام',
+        event: 'procurement.request.updated',
+        transition: 'receive_full',
+      },
+    };
+    const html = render(
+      `/finance/review/prc_request/${PID}`,
+      '/finance/review/:sourceType/:id',
+      h(FinReviewPage),
+      [[['finance', 'case', 'prc_request', PID], purchase]],
+    );
+    expect(html).toContain('لانتهاء مصدره («تم الاستلام»)');
+    expect(html).not.toContain('لانتهاء مصدره («استلام جزئي»)');
+  });
+
+  it('FLW-3: a payable file Finance closed and archived keeps its own notice', () => {
+    const payable: FinCaseFile = {
+      ...caseFile,
+      kind: 'payable',
+      kindAr: 'مستحق السداد',
+      closedWithSource: null,
+      events: [],
+    };
+    const html = render(
+      `/finance/review/sales_request/${ID}`,
+      '/finance/review/:sourceType/:id',
+      h(FinReviewPage),
+      [[['finance', 'case', 'sales_request', ID], payable]],
+    );
+    expect(html).toContain(ar.fin.pay.closed.split('{{at}}')[0]!);
+    expect(html).not.toContain('لانتهاء مصدره');
   });
 });

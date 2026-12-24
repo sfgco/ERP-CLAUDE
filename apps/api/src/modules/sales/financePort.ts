@@ -51,6 +51,16 @@ async function toRows(docs: Doc[]): Promise<FinSourceRow[]> {
     Promise.all(docs.map((d) => (d.type === 'scrap' && d.scrap?.direction === 'buy' ? null : recommendationOf('sales_request', String(d._id))))),
   ]);
   const received = new Map(firstFinance.map((x) => [String(x._id), x.at]));
+  // FLW-3: the transition that closed a closed request (close_incomplete or customer_reject reach the same state).
+  const closedIds = docs.filter((d) => SALES_CLOSED_EVENTS[d.state]).map((d) => d._id);
+  const closers = closedIds.length
+    ? await SalesRequestAction.aggregate<{ _id: Types.ObjectId; action: string }>([
+        { $match: { requestId: { $in: closedIds }, toState: { $in: Object.keys(SALES_CLOSED_EVENTS) } } },
+        { $sort: { at: -1 } },
+        { $group: { _id: '$requestId', action: { $first: '$action' } } },
+      ])
+    : [];
+  const closedBy = new Map(closers.map((x) => [String(x._id), x.action]));
   return docs.map((r, i) => {
     const id = String(r._id);
     const customer = customers.get(String(r.customerId))?.nameAr ?? '';
@@ -75,7 +85,7 @@ async function toRows(docs: Doc[]): Promise<FinSourceRow[]> {
       figuresFrom: 'entered',
       // Sales keeps its own record of the decision; no amount on a Sales request — Finance's file carries what it typed.
       decision: r.finance?.decision === 'approved' || r.finance?.decision === 'rejected' ? { decision: r.finance.decision, byUserId: r.finance.decidedByUserId ? String(r.finance.decidedByUserId) : null, at: r.finance.decidedAt ?? null, approvedHalalas: null } : null,
-      closedEvent: SALES_CLOSED_EVENTS[r.state] ?? null,
+      sourceClosed: SALES_CLOSED_EVENTS[r.state] ? { event: SALES_CLOSED_EVENTS[r.state], transition: closedBy.get(id) ?? (r.state === 'closed_success' ? 'close_success' : 'close_incomplete'), at: r.stateEnteredAt } : null,
       updatedAt: r.updatedAt,
     };
   });
