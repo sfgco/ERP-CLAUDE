@@ -31,7 +31,7 @@ import { withTransaction, type Id } from '../../db';
 import { csCustomerBase, csCustomerCards, csCustomersByPhone, csPhoneDigits, csSearchCustomers } from '../crm/service';
 import { OID, csAgents, csDepartmentId, csManagerUserIds, dayEnd, dayStart, eventsOf, logEvent, perm, isWide, userNames } from './access';
 import { addWorkingMinutes, deadlines, loadClock, workingMinutesBetween } from './clock';
-import { CsConversation, CsMessage } from './model';
+import { CsConversation, CsMessage, CsTransfer } from './model';
 import { CS_CONVERSATION_WORKFLOW } from './workflows';
 
 /**
@@ -403,10 +403,20 @@ export async function linkCustomer(req: AuthedRequest, id: string, customerId: s
   assertOpen(c);
   const customer = await csCustomerBase(customerId);
   if (!customer) throw badRequest('ملف العميل غير موجود', [{ path: 'customerId', message: 'اختر ملف العميل' }]);
+  // QA owner FLW-15 review [CS §6.6, §6.7]: the conversation's transfers made before the file was known join it too, so
+  // Operations' visits and weights on them reach the customer file and the inactivity rule. A transfer that already
+  // names a customer keeps it.
+  const orphans = await CsTransfer.find({ conversationId: c._id, deletedAt: null, customerId: null }).select('_id').lean();
   await withTransaction(async (session) => {
     await CsConversation.updateOne({ _id: c._id }, { $set: { customerId, ...takeIfFree(req, c) } }, { session });
     await logEvent(req, { recordType: 'conversation', recordId: c._id, type: 'customer_linked', to: `${customer.number} — ${customer.nameAr}` }, session);
     await recordAudit(actorFrom(req), { action: 'update', resource: RESOURCE, resourceId: id, before: { customerId: c.customerId ? String(c.customerId) : null }, after: { customerId } }, session);
+    for (const t of orphans) {
+      const upd = await CsTransfer.updateOne({ _id: t._id, customerId: null }, { $set: { customerId } }, { session });
+      if (upd.modifiedCount !== 1) continue;
+      await logEvent(req, { recordType: 'transfer', recordId: t._id, type: 'customer_linked', to: `${customer.number} — ${customer.nameAr}` }, session);
+      await recordAudit(actorFrom(req), { action: 'update', resource: 'cs.transfers', resourceId: String(t._id), before: { customerId: null }, after: { customerId, conversationId: id } }, session);
+    }
   });
   return getConversation(req, id);
 }
