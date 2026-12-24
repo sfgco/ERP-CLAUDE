@@ -3164,7 +3164,7 @@ The rulings below are the builder's on what the owner's request and the specs le
   | شهادة التعاون للعقد | المبيعات | `/sales/contracts/:id` › الشهادات | كان موجوداً (ملف HTML محفوظ) |
   | العقد الدوري (ملخص العقد وجدوله) | المبيعات | `/sales/contracts/:id` | أُضيف في infra-notes-pdf |
   | الطلب البيعي ومحاضر الفحص (التأجير، الإتلاف، السكراب، الرجيع) | المبيعات | `/sales/requests/:id` | ينتظر `sales-container-pricing` (نفس ملف الصفحة؛ `sales-discount-exec` دُمج) |
-  | مستندات العميل | المبيعات | `/sales/customers/:id` › «مستندات العميل» | لم يُبنَ بعد (`sales-discount-exec` دُمج؛ يُبنى مع البند ح) |
+  | مستندات العميل | المبيعات | `/sales/customers/:id` › «مستندات العميل» | قيد البناء على `sales-notes-pdf` (البند ح دُمج في `sales-notes-customer-codes`) |
   | تقارير المبيعات وتقرير أداء القسم | المبيعات | `/sales/reports` | كان موجوداً |
   | الفاتورة — النسخة الداخلية | المالية / المبيعات | `/finance/invoices/:id` و`/sales/invoices/:id` › «طباعة» | كان موجوداً |
   | كشف حساب العميل | المالية | `/finance/statement` › «طباعة الكشف» | كان موجوداً |
