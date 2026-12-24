@@ -8,7 +8,8 @@ import {
   type SalesServiceType,
 } from '@eayni/shared';
 import { cancelCode, issueAmendedCode, issueCode, liveCodeOf } from '../../core/coding';
-import { CodingClassification } from '../../core/coding/model';
+import { CodingClassification, DocumentCode } from '../../core/coding/model';
+import { viewsOf } from '../../core/coding/service';
 import type { Actor } from '../../core/http/context';
 import { badRequest } from '../../core/http/errors';
 import { SalesRequest } from './requests.model';
@@ -174,4 +175,82 @@ export async function cancelDocumentCode(
   if (!live) return null;
   await cancelCode({ code: live.code, documentType, documentId }, reason, actor, session);
   return live.code;
+}
+
+/** What «مستندات العميل» lists, by the Sales document the code belongs to. */
+export const CUSTOMER_CODE_KINDS = ['quote', 'contract', 'certificate'] as const;
+export type CustomerCodeKind = (typeof CUSTOMER_CODE_KINDS)[number];
+/** At most this many codes in the file, the newest first (a customer of many years keeps them all in «سجل الترميز»). */
+export const CUSTOMER_CODES_LIMIT = 200;
+
+/**
+ * «مستندات العميل» [DECISIONS §52 ح; POL-ADM-001 controls 5–7]: every official code the customer's documents had —
+ * the live one, a cancelled one with its reason, one superseded by «إصدار معدّل» with the code that replaced it — read
+ * from «سجل الترميز» and never copied. The caller passes only the documents he may see on their own lists (the quotes
+ * under his quote scope, the contracts and their certificates under his contract scope), so every row opens its page.
+ * Null when he may see neither list.
+ */
+export async function customerDocumentCodes(docs: {
+  quotes: { id: string; number: string }[] | null;
+  contracts: { id: string; number: string }[] | null;
+  certificates: { id: string; number: string; contractId: string }[] | null;
+}) {
+  if (docs.quotes === null && docs.contracts === null) return null;
+  const T = SALES_CODING_DOCUMENT_TYPES;
+  const byType: Record<
+    string,
+    { kind: CustomerCodeKind; rows: Map<string, { number: string; link: string }> }
+  > = {
+    [T.quote]: {
+      kind: 'quote',
+      rows: new Map(
+        (docs.quotes ?? []).map((q) => [q.id, { number: q.number, link: `/sales/quotes/${q.id}` }]),
+      ),
+    },
+    [T.contract]: {
+      kind: 'contract',
+      rows: new Map(
+        (docs.contracts ?? []).map((c) => [c.id, { number: c.number, link: `/sales/contracts/${c.id}` }]),
+      ),
+    },
+    [T.certificate]: {
+      kind: 'certificate',
+      rows: new Map(
+        (docs.certificates ?? []).map((c) => [
+          c.id,
+          { number: c.number, link: `/sales/contracts/${c.contractId}` },
+        ]),
+      ),
+    },
+  };
+  const or = Object.entries(byType)
+    .filter(([, v]) => v.rows.size)
+    .map(([documentType, v]) => ({ documentType, documentId: { $in: [...v.rows.keys()] } }));
+  if (!or.length) return [];
+  const rows = await DocumentCode.find({ $or: or })
+    .sort({ issuedAt: -1, code: -1 })
+    .limit(CUSTOMER_CODES_LIMIT)
+    .lean();
+  return (await viewsOf(rows)).map((v) => {
+    const own = byType[v.documentType]!;
+    const doc = own.rows.get(v.documentId)!;
+    return {
+      code: v.code,
+      kind: own.kind,
+      typeAr: v.typeAr,
+      classification: v.classification,
+      classificationAr: v.classificationAr,
+      documentId: v.documentId,
+      recordNumber: doc.number,
+      title: v.title,
+      link: doc.link,
+      issuedAt: v.issuedAt,
+      state: v.state,
+      stateAr: v.stateAr,
+      amendsCode: v.amendsCode,
+      amendedBy: v.amendedBy,
+      cancelledAt: v.cancelledAt,
+      cancelReason: v.cancelReason,
+    };
+  });
 }
