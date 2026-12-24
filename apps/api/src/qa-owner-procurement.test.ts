@@ -240,8 +240,21 @@ describe('QA owner FLW-4 — the department’s delegate reads every purchase re
     expect(await told('procurement.request.rejected', u.lama, prepared._id)).toBe(0);
     expect(await told('procurement.request.rejected', u.nasser, prepared._id)).toBe(0); // who took the step is not told
 
-    // Finance's decision on the request khalid raised himself: every delegate is told, and its link opens for each.
+    // turki answers Procurement's completion request on it, so he is among those who answered.
     expect((await inboxAct(t.talal, 'prc_request', a._id, { action: 'take' })).status).toBe(200);
+    expect(
+      (
+        await inboxAct(t.talal, 'prc_request', a._id, {
+          action: 'ask_department',
+          reason: 'أرفقوا المواصفات',
+        })
+      ).status,
+    ).toBe(200);
+    expect((await deptAct(t.turki, a._id, { action: 'answer', note: 'أُرفقت المواصفات' })).status).toBe(200);
+    // A second request turki prepared and khalid sent, still «جديد».
+    const later = (await api(t.turki).post('/procurement/requests', requestBody())).body as { _id: string };
+    expect((await deptAct(t.khalid, later._id, { action: 'send' })).status).toBe(200);
+    // Finance's decision on the request khalid raised himself: every delegate is told, and its link opens for each.
     await toFinance(fx, a._id);
     expect(
       (await api(t.aziz).post(`/finance/cases/prc_request/${a._id}/actions`, { action: 'finance_approve' }))
@@ -255,14 +268,20 @@ describe('QA owner FLW-4 — the department’s delegate reads every purchase re
       userId: u.omar._id,
     }).lean();
     expect(notice!.link).toBe(`/purchase-requests/${a._id}`);
-    for (const token of [t.turki, t.omar])
-      expect((await api(token).get(`/procurement/requests/${a._id}`)).body).toMatchObject({
-        state: 'approved',
-        finance: { decision: 'approved' },
-        departmentReader: true,
-      });
+    // turki answered it (his side as before); omar only reads it.
+    expect((await api(t.turki).get(`/procurement/requests/${a._id}`)).body).toMatchObject({
+      state: 'approved',
+      finance: { decision: 'approved' },
+      side: 'delegate',
+    });
+    expect((await api(t.omar).get(`/procurement/requests/${a._id}`)).body).toMatchObject({
+      state: 'approved',
+      finance: { decision: 'approved' },
+      departmentReader: true,
+    });
 
-    // khalid ends turki's delegation; the cancellation reaches the delegates of that moment only.
+    // khalid ends turki's delegation; the cancellation reaches the delegates of that moment only — not turki, though he
+    // answered this request (review note 3), nor on the refusal of the one he prepared: he opens neither any more.
     const row = await FinDelegate.findOne({ userId: u.turki._id, revokedAt: null }).lean();
     expect((await api(t.khalid).del(`/finance/delegates/${row!._id}`)).status).toBe(200);
     expect(
@@ -281,5 +300,105 @@ describe('QA owner FLW-4 — the department’s delegate reads every purchase re
       state: 'cancelled',
       departmentReader: true,
     });
+    expect(
+      (
+        await inboxAct(t.nasser, 'prc_request', later._id, {
+          action: 'procurement_reject',
+          reason: 'غير متوفر',
+        })
+      ).status,
+    ).toBe(200);
+    for (const p of [u.omar, u.khalid])
+      expect(await told('procurement.request.rejected', p, later._id)).toBe(1);
+    expect(await told('procurement.request.rejected', u.turki, later._id)).toBe(0);
+    expect((await api(t.turki).get(`/procurement/requests/${later._id}`)).status).toBe(404);
+  });
+
+  it('FLW-4 review: Procurement’s own events — the buyer and his change, «ملاحظات المشتريات», quotes, the recommendation, its words to Finance — never reach the department’s log; Procurement and Finance keep theirs', async () => {
+    const fx = await prcSetup();
+    const { t } = fx;
+    const a = await khalidSends(fx);
+    expect(
+      (await inboxAct(t.talal, 'prc_request', a._id, { action: 'take', note: 'كلمة الاستلام الداخلية' }))
+        .status,
+    ).toBe(200);
+    const file = `/procurement/inbox/prc_request/${a._id}`;
+    expect(
+      (
+        await api(t.nasser).patch(file, {
+          buyerUserId: String(fx.u.salem._id),
+          reason: 'سبب الإسناد الداخلي',
+        })
+      ).status,
+    ).toBe(200);
+    expect((await api(t.salem).patch(file, { notes: 'ملاحظة المشتريات الداخلية' })).status).toBe(200);
+    const q = await api(t.salem).post(`${file}/quotes`, {
+      supplier: { partyId: String(fx.p.paper._id) },
+      netHalalas: 100_000,
+      vatRateBp: 1500,
+      vatHalalas: 15_000,
+      totalHalalas: 115_000,
+      deliveryDays: 7,
+      validUntil: day(30),
+      attachmentId: await upload(t.salem),
+    });
+    expect(q.status, JSON.stringify(q.body)).toBe(201);
+    expect(
+      (
+        await api(t.salem).post(`${file}/recommendation`, {
+          quoteId: q.body.quotes[0]._id,
+          reason: 'سبب التوصية الداخلي',
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await inboxAct(t.nasser, 'prc_request', a._id, {
+          action: 'send_to_finance',
+          values: { notes: 'ملاحظة المشتريات للمالية' },
+        })
+      ).status,
+    ).toBe(200);
+    const secrets = [
+      'كلمة الاستلام الداخلية',
+      'سبب الإسناد الداخلي',
+      'ملاحظة المشتريات الداخلية',
+      'سبب التوصية الداخلي',
+      'ملاحظة المشتريات للمالية',
+    ];
+
+    // The manager and the delegate: the request's own steps only, without Procurement's words.
+    for (const token of [t.khalid, t.turki]) {
+      const view = (await api(token).get(`/procurement/requests/${a._id}`)).body;
+      expect(view.log.map((e: { type: string }) => e.type)).toEqual([
+        'created',
+        'send',
+        'take',
+        'send_to_finance',
+      ]);
+      const text = JSON.stringify(view);
+      for (const words of secrets) expect(text, words).not.toContain(words);
+    }
+    // Procurement's file keeps every event, and Finance still reads what Procurement wrote to it.
+    const prcFile = (await api(t.talal).get(file)).body;
+    expect(prcFile.events.map((e: { type: string }) => e.type)).toEqual(
+      expect.arrayContaining(['assigned', 'reassigned', 'notes', 'quote_added', 'recommended']),
+    );
+    expect(JSON.stringify(prcFile.source.log)).toContain('ملاحظة المشتريات الداخلية');
+    expect(JSON.stringify((await api(t.shahad).get(`/finance/cases/prc_request/${a._id}`)).body)).toContain(
+      'ملاحظة المشتريات للمالية',
+    );
+  });
+
+  it('FLW-4 review («مؤقت حتى اعتماد المالك»): the reading delegate may comment on the request — a discussion, not an edit; another department may not', async () => {
+    const fx = await prcSetup();
+    const { t } = fx;
+    await name(fx, 'hind', 'lama');
+    const a = await khalidSends(fx);
+    const comment = (token: string) =>
+      api(token).post('/comments', { recordType: 'prc_request', recordId: a._id, body: 'متى يصل الطلب؟' });
+    expect((await comment(t.turki)).status).toBe(201);
+    expect((await comment(t.lama)).status).toBe(403);
+    expect((await PrcRequest.findById(a._id).lean())!.state).toBe('new');
   });
 });

@@ -226,6 +226,28 @@ function cardOf(ctx: Ctx, d: Doc) {
   };
 }
 
+/**
+ * «سجل الطلب» as the department side reads it [PRC §9; DECISIONS §50 FLW-4, its review]: the request's own steps, its
+ * completion requests, Finance's decision and the order's life (as its page shows them) — never Procurement's file: its
+ * buyer and the reasons for a change, «ملاحظات المشتريات», its files, quotes, RFQs and recommendation, the supplier's
+ * invoices and evaluation. A list of what is shown, so a new Procurement event stays Procurement's until named here.
+ * Procurement's own words on taking the request and on handing it to Finance stay Procurement's and Finance's.
+ */
+const DEPARTMENT_LOG = new Set([
+  'created', 'updated', 'deleted', 'send', 'take', 'ask_department', 'answer', 'procurement_reject', 'withdraw',
+  'send_to_finance', 'resubmit', 'finance_return', 'finance_approve', 'finance_reject', 'cancel',
+  'issue_order', 'start_supply', 'receive_partial', 'receive_full',
+  'order_issued', 'order_amended', 'order_sent', 'order_cancelled', 'supply_started', 'supply_state', 'receipt_recorded', 'return_recorded', 'receipt_confirmed',
+]);
+const PROCUREMENT_WORDS = new Set(['take', 'send_to_finance', 'resubmit']);
+/** Procurement (and the executive) once sent, Finance once it reached Finance: they read the whole log, as before. */
+const readsWholeLog = (r: PrcReach, d: Doc) => (r.reader && d.state !== 'draft') || ((r.financeStaff || r.financeManager) && !!d.finance?.sentAt);
+async function logFor(r: PrcReach, d: Doc) {
+  const all = await prcEventsOf('prc_request', d._id);
+  if (readsWholeLog(r, d)) return all;
+  return all.filter((e) => DEPARTMENT_LOG.has(e.type)).map((e) => (PROCUREMENT_WORDS.has(e.type) ? { ...e, note: '' } : e));
+}
+
 async function fullOf(ctx: Ctx, r: PrcReach, d: Doc) {
   const s = side(r, d);
   const rel = relationsFor(r, d);
@@ -267,7 +289,7 @@ async function fullOf(ctx: Ctx, r: PrcReach, d: Doc) {
     missing: d.state === 'draft' ? await missingForSend(d) : [],
     actions,
     can: { edit: editable, delete: d.state === 'draft' && (s === 'manager' || String(d.requesterUserId) === r.userId) },
-    log: await prcEventsOf('prc_request', d._id),
+    log: await logFor(r, d),
   };
 }
 
@@ -464,14 +486,15 @@ async function move(
 
 const by = (req: AuthedRequest, now: Date) => ({ byUserId: req.auth.user._id, byName: req.auth.user.displayNameAr, at: now });
 /**
- * The department side told of a step: who raised or sent the request, the delegates who answered it, the department's
- * managers and every delegate the manager names at the moment of the step — the people who may open it. FLW-2 [PRC §9;
- * DECISIONS §31 Q2] told every delegate only of Procurement's completion request, while the others answered them 404;
- * FLW-4 [DECISIONS §50] lets every delegate read the department's sent requests, so Finance's decision, a refusal and a
- * cancellation reach them all, once each.
+ * The department side told of a step: the department's managers and every delegate the manager names at the moment of
+ * the step — the people who may open it. FLW-2 [PRC §9; DECISIONS §31 Q2] told every delegate only of Procurement's
+ * completion request, while the others answered them 404; FLW-4 [DECISIONS §50] lets every delegate read the
+ * department's requests, so Finance's decision, a refusal and a cancellation reach them all, once each. Who raised, sent
+ * or answered it is one of them while he is still a manager or a delegate; once his delegation ended he no longer opens
+ * it, and he is not told (its review).
  */
 async function departmentSide(d: Doc): Promise<string[]> {
-  return [...new Set([String(d.requesterUserId), ...(d.sentByUserId ? [String(d.sentByUserId)] : []), ...(d.answeredByUserIds ?? []).map(String), ...(await departmentSideUserIds(d.departmentId))])];
+  return departmentSideUserIds(d.departmentId);
 }
 async function buyerOrProcurement(d: Doc): Promise<string[]> {
   const c = await PrcCase.findOne({ sourceType: 'prc_request', sourceId: d._id }).select('buyerUserId').lean();
