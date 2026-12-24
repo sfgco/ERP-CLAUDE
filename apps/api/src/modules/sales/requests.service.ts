@@ -5,6 +5,7 @@ import {
   DETAILS_SCHEMAS,
   FINAL_STATES,
   FINANCE_OPTION_TYPES,
+  isOpsStageState,
   REQUEST_HOLDER_AR,
   OPS_MATERIAL_NONE,
   REQUEST_ROUTE_QUESTIONS,
@@ -291,12 +292,22 @@ function assertRouteAnswers(type: SalesServiceType, input: { needsProcurement?: 
  * closes, so the option stays true to the route. While Finance holds it, or after it approved, every structural edit is
  * already refused (`EDIT_LOCKED`); «إعادة إلى المبيعات للتعديل» clears the decision, and the manager may take the
  * option off from there.
+ * Once the contract was referred to Operations — at Operations' stage, or back with Sales from it («مكتمل», «ملغي»,
+ * «مرفوض») — the option changes no more, either way (review note 1): «إعادة الإحالة إلى التشغيل» would otherwise take
+ * it to Operations past a Finance step chosen after the referral. A request taken back by «إعادة إلى المبيعات
+ * للتعديل» leaves those states, and its option is open again.
  */
 function assertFinanceOptionChange(
-  r: Pick<SalesRequestDoc, 'needsFinanceApproval' | 'finance'>,
+  r: Pick<SalesRequestDoc, 'needsFinanceApproval' | 'finance' | 'state'>,
   rel: string[],
   input: { needsFinanceApproval?: unknown },
 ) {
+  if (input.needsFinanceApproval === undefined) return;
+  const changes = (input.needsFinanceApproval === true) !== (r.needsFinanceApproval === true);
+  if (changes && isOpsStageState(r.state))
+    throw conflict('أُحيل الطلب إلى التشغيل؛ لا يتغير «تحويل للمالية» بعد الإحالة', {
+      code: 'finance_option_after_operations',
+    });
   if (input.needsFinanceApproval !== false || r.needsFinanceApproval !== true) return;
   if (!rel.includes('sales_manager'))
     throw forbidden('إلغاء «تحويل للمالية» بعد تسجيل الطلب من صلاحيات مدير المبيعات');
@@ -524,8 +535,17 @@ export async function updateRequest(req: AuthedRequest, id: string, input: Recor
   await withTransaction(async (session) => {
     const files = [...((input.attachmentIds as string[]) ?? []), ...((input.photoIds as string[]) ?? [])];
     if (files.length) await claimAttachments(files, 'sales_request', id, req.auth.user._id, session);
+    // FLW-1b review note 2: a change of «تحويل للمالية» is written only over the value it was decided on, so two edits
+    // at once (the rep turning it on, the manager taking it off) do not overwrite each other unseen.
     const written = await SalesRequest.updateOne(
-      { _id: id, state: r.state, deletedAt: null },
+      {
+        _id: id,
+        state: r.state,
+        deletedAt: null,
+        ...(input.needsFinanceApproval !== undefined
+          ? { needsFinanceApproval: r.needsFinanceApproval === true ? true : { $ne: true } }
+          : {}),
+      },
       { $set: set },
       { session },
     );

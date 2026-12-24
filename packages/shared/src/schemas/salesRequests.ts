@@ -135,6 +135,22 @@ export const REQUEST_ROUTE_QUESTIONS: Record<
  */
 export const FINANCE_OPTION_TYPES: readonly SalesServiceType[] = ['sortingContract', 'cleaningContract'];
 /**
+ * The states of Operations' stage of a Sales request (OPS §2.1), held by Operations or back with Sales after it
+ * («مكتمل», «ملغي», «مرفوض»). Once a contract is in one of them its referral is done: «تحويل للمالية» no longer
+ * changes (FLW-1b review), so «إعادة الإحالة إلى التشغيل» never reaches Operations past a Finance step chosen too late.
+ */
+export const OPS_STAGE_STATES = [
+  'ops_new',
+  'ops_review',
+  'ops_scheduled',
+  'ops_in_progress',
+  'ops_completed',
+  'ops_postponed',
+  'ops_cancelled',
+  'ops_rejected',
+] as const;
+export const isOpsStageState = (state: string) => (OPS_STAGE_STATES as readonly string[]).includes(state);
+/**
  * «مسار الطلب» as the request's page shows it: the departments outside Sales the request passes, in order — the ones
  * it already passed (`done`), the one holding it now (`current`) and the ones still ahead (`next`). Computed when read
  * from the type's workflow, the two answers and the request's own log; nothing of it is stored (DECISIONS §42 Q16).

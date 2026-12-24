@@ -6,7 +6,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FINANCE_OPTION_TYPES, SALES_SERVICE_TYPES, type RequestRoute } from '@eayni/shared';
+import {
+  FINANCE_OPTION_TYPES,
+  OPS_STAGE_STATES,
+  SALES_SERVICE_TYPES,
+  type RequestRoute,
+} from '@eayni/shared';
 import '../i18n';
 import ar from '../locales/ar/common.json';
 import { PreferencesProvider } from '@/lib/preferences';
@@ -84,6 +89,7 @@ describe('FLW-1b — «تحويل للمالية» on the new request’s form',
 describe('FLW-1b — «تحويل للمالية» on the request’s page, as the API lets the reader change it', () => {
   const contract = {
     type: 'sortingContract',
+    state: 'contracting',
     canEdit: true,
     holder: 'sales',
     relations: ['owner'],
@@ -127,6 +133,29 @@ describe('FLW-1b — «تحويل للمالية» on the request’s page, as t
     expect(render(h(FinanceOption, { checked: true, mode: 'read', note: 'financeDecided' }))).toContain(
       route.financeOption.financeDecided,
     );
+  });
+
+  it('review note 1: once referred to Operations it changes no more — at Operations’ stage or back with Sales from it', () => {
+    for (const state of OPS_STAGE_STATES)
+      for (const who of [contract, manager])
+        for (const needsFinanceApproval of [true, false])
+          expect(
+            financeOptionMode({ ...who, state, needsFinanceApproval }),
+            `${state} ${who.relations[0]} ${needsFinanceApproval}`,
+          ).toEqual({ mode: 'read', note: 'afterOperations' });
+    // «مكتمل», «ملغي» and «مرفوض» are Sales' again — the list holds them, as the API's does.
+    expect(OPS_STAGE_STATES).toEqual(
+      expect.arrayContaining(['ops_completed', 'ops_cancelled', 'ops_rejected']),
+    );
+    // Taken back by «إعادة إلى المبيعات للتعديل», it is open again.
+    expect(
+      financeOptionMode({ ...contract, state: 'customer_approved', needsFinanceApproval: false }),
+    ).toEqual({
+      mode: 'edit',
+    });
+    const html = render(h(FinanceOption, { checked: false, mode: 'read', note: 'afterOperations' }));
+    expect(checkbox(html)).toBeUndefined();
+    expect(html).toContain(route.financeOption.afterOperations);
   });
 
   it('other services have no such option on their page', () => {

@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { FINANCE_OPTION_TYPES } from '@eayni/shared';
+import { FINANCE_OPTION_TYPES, isOpsStageState } from '@eayni/shared';
 import { cx } from '@/shared/ui';
 import { TAP_ROW } from '../_mobile';
 
@@ -7,15 +7,17 @@ import { TAP_ROW } from '../_mobile';
 export const hasFinanceOption = (type: string) => (FINANCE_OPTION_TYPES as readonly string[]).includes(type);
 
 export type FinanceOptionMode = 'none' | 'edit' | 'read';
-export type FinanceOptionNote = 'managerOnly' | 'financeDecided';
+export type FinanceOptionNote = 'managerOnly' | 'financeDecided' | 'afterOperations';
 
 /**
  * What the request's page lets this reader do with «تحويل للمالية» [SAL §5.2, §5.3; DECISIONS §50 FLW-1b] — the API's
  * rule, the page only hides what it refuses: edited while Sales holds the request and before Finance approved it, as
- * the other answers are; once on, only the Sales manager takes it off, and not after Finance acted on it.
+ * the other answers are; once on, only the Sales manager takes it off, and not after Finance acted on it; and once the
+ * contract was referred to Operations (its stage, or back from it) it changes no more.
  */
 export function financeOptionMode(r: {
   type: string;
+  state: string;
   needsFinanceApproval?: boolean;
   canEdit: boolean;
   holder: string;
@@ -23,6 +25,7 @@ export function financeOptionMode(r: {
   relations: string[];
 }): { mode: FinanceOptionMode; note?: FinanceOptionNote } {
   if (!hasFinanceOption(r.type)) return { mode: 'none' };
+  if (isOpsStageState(r.state)) return { mode: 'read', note: 'afterOperations' };
   if (!(r.canEdit && r.holder === 'sales' && r.finance?.decision !== 'approved')) return { mode: 'read' };
   if (r.needsFinanceApproval) {
     if (!r.relations.includes('sales_manager')) return { mode: 'read', note: 'managerOnly' };
