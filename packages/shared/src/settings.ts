@@ -390,6 +390,16 @@ export const SETTING_DEFINITIONS = {
     schema: z.array(z.string()),
     default: ['hr', 'executive'], // DECISIONS §10
   }),
+  'news.toastSeconds': def({
+    key: 'news.toastSeconds',
+    labelAr: 'مدة ظهور تنبيه الخبر الجديد أعلى الصفحة (ثوانٍ)',
+    // [EP §12.3.5, §15.9; DECISIONS §52 ب]: the employee already inside the site when an item is published for him.
+    descriptionAr:
+      'يظهر التنبيه للموظف الموجود داخل الموقع عند نشر خبر موجّه له، ويختفي بعد هذه المدة أو عند إغلاقه، ويبقى الخبر في صفحة الأخبار',
+    group: 'general',
+    schema: z.number().int().min(5).max(600),
+    default: 60, // the owner's value «تختفي بعد دقيقة» [DECISIONS §52 ب]
+  }),
   'tickets.hiddenTargets': def({
     key: 'tickets.hiddenTargets',
     labelAr: 'أقسام لا تُرفع إليها تذاكر (المالية تُفتح بنموذج «طلب مالي جديد»، والمشتريات بنموذج «طلب شراء جديد»)',
