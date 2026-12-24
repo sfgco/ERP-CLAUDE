@@ -32,9 +32,12 @@ import { QuoteLinesTable } from './pricing/QuoteLinesTable';
 import { DiscountReasonField } from './pricing/DiscountApprovalBlock';
 import { needsDiscountReason } from './pricing/_discount';
 import { TAP_BLOCK } from './_mobile';
+import { CustomerCodesCard, type CustomerCode } from './CustomerCodes';
 
 type Billing = { at: string; byName: string; note: string } | null;
 export interface CustomerDocs {
+  /** «مستندات العميل» (DECISIONS §52 ح): the codes of the documents the caller may see; null: neither list. */
+  codes: CustomerCode[] | null;
   contractState: string | null;
   contracts:
     | {
@@ -150,6 +153,9 @@ export function CustomerDocumentsTab({ customerId }: { customerId: string }) {
   );
   return (
     <div className="grid gap-3 lg:grid-cols-2">
+      <div className="lg:col-span-2">
+        <CustomerCodesCard codes={d.codes ?? null} />
+      </div>
       {section(t('sales.customers.docs.contracts'), d.contracts, (rows) =>
         rows.map((c) => (
           <li key={c._id} className="flex flex-wrap items-center justify-between gap-2 py-2">
