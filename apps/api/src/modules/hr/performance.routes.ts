@@ -277,15 +277,15 @@ performanceRouter.get(
 /**
  * «مؤشرات الموارد البشرية» [HR §3.7, §3.4; DECISIONS §52 ي]: the period's attendance, requests, actions and trainings,
  * read now from HR's records and never stored on the appraisal. Read only — there is no write route for the section.
- * HR, the direct manager by the org chart and the employee (once approved) read it; anyone else gets 404.
+ * The appraisal's own visibility comes first (a narrowed HR scope gets 404 here too); then HR, the appraisal's manager or
+ * the direct manager by the org chart, and the employee (once approved) read it; anyone else gets 404.
  */
 performanceRouter.get(
   '/appraisals/:id/hr-indicators',
   requireAuth(),
   authorize('hr.appraisals', 'view'),
   asyncHandler(async (req: AuthedRequest, res) => {
-    const a = await Appraisal.findById(req.params.id);
-    if (!a) throw notFound('التقييم غير موجود');
+    const a = await visibleAppraisal(req, req.params.id);
     const reader = await indicatorReaderOf(req.auth.user, a);
     if (!reader) throw notFound('التقييم غير موجود');
     const cycle = await AppraisalCycle.findById(a.cycleId).select('from to').lean();

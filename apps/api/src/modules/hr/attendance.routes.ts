@@ -205,7 +205,8 @@ attendanceRouter.get(
     const today = riyadhDate(new Date());
     const from = q.from ?? monthRange(today).from;
     const to = q.to ?? today;
-    await att.ensureDaysComputed([e._id], from, to);
+    // One employee's days: the appraisal's «مؤشرات الموارد البشرية» link opens his own over the period (DECISIONS §52 ي).
+    await att.ensureDaysComputed([e._id], from, to, new Date(), att.MAX_EMPLOYEE_DAYS_WINDOW);
     const items = await AttendanceDay.find(att.daysQuery({ employeeIds: [e._id], from, to, status: q.status, exceptionsOnly: q.exceptionsOnly }))
       .sort({ day: -1 })
       .lean();

@@ -10,7 +10,8 @@ import { TAP } from './_ui';
 /**
  * «مؤشرات الموارد البشرية» on the appraisal [HR §3.7, §3.4; DECISIONS §52 ي]: HR's own figures for the period, read by
  * the API from HR's records at view time. Read only for everyone — there is nothing to edit here. Each figure opens the
- * records behind it only when the API gave a link (the reader may see them).
+ * records behind it only when the API gave a link (the reader may see them). A reader who may not see the employee's
+ * attendance gets none of its figures from the API, and the card says so.
  */
 export function HrIndicatorsCard({ appraisalId }: { appraisalId: string }) {
   const { t } = useTranslation();
@@ -42,12 +43,20 @@ export function HrIndicatorsCard({ appraisalId }: { appraisalId: string }) {
       ) : (
         <div className="space-y-3 text-sm">
           <p className="text-xs text-slate-500">
-            {t('performance.hrIndicators.hint', {
-              from: formatDate(q.data.period.from),
-              to: formatDate(q.data.period.to),
-              days: q.data.attendanceDays,
-            })}
+            {q.data.attendanceShown
+              ? t('performance.hrIndicators.hint', {
+                  from: formatDate(q.data.period.from),
+                  to: formatDate(q.data.period.to),
+                  days: q.data.attendanceDays ?? 0,
+                })
+              : t('performance.hrIndicators.hintNoAttendance', {
+                  from: formatDate(q.data.period.from),
+                  to: formatDate(q.data.period.to),
+                })}
           </p>
+          {!q.data.attendanceShown && (
+            <p className="text-xs text-slate-600">{t('performance.hrIndicators.attendanceHidden')}</p>
+          )}
           <ul className="grid gap-2 sm:grid-cols-2">
             {q.data.indicators.map((i) => (
               <li key={i.key} className="min-w-0 rounded-lg border border-slate-100 bg-slate-50 p-2">

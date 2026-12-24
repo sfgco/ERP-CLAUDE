@@ -417,11 +417,21 @@ export interface AppraisalHrIndicator {
 export interface AppraisalHrIndicators {
   appraisalId: string;
   period: { from: string; to: string };
-  /** Who reads: HR, the direct manager by the org chart, or the employee himself once the appraisal is approved. */
+  /**
+   * Who reads: HR, the direct manager (the appraisal's manager or the current one by the org chart), or the employee
+   * himself once the appraisal is approved.
+   */
   reader: 'hr' | 'direct_manager' | 'subject';
+  /** Only the figures this reader may see: no attendance figure for a reader who may not see the attendance. */
   indicators: AppraisalHrIndicator[];
-  /** Computed attendance days found in the period (the nightly computation writes them). */
-  attendanceDays: number;
+  /**
+   * False when the reader may not see this employee's attendance (Governance — GOV-r ب; a former manager after a change):
+   * the attendance figures and the correction requests are left out, and the score counts only what is shown.
+   */
+  attendanceShown: boolean;
+  /** Computed attendance days of the period; absent when the attendance is not shown. */
+  attendanceDays?: number;
+  /** The weights the shown score uses: those of the figures shown. */
   weights: AppraisalHrWeights;
   score: { scoreBp: number; lines: AppraisalHrScoreLine[] } | null;
   /** The setting is still «مؤقت حتى اعتماد المالك». */
