@@ -35,6 +35,7 @@ import { sar } from '../../hr/_data';
 import { useCustomer, useSalesTeam } from '../_data';
 import { DiscussionPanel } from '../../discussions/DiscussionsPage';
 import { RouteStrip } from './RouteStrip';
+import { FinanceOption, financeOptionMode } from './FinanceOption';
 import {
   SERVICE_FIELDS,
   SINGLE_FILE_KEYS,
@@ -695,6 +696,8 @@ function RoutePanel({ r, onSaved }: { r: RequestDetail; onSaved: () => void }) {
     onError: (e) => toast(errorMessage(e), 'error'),
   });
   const editable = r.canEdit && r.holder === 'sales' && r.finance?.decision !== 'approved';
+  // FLW-1b: «تحويل للمالية» of a sorting or cleaning contract, as the API lets this reader change it.
+  const finance = financeOptionMode(r);
   const question = (
     key: 'needsProcurement' | 'needsOperations',
     mode: 'ask' | 'always' | 'inherent' | 'none',
@@ -742,6 +745,13 @@ function RoutePanel({ r, onSaved }: { r: RequestDetail; onSaved: () => void }) {
             t('sales.requests.route.inherentOperations'),
           )}
         </div>
+        <FinanceOption
+          checked={r.needsFinanceApproval === true}
+          mode={finance.mode}
+          note={finance.note}
+          disabled={save.isPending}
+          onChange={(v) => save.mutate({ needsFinanceApproval: v })}
+        />
         <p className="text-xs text-slate-500">{t('sales.requests.route.hint')}</p>
       </div>
     </Card>
