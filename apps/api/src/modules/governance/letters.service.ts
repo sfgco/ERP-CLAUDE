@@ -120,7 +120,7 @@ async function writersOf(l: Letter): Promise<Set<string>> {
  */
 async function reviewersOf(writers: Set<string>): Promise<string[]> {
   const dept = await Department.findOne({ code: GOV_DEPARTMENT_CODE, deletedAt: null }).select('_id').lean();
-  const or: FilterQuery<unknown>[] = [{ 'roles.role': { $in: ['gov_staff', 'gov_manager'] } }];
+  const or: QueryFilter<unknown>[] = [{ 'roles.role': { $in: ['gov_staff', 'gov_manager'] } }];
   if (dept)
     or.push(
       { departmentId: dept._id },
