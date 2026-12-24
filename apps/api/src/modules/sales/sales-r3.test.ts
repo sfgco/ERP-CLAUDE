@@ -40,13 +40,51 @@ describe('Sales R3 — «مسار الطلب» and its two answers [SAL §6.1; D
     expect(plan('containerSale', { needsProcurement: true, needsOperations: false })).toBe(
       'procurement:next finance:next procurement:next',
     );
-    expect(plan('sortingContract', { needsProcurement: false, needsOperations: false })).toBe('finance:next');
-    expect(plan('sortingContract', { needsProcurement: false, needsOperations: true })).toBe(
-      'finance:next ops:next',
-    );
+    // FLW-1b [DECISIONS §50]: a contract passes Finance when «تحويل للمالية» is chosen, or through Procurement's purchase.
+    expect(
+      plan('sortingContract', {
+        needsProcurement: false,
+        needsFinanceApproval: true,
+        needsOperations: false,
+      }),
+    ).toBe('finance:next');
+    expect(
+      plan('sortingContract', { needsProcurement: false, needsFinanceApproval: true, needsOperations: true }),
+    ).toBe('finance:next ops:next');
+    expect(plan('sortingContract', { needsProcurement: false, needsOperations: false })).toBe('');
+    expect(
+      plan('sortingContract', {
+        needsProcurement: false,
+        needsFinanceApproval: false,
+        needsOperations: true,
+      }),
+    ).toBe('ops:next');
     expect(plan('cleaningContract', { needsProcurement: true, needsOperations: true })).toBe(
       'procurement:next finance:next ops:next',
     );
+    expect(
+      plan('cleaningContract', { needsProcurement: true, needsFinanceApproval: true, needsOperations: true }),
+    ).toBe('procurement:next finance:next ops:next');
+    // Chosen and approved, Finance is behind; a return to Sales cleared the approval, so it is ahead again (FLW-1).
+    expect(
+      plan(
+        'sortingContract',
+        {
+          state: 'contracting',
+          needsFinanceApproval: true,
+          needsOperations: true,
+          finance: { decision: 'approved' },
+        },
+        ['sales', 'finance', 'sales'],
+      ),
+    ).toBe('finance:done ops:next');
+    expect(
+      plan('sortingContract', { state: 'contracting', needsFinanceApproval: true, needsOperations: true }, [
+        'sales',
+        'finance',
+        'sales',
+      ]),
+    ).toBe('finance:next ops:next');
     // Rental goes straight to Operations; destruction passes Operations' estimate first; asset return stays in Sales.
     expect(plan('containerRental', { needsOperations: true })).toBe('ops:next');
     expect(plan('destruction', { needsOperations: true })).toBe('ops:next finance:next ops:next');
@@ -109,6 +147,7 @@ describe('Sales R3 — «مسار الطلب» and its two answers [SAL §6.1; D
       customerId,
       details: {},
       needsProcurement: false,
+      needsFinanceApproval: true,
       needsOperations: false,
     });
     expect(sorting.status, JSON.stringify(sorting.body)).toBe(201);
