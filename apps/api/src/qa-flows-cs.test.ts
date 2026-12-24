@@ -1053,26 +1053,24 @@ describe('QA-f scenario 5 — a Sustainability initiative executed by Operations
         })
       ).status,
     ).toBe(400);
+    // QA owner FLW-13 (DECISIONS §50, `qa-owner-ops.test.ts`): the visit went with the initiative — it is not started and
+    // takes no weights.
     expect(
       (await api(t.fahad).post(`/ops/visits/${v._id}/actions`, { action: 'start', location: here })).status,
-    ).toBe(200);
+    ).toBe(400);
     const w = await api(t.fahad).post(`/ops/visits/${v._id}/weights`, { receivedAt: today(), lines });
     expect(w.status).toBe(400);
-    expect(w.body.error.message).toContain('الطلب مغلق');
+    expect(w.body.error.message).toContain('الزيارة ملغاة');
     expect((await api(t.reem).get(`/sustainability/initiatives/${ini.id}`)).body).toMatchObject({
       state: 'cancelled',
       receivedKg: 0,
     });
     expect((await api(t.reem).get('/sustainability/receipts')).body.totalKg).toBe(0);
-    // The visit is closed as not done, with its reason.
-    expect(
-      (
-        await api(t.fahad).post(`/ops/visits/${v._id}/actions`, {
-          action: 'not_done',
-          reason: 'أُلغيت المبادرة',
-        })
-      ).body.stateAr,
-    ).toBe('لم تتم');
+    // The visit is cancelled with the initiative's reason, not left for the employee to close.
+    expect((await api(t.fahad).get(`/ops/visits/${v._id}`)).body).toMatchObject({
+      stateAr: 'ملغاة',
+      reason: expect.stringContaining('ألغت الجهة المبادرة'),
+    });
 
     // The same for a Customer Service transfer withdrawn after its visit started; a resend of the weights recorded before
     // the withdrawal is answered as a resend (no second row, no refusal), new weights are refused.

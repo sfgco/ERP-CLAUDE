@@ -2,6 +2,8 @@ import type { ClientSession } from 'mongoose';
 import type { OpsActionDescriptor, OpsPhase, OpsSourceType } from '@eayni/shared';
 import type { AuthedRequest } from '../../core/http/context';
 import { canAccessRecord, hasRecordAccess } from '../../core/access/registry';
+import { getWorkflow } from '../../core/workflow/engine';
+import { StageLog } from '../../core/workflow/model';
 
 /**
  * OPS-s — a source's visits [SUS §6.2, §9; OPS §2.4; DECISIONS §43 Q21–Q23]: the sources whose readers read the visits of
@@ -82,6 +84,26 @@ export interface OpsSourceDetail {
   extra: Record<string, unknown>;
 }
 
+/**
+ * QA owner FLW-13 [OPS §2.1, §2.4; DECISIONS §50 «قرارات المالك 2026-12-24»]: the source's own step that closed the request
+ * for Operations — its Arabic name in the source's workflow, the reason given with it and when — read from the platform's
+ * stage log, which every source writes through `applyTransition`.
+ */
+export interface OpsSourceClosure {
+  code: string;
+  labelAr: string;
+  reason: string;
+  at: Date;
+}
+/** The last step of the record's workflow that brought it into `state`, named as the workflow names it; null when none. */
+export async function closingStepOf(recordType: string, recordId: string, state: string, workflowType: string): Promise<OpsSourceClosure | null> {
+  const s = await StageLog.findOne({ recordType, recordId, toState: state }).sort({ at: -1, _id: -1 }).lean();
+  if (!s) return null;
+  const def = await getWorkflow(workflowType).catch(() => null);
+  const labelAr = def?.transitions.find((t) => t.code === s.transition)?.labelAr ?? def?.states[state]?.labelAr ?? '';
+  return { code: s.transition, labelAr, reason: (s.reason ?? '').trim(), at: s.at };
+}
+
 export interface OpsSourcePort {
   sourceType: OpsSourceType;
   /** Rows changed at or after `since` (or the given ids), that ever reached Operations. */
@@ -100,4 +122,6 @@ export interface OpsSourcePort {
   updateTask?(req: AuthedRequest, id: string, taskId: string, input: Record<string, unknown>): Promise<void>;
   /** Optional: assign the source's own assignee (Customer Service transfers carry theirs). */
   assign?(req: AuthedRequest, id: string, userId: string, session?: ClientSession): Promise<void>;
+  /** Optional: the source's step that closed the request for Operations, with its reason (QA owner FLW-13). */
+  closedBy?(id: string): Promise<OpsSourceClosure | null>;
 }

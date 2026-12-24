@@ -31,6 +31,7 @@ import type { OpsSourceRow } from './ports';
 import { PORTS } from './sources';
 import { listMaterials } from './weights/materials';
 import { noticeFinance } from './finance.service';
+import { cancelVisitsOfClosedSource, type SourceClosedCause } from './sourceClosed';
 import { customerKindsOf } from '../crm/service';
 
 /**
@@ -56,7 +57,7 @@ async function scheduleDueFor(row: OpsSourceRow, holidays: Set<string>, days: nu
   return days ? addBusinessDays(row.referredAt, days, holidays) : null;
 }
 
-export async function upsertRows(rows: OpsSourceRow[]): Promise<void> {
+export async function upsertRows(rows: OpsSourceRow[], opts: { cause?: SourceClosedCause } = {}): Promise<void> {
   if (!rows.length) return;
   const [holidays, days] = await Promise.all([loadHolidaySet(), getSetting('ops.scheduleWithinBusinessDays') as Promise<number | null>]);
   for (const row of rows) {
@@ -98,6 +99,9 @@ export async function upsertRows(rows: OpsSourceRow[]): Promise<void> {
       const job = await OpsJob.findOne({ sourceType: row.sourceType, sourceId: row.sourceId }).select('_id').lean();
       if (job) await noticeFinance(job._id);
     }
+    // QA owner FLW-13 [OPS §2.1, §2.4; DECISIONS §50]: a request closed for Operations takes its open visits with it —
+    // asked on every read of a closed row, so a step that failed is taken on the next read and a repeat finds none.
+    if (row.phase === 'closed') await cancelVisitsOfClosedSource(row, opts.cause);
   }
 }
 
@@ -125,8 +129,9 @@ export async function rebuildJobs(): Promise<number> {
   await OpsSyncState.deleteMany({});
   return syncJobs();
 }
-async function syncOne(type: OpsSourceType, id: string): Promise<void> {
-  await upsertRows(await PORTS[type].rows({ ids: [id] }));
+/** Read one source record into the index now (after an Operations action, or when its source told of a change). */
+export async function syncOne(type: OpsSourceType, id: string, cause?: SourceClosedCause): Promise<void> {
+  await upsertRows(await PORTS[type].rows({ ids: [id] }), { cause });
 }
 
 // ------------------------------------------------------------------------------------------------

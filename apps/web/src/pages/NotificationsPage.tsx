@@ -69,6 +69,7 @@ const GROUPS: Record<string, string[]> = {
     'ops.visit.not_done',
     'ops.visit.late',
     'ops.visit.moved',
+    'ops.visit.cancelled',
     'ops.container.return_due',
     'ops.vehicle.booked',
     'ops.finance.notice',
