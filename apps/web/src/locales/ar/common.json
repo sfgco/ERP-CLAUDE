@@ -2225,7 +2225,8 @@
     "popupBlocked": "منع المتصفح فتح نافذة التنزيل.",
     "openLink": "افتح الملف من هنا",
     "imagesOnly": "اختر صوراً فقط",
-    "takePhoto": "التقاط صورة"
+    "takePhoto": "التقاط صورة",
+    "resultPhotoRequired": "أرفق صورة واحدة على الأقل مع نتيجة التقييم أو المعاينة"
   },
   "hr": {
     "directory": "دليل الموظفين",
@@ -3645,7 +3646,8 @@
       "direction": "اتجاه السكراب",
       "materialCodes": "المواد",
       "containerMaterial": "مادة الحاوية",
-      "siteContactId": "جهة الاتصال في الموقع"
+      "siteContactId": "جهة الاتصال في الموقع",
+      "photoIds": "صور المعاينة"
     },
     "requests": {
       "opsVisitPlan": "زيارات التشغيل: جُدول {{scheduled}} من {{count}} — تمت {{done}}",
@@ -3769,7 +3771,16 @@
         "visitAt": "موعد الزيارة",
         "result": "نتيجة التقييم",
         "categories": "التصنيفات",
-        "nextAction": "الإجراء القادم"
+        "nextAction": "الإجراء القادم",
+        "photos": "صور التقييم",
+        "visitPhotos": "صور المعاينة محفوظة على زيارة التشغيل: {{count}}",
+        "asset": {
+          "title": "معاينة الأصول",
+          "add": "تسجيل نتيجة معاينة",
+          "empty": "لا توجد نتائج معاينة بعد",
+          "result": "نتيجة المعاينة",
+          "photos": "صور المعاينة"
+        }
       },
       "tasks": {
         "title": "المهام",

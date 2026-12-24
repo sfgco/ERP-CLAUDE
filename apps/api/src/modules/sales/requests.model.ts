@@ -165,13 +165,18 @@ const rentalInspectionSchema = new Schema(
 );
 export const RentalInspection = model('RentalInspection', rentalInspectionSchema);
 
-/** Scrap assessments [SAL §5.6 ثالثاً, OPS §2.2]: append-only («الاحتفاظ بسجل لجميع الزيارات والتقييمات»). */
+/**
+ * Scrap assessments [SAL §5.6 ثالثاً, OPS §2.2]: append-only («الاحتفاظ بسجل لجميع الزيارات والتقييمات»); also an
+ * asset-return opportunity's inspection results (DECISIONS §52 و, «مؤقت حتى اعتماد المالك»).
+ */
 const scrapAssessmentSchema = new Schema(
   {
     requestId: { type: Schema.Types.ObjectId, ref: 'SalesRequest', required: true, index: true },
     visitAt: { type: Date },
     result: { type: String, required: true },
     photoIds: { type: [Schema.Types.ObjectId], default: [] },
+    /** DECISIONS §52 و: the photos of the Operations «معاينة» visit that recorded the row — the visit's, left on it. */
+    visitPhotoIds: { type: [Schema.Types.ObjectId], default: [] },
     inspectionReportAttachmentId: { type: Schema.Types.ObjectId },
     quantitiesKg: { type: Number },
     estimatedWeightKg: { type: Number },

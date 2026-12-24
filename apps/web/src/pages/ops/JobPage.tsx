@@ -184,7 +184,7 @@ function ActionDialog({ job, action, onClose }: { job: JobFull; action: OpsActio
       const out: Record<string, unknown> = {};
       for (const f of action.fields) {
         const v = values[f.key];
-        if (f.kind === 'files') out[f.key] = (files[f.key] ?? []).map((x) => x.attachmentId);
+        if (f.kind === 'files' || f.kind === 'photos') out[f.key] = (files[f.key] ?? []).map((x) => x.attachmentId);
         else if (f.kind === 'receipt') out[f.key] = { receivedAt, lines: toLines(lines), photoAttachmentIds: photos.map((p) => p.attachmentId) };
         else if (!v) continue;
         else if (f.kind === 'datetime') out[f.key] = localInputToIso(v);
@@ -202,6 +202,8 @@ function ActionDialog({ job, action, onClose }: { job: JobFull; action: OpsActio
     },
   });
   const errors = fieldErrorsFrom(m.error);
+  // DECISIONS §52 و: an assessment's result needs one photo at least — the API refuses it without, the form says so first.
+  const photosMissing = action.fields.some((f) => f.kind === 'photos' && f.required && !files[f.key]?.length);
   return (
     <Dialog open onClose={onClose} title={action.labelAr}>
       <form
@@ -212,7 +214,13 @@ function ActionDialog({ job, action, onClose }: { job: JobFull; action: OpsActio
         }}
       >
         {action.fields.map((f) => (
-          <Field key={f.key} label={f.labelAr} required={f.required} error={errors[f.key] ?? errors[`receipt.${f.key}`]}>
+          <Field
+            key={f.key}
+            label={f.labelAr}
+            required={f.required}
+            error={errors[f.key] ?? errors[`receipt.${f.key}`]}
+            hint={f.kind === 'photos' && f.required && !files[f.key]?.length ? t('files.resultPhotoRequired') : undefined}
+          >
             {f.kind === 'datetime' ? (
               <Input type="datetime-local" value={values[f.key] ?? ''} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} />
             ) : f.kind === 'date' ? (
@@ -223,6 +231,8 @@ function ActionDialog({ job, action, onClose }: { job: JobFull; action: OpsActio
               <Textarea rows={3} value={values[f.key] ?? ''} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} />
             ) : f.kind === 'files' ? (
               <FilesInput files={files[f.key] ?? []} onChange={(next) => setFiles({ ...files, [f.key]: next })} />
+            ) : f.kind === 'photos' ? (
+              <FilesInput files={files[f.key] ?? []} onChange={(next) => setFiles({ ...files, [f.key]: next })} camera />
             ) : f.kind === 'user' ? (
               <Select value={values[f.key] ?? job.assigneeUserId ?? ''} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}>
                 <option value="">{t('ops.job.unassigned')}</option>
@@ -253,7 +263,7 @@ function ActionDialog({ job, action, onClose }: { job: JobFull; action: OpsActio
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
-          <Button type="submit" disabled={m.isPending}>
+          <Button type="submit" disabled={m.isPending || photosMissing}>
             {t('actions.confirm')}
           </Button>
         </FormActions>

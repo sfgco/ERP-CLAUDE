@@ -415,6 +415,11 @@ export const operationsPayloadSchema = z.object({
   postponedTo: dateStr.optional(),
   /** O2 [OPS §2.4, §3]: set when an Operations visit drives the step — the visit is the calendar item, no event is created. */
   opsVisitNumber: text(40).optional(),
+  /**
+   * DECISIONS §52 و: the photos of an assessment's or an inspection's result («تسجيل نتيجة التقييم», «تسجيل التقدير»),
+   * image files only; at least one, unless the Operations «معاينة» visit named in `opsVisitNumber` carries them.
+   */
+  photoIds: z.array(objectIdSchema).max(30).optional(),
 });
 export const scrapPayloadSchema = z.object({
   direction: z.enum(SCRAP_DIRECTIONS).optional(),
@@ -432,11 +437,18 @@ export const assetReturnPayloadSchema = z.object({
   notes: text().optional(),
 });
 
+/**
+ * DECISIONS §52 و («قرار المالك»): the result of an assessment or an inspection on a Sales request is recorded with one
+ * photo at least — an uploaded image file — and the server refuses it without one.
+ */
+export const RESULT_PHOTO_REQUIRED_AR = 'أرفق صورة واحدة على الأقل مع نتيجة التقييم أو المعاينة';
+export const RESULT_PHOTO_IMAGES_ONLY_AR = 'الصور ملفات صور فقط (JPG أو PNG أو WebP)';
+
 /** Rental inspections [SAL §5.5]: one form per phase, photos, auto time, employee, signature / proof, notes, condition. */
 export const rentalInspectionSchema = z.object({
   phase: z.enum(RENTAL_INSPECTION_PHASES),
   containerNumber: text(40).optional(),
-  photoIds: z.array(objectIdSchema).min(1).max(30),
+  photoIds: z.array(objectIdSchema).min(1, RESULT_PHOTO_REQUIRED_AR).max(30),
   signatureAttachmentId: objectIdSchema.optional(),
   receiptProofAttachmentId: objectIdSchema.optional(),
   containerCondition: text(500),
@@ -444,7 +456,11 @@ export const rentalInspectionSchema = z.object({
 });
 export type RentalInspectionInput = z.infer<typeof rentalInspectionSchema>;
 
-/** Scrap assessment visit result [SAL §5.6 ثالثاً, OPS §2.2]. */
+/**
+ * Scrap assessment visit result [SAL §5.6 ثالثاً, OPS §2.2]; also an asset-return opportunity's inspection result
+ * (DECISIONS §52 و, «مؤقت حتى اعتماد المالك»). `photoIds` holds one image at least (checked by the service, which also
+ * counts the photos of the Operations «معاينة» visit that records it).
+ */
 export const scrapAssessmentSchema = z.object({
   visitAt: dateStr.optional(),
   result: text(2000),

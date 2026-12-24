@@ -71,16 +71,16 @@ async function setup() {
   return { d, u, t, customerId: customer.body._id as string };
 }
 
-async function upload(token: string, name = 'doc.pdf') {
+async function upload(token: string, name = 'doc.pdf', mimeType = 'application/pdf') {
   const pre = await request(app())
     .post('/api/v1/files/presign')
     .set(auth(token))
-    .send({ fileName: name, mimeType: 'application/pdf', size: 11 });
+    .send({ fileName: name, mimeType, size: 11 });
   expect(pre.status).toBe(201);
   const u = new URL(pre.body.upload.url);
   await request(app())
     .put(u.pathname + u.search)
-    .set('Content-Type', 'application/pdf')
+    .set('Content-Type', mimeType)
     .send(Buffer.from('%PDF-1.4 ok'));
   await request(app()).post(`/api/v1/files/${pre.body.attachmentId}/complete`).set(auth(token));
   return pre.body.attachmentId as string;
@@ -338,8 +338,10 @@ describe('Sales S2 — service requests and the route between departments [SAL �
     const id = r.body._id as string;
     expect((await move(t.reem, id, 'send_for_estimate')).body.holder).toBe('ops');
     expect((await move(t.omar, id, 'estimate_done', { payload: {} })).status).toBe(400); // estimate required
+    // DECISIONS §52 و: the estimate is recorded with one photo at least.
+    const estPhoto = await upload(t.omar, 'estimate.jpg', 'image/jpeg');
     const est = await move(t.omar, id, 'estimate_done', {
-      payload: { estimatedWeightKg: 620, estimatedQuantity: '40 صندوقًا' },
+      payload: { estimatedWeightKg: 620, estimatedQuantity: '40 صندوقًا', photoIds: [estPhoto] },
     });
     expect(est.status).toBe(200);
     expect(est.body.state).toBe('quoting');
@@ -378,7 +380,7 @@ describe('Sales S2 — service requests and the route between departments [SAL �
           .send({ phase: 'before_delivery', photoIds: [], containerCondition: 'سليمة' })
       ).status,
     ).toBe(400); // photos required
-    const photo = await upload(t.omar, 'c1.pdf');
+    const photo = await upload(t.omar, 'c1.jpg', 'image/jpeg');
     const insp = await request(app())
       .post(`/api/v1/sales/requests/${id}/inspections`)
       .set(auth(t.omar))
@@ -439,7 +441,7 @@ describe('Sales S2 — service requests and the route between departments [SAL �
         .status,
     ).toBe(200);
     expect(await Notification.exists({ userId: u.reem._id, type: 'sales.request.updated' })).toBeTruthy(); // the other department hears about every status change
-    const photo = await upload(t.omar, 'scrap.pdf');
+    const photo = await upload(t.omar, 'scrap.jpg', 'image/jpeg');
     const assessment = {
       result: 'حديد نظيف',
       photoIds: [photo],
@@ -459,7 +461,7 @@ describe('Sales S2 — service requests and the route between departments [SAL �
     expect(
       (
         await move(t.omar, id, 'record_assessment', {
-          payload: { estimatedWeightKg: 2800 },
+          payload: { estimatedWeightKg: 2800, photoIds: [await upload(t.omar, 'scrap-2.jpg', 'image/jpeg')] },
         })
       ).body.state,
     ).toBe('assessed');

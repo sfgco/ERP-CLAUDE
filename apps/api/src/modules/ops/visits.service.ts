@@ -720,7 +720,7 @@ async function completeSource(req: AuthedRequest, v: Row): Promise<string> {
       };
   try {
     if (v.type === 'inspect' && PORTS[type].recordFindings && v.findings?.result)
-      await PORTS[type].recordFindings!(asDesk(req), String(v.sourceId), { visitAt: v.startedAt ?? v.scheduledStart, result: `${v.findings.result} — ${v.number}`, estimatedWeightKg: v.findings.estimatedWeightKg ?? undefined, categories: v.findings.categories ?? [], nextAction: v.recommendations ?? undefined });
+      await PORTS[type].recordFindings!(asDesk(req), String(v.sourceId), { visitAt: v.startedAt ?? v.scheduledStart, result: `${v.findings.result} — ${v.number}`, estimatedWeightKg: v.findings.estimatedWeightKg ?? undefined, categories: v.findings.categories ?? [], nextAction: v.recommendations ?? undefined, visitNumber: v.number });
     const done = await sourceStep(req, type, String(v.sourceId), codes, values);
     return done ? '' : 'لم يكن للطلب خطوة إكمال متاحة الآن؛ يكملها موظف التشغيل من صفحة الطلب';
   } catch (err) {

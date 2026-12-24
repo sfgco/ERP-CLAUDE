@@ -9,6 +9,8 @@ import {
   REQUEST_HOLDER_AR,
   OPS_MATERIAL_NONE,
   REQUEST_ROUTE_QUESTIONS,
+  RESULT_PHOTO_IMAGES_ONLY_AR,
+  RESULT_PHOTO_REQUIRED_AR,
   SALES_REQUEST_STATE_AR,
   SALES_SERVICE_TYPE_AR,
   STATE_HOLDER,
@@ -82,7 +84,7 @@ import { planRoute } from './route';
 import { Opportunity } from './model';
 import { canAccessOpportunity } from './service';
 import { opsDeskUserIds } from '../ops/people';
-import { visitPlanOf } from '../ops/reads';
+import { inspectionPhotosOf, visitPlanOf } from '../ops/reads';
 import { containerByNumber } from '../ops/share';
 import { assertMaterials, materialNames } from '../ops/weights/materials';
 
@@ -664,7 +666,7 @@ export async function getRequest(req: AuthedRequest, id: string) {
         .sort({ at: 1 })
         .lean(),
       r.type === 'containerRental' ? RentalInspection.find({ requestId: r._id }).sort({ at: 1 }).lean() : [],
-      r.type === 'scrap' ? ScrapAssessment.find({ requestId: r._id }).sort({ at: 1 }).lean() : [],
+      r.type === 'scrap' || r.type === 'assetReturn' ? ScrapAssessment.find({ requestId: r._id }).sort({ at: 1 }).lean() : [],
       r.type === 'scrap' ? ScrapTask.find({ requestId: r._id }).sort({ createdAt: 1 }).lean() : [],
       customerLabels([r.customerId]),
       userNames([r.ownerUserId, r.createdByUserId]),
@@ -919,6 +921,11 @@ export async function transitionRequest(req: AuthedRequest, id: string, input: S
     throw forbidden('لا يجوز لمقدم الطلب اعتماده أو رفضه');
   const payload = validatePayload(code, input.payload);
   assertPriceBySales(rel, payload);
+  // DECISIONS §52 و: «تسجيل نتيجة التقييم» and «تسجيل التقدير» carry their photos; other steps take none.
+  const resultStep = (RESULT_STEPS as readonly string[]).includes(code);
+  if (resultStep) await resultPhotos(id, Array.isArray(payload.photoIds) ? payload.photoIds : [], payload.opsVisitNumber);
+  else delete payload.photoIds;
+  const resultPhotoIds = resultStep && Array.isArray(payload.photoIds) ? (payload.photoIds as string[]).map(String) : [];
   // F7 [DECISIONS §30 Q8]: scrap money goes both ways, and only Finance types it.
   if (r.type === 'scrap') {
     if (code === 'agree_price' && !payload.direction && !r.scrap?.direction)
@@ -1040,7 +1047,11 @@ export async function transitionRequest(req: AuthedRequest, id: string, input: S
   const files = [
     ...input.attachmentIds,
     ...ATTACHMENT_LISTS.flatMap((k) => (Array.isArray(payload[k]) ? (payload[k] as string[]) : [])),
+    ...resultPhotoIds,
   ];
+  // The result's photos join the request's photos («صور المواد»), each once; the step's log row names them.
+  const newPhotos = resultPhotoIds.filter((p, i, all) => all.indexOf(p) === i && !r.photoIds.some((x) => String(x) === p));
+  if (newPhotos.length) push.photoIds = { $each: newPhotos };
   let toState = fromState;
   let holderTo: RequestHolder = r.holder as RequestHolder;
   // P2 [PRC §4]: the recommended quote's file was attached to this request on Procurement's page, perhaps by another
@@ -1358,6 +1369,27 @@ export async function setDelayReason(
 }
 
 // ------------------------------------------------------------------------------------------------
+// DECISIONS §52 و («قرار المالك»): the photos of an assessment's or an inspection's result
+// ------------------------------------------------------------------------------------------------
+/** The steps that record an assessment's result on the request [SAL §5.4, §5.6 ثالثاً; OPS §2.2 steps 3–4]. */
+const RESULT_STEPS = ['record_assessment', 'estimate_done'] as const;
+/**
+ * The result is recorded with one photo at least: its own photos — every one an uploaded image file — or, when an
+ * Operations «معاينة» visit of this request records it, that visit's image photos (read from Operations by the visit's
+ * number and left on the visit; returned to be referenced). Refused (400) with none. Rows recorded before the rule stay.
+ */
+async function resultPhotos(requestId: string, own: readonly unknown[], opsVisitNumber?: unknown): Promise<string[]> {
+  const ids = [...new Set(own.map(String))];
+  if (ids.length) {
+    const images = await Attachment.countDocuments({ _id: { $in: ids }, status: 'uploaded', deletedAt: null, mimeType: /^image\// });
+    if (images !== ids.length) throw badRequest(RESULT_PHOTO_IMAGES_ONLY_AR, [{ path: 'photoIds', message: RESULT_PHOTO_IMAGES_ONLY_AR }]);
+  }
+  const carried = typeof opsVisitNumber === 'string' && opsVisitNumber.trim() ? await inspectionPhotosOf('sales_request', requestId, opsVisitNumber) : [];
+  if (!ids.length && !carried.length) throw badRequest(RESULT_PHOTO_REQUIRED_AR, [{ path: 'photoIds', message: RESULT_PHOTO_REQUIRED_AR }]);
+  return carried;
+}
+
+// ------------------------------------------------------------------------------------------------
 // Rental inspections, scrap assessments and tasks
 // ------------------------------------------------------------------------------------------------
 export async function addInspection(req: AuthedRequest, id: string, input: RentalInspectionInput) {
@@ -1365,6 +1397,7 @@ export async function addInspection(req: AuthedRequest, id: string, input: Renta
   if (r.type !== 'containerRental') throw badRequest('النماذج خاصة بطلبات تأجير الحاويات');
   const rel = await relationsFor(req, r);
   if (!rel.some((x) => ['ops_staff', 'ops_manager', 'owner', 'sales_manager'].includes(x))) throw forbidden();
+  await resultPhotos(id, input.photoIds); // DECISIONS §52 و
   const actor = actorFrom(req);
   return withTransaction(async (session) => {
     const files = [
@@ -1416,7 +1449,7 @@ export async function addInspection(req: AuthedRequest, id: string, input: Renta
         action: 'create',
         resource: 'sales.requests.inspections',
         resourceId: String(doc._id),
-        after: { requestId: id, phase: input.phase },
+        after: { requestId: id, phase: input.phase, photos: input.photoIds.length },
       },
       session,
     );
@@ -1424,12 +1457,21 @@ export async function addInspection(req: AuthedRequest, id: string, input: Renta
   });
 }
 
-export async function addAssessment(req: AuthedRequest, id: string, input: ScrapAssessmentInput) {
+/**
+ * «تسجيل نتيجة التقييم» on a scrap request [SAL §5.6 ثالثاً; OPS §2.2] and «نتيجة المعاينة» on an asset-return
+ * opportunity [SAL §5.7; DECISIONS §52 و, «مؤقت حتى اعتماد المالك»: no price and no weight there]. One photo at least
+ * (§52 و): the row's own, or those of the Operations «معاينة» visit that records it (`opsVisitNumber`, from the port).
+ */
+export async function addAssessment(req: AuthedRequest, id: string, input: ScrapAssessmentInput, opts: { opsVisitNumber?: string } = {}) {
   const r = await loadFor(req, id);
-  if (r.type !== 'scrap') throw badRequest('التقييم خاص بطلبات السكراب');
+  if (r.type !== 'scrap' && r.type !== 'assetReturn') throw badRequest('نتيجة التقييم أو المعاينة خاصة بطلبات السكراب وفرص رجيع الأصول');
   const rel = await relationsFor(req, r);
   if (!rel.some((x) => ['ops_staff', 'ops_manager', 'owner', 'sales_manager'].includes(x))) throw forbidden();
   assertPriceBySales(rel, input as Record<string, unknown>);
+  const scrap = r.type === 'scrap';
+  if (!scrap && [...PRICE_FIELDS, 'estimatedWeightKg', 'quantitiesKg'].some((k) => (input as Record<string, unknown>)[k] !== undefined))
+    throw badRequest('معاينة رجيع الأصول لا تحمل سعراً ولا وزناً', [{ path: 'proposedPriceHalalas', message: 'غير متاح لرجيع الأصول' }]);
+  const visitPhotoIds = await resultPhotos(id, input.photoIds, opts.opsVisitNumber);
   const actor = actorFrom(req);
   const doc = await withTransaction(async (session) => {
     const files = [
@@ -1442,6 +1484,7 @@ export async function addAssessment(req: AuthedRequest, id: string, input: Scrap
         {
           ...input,
           visitAt: input.visitAt ? new Date(input.visitAt) : undefined,
+          visitPhotoIds,
           requestId: r._id,
           byUserId: req.auth.user._id,
           byName: req.auth.user.displayNameAr,
@@ -1450,10 +1493,10 @@ export async function addAssessment(req: AuthedRequest, id: string, input: Scrap
       { session, ordered: true },
     );
     const set: Record<string, unknown> = { lastActivityAt: new Date() };
-    if (input.proposedPriceHalalas !== undefined)
+    if (scrap && input.proposedPriceHalalas !== undefined)
       set['scrap.proposedPriceHalalas'] = input.proposedPriceHalalas;
-    if (input.agreedPriceHalalas !== undefined) set['scrap.agreedPriceHalalas'] = input.agreedPriceHalalas;
-    if (input.estimatedWeightKg !== undefined) set['operations.estimatedWeightKg'] = input.estimatedWeightKg;
+    if (scrap && input.agreedPriceHalalas !== undefined) set['scrap.agreedPriceHalalas'] = input.agreedPriceHalalas;
+    if (scrap && input.estimatedWeightKg !== undefined) set['operations.estimatedWeightKg'] = input.estimatedWeightKg;
     await SalesRequest.updateOne({ _id: r._id }, { $set: set }, { session });
     await SalesRequestAction.create(
       [
@@ -1474,19 +1517,19 @@ export async function addAssessment(req: AuthedRequest, id: string, input: Scrap
         action: 'create',
         resource: 'sales.requests.assessments',
         resourceId: String(a._id),
-        after: { requestId: id },
+        after: { requestId: id, photos: input.photoIds.length, visitPhotos: visitPhotoIds.length },
       },
       session,
     );
     return a;
   });
-  // The other department hears about it [SAL §5.6].
+  // The other department hears about it [SAL §5.6]; an asset return stays with Sales.
   const isOps = rel.includes('ops_staff');
-  const recipients = isOps ? await salesSide(r) : await departmentMemberIds('ops');
+  const recipients = isOps || !scrap ? await salesSide(r) : await departmentMemberIds('ops');
   await notify({
     userIds: recipients.filter((u) => u !== String(req.auth.user._id)),
     type: 'sales.request.updated',
-    bodyAr: `${r.number} — تقييم جديد`,
+    bodyAr: `${r.number} — ${scrap ? 'تقييم جديد' : 'نتيجة معاينة جديدة'}`,
     link: `/sales/requests/${id}`,
     data: { requestId: id },
   });
