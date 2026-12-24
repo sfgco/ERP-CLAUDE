@@ -64,10 +64,12 @@ async function log(req: AuthedRequest, e: { customerId: unknown; action: 'view' 
  * requests, and — QA owner FLW-15 [DECISIONS §50] — the field visits Operations made on his Customer Service transfers
  * to it, read from Operations' own read function (`ops/share.ts`) for this customer's transfers only. One row per visit,
  * in the Sales rows' shape: «تحويل من خدمة العملاء» and the transfer's topic and number, the visit's state as its result
- * (OPS §2.4), its date, its execution date when it took place, and the kilograms recorded on it. The latest first.
+ * with the reason of a visit that did not take place as planned (OPS §2.4), its date, its execution date when it took
+ * place, and the kilograms recorded on it. The latest first.
  */
-async function requestsOf(customerId: string, fromSales: Awaited<ReturnType<typeof requestsForShare>>) {
-  const transfers = await CsTransfer.find({ customerId, toDepartmentCode: 'ops', deletedAt: null }).select('number topic').lean();
+/** The customer's own transfers to «التشغيل» — whose visits and weights Operations gives the file. */
+const opsTransfersOf = (customerId: string) => CsTransfer.find({ customerId, toDepartmentCode: 'ops', deletedAt: null }).select('number topic').lean();
+async function requestsOf(transfers: Awaited<ReturnType<typeof opsTransfersOf>>, fromSales: Awaited<ReturnType<typeof requestsForShare>>) {
   const visits = await transferVisitsForShare(transfers.map((t) => t._id));
   const topics = new Map(transfers.map((t) => [String(t._id), t]));
   const fromTransfers = visits.map((v) => ({
@@ -85,6 +87,7 @@ async function requestsOf(customerId: string, fromSales: Awaited<ReturnType<type
     closingOutcome: null,
     visitNumber: v.number,
     visitTypeAr: v.typeAr,
+    visitReason: v.reason,
   }));
   // Both lists are the newest first; merged by the same date, the Sales rows keep their order.
   const time = (d: unknown) => (d ? new Date(d as Date).getTime() : 0);
@@ -114,14 +117,14 @@ export async function getCustomerFile(req: AuthedRequest, id: string) {
     data.lastInvoice = invoice ? { ...invoice, canDownload: can('invoice_file') && invoice.hasFile, canSend: can('invoice_file', 'send') && invoice.hasFile } : null;
     if (invoice) await log(req, { customerId: id, action: 'view', dataKind: 'invoice', recordType: 'invoice', recordId: invoice._id, recordNumber: invoice.number });
   }
-  const salesRequests = can('requests') || can('weights') ? await requestsForShare(id) : [];
-  if (can('requests')) data.requests = await requestsOf(id, salesRequests);
+  const [salesRequests, transfers] = can('requests') || can('weights') ? await Promise.all([requestsForShare(id), opsTransfersOf(id)]) : [[], []];
+  if (can('requests')) data.requests = await requestsOf(transfers, salesRequests);
   if (can('weights')) {
     // The Sales requests' own weights; the transfers' come from the weights store below (never counted twice).
     const fromSales = salesRequests.filter((r) => r.weightKg).map((r) => ({ _id: r._id, number: r.number, receivedOn: r.completedAt, sourceLabel: r.typeAr, totalKg: r.weightKg as number, lines: [] as { materialName: string; weightKg: number }[] }));
     // QA-f FLW-14: and what Operations collected on the requests Customer Service transferred for this customer. The rows
     // are the latest first; the total is of every row of the weights store, not only of those listed.
-    const [fromSus, susKg, fromTransfers] = await Promise.all([weightsForShare(customer.partyId), weightsTotalForShare(customer.partyId), transferWeightsForShare(id)]);
+    const [fromSus, susKg, fromTransfers] = await Promise.all([weightsForShare(customer.partyId), weightsTotalForShare(customer.partyId), transferWeightsForShare(id, transfers.map((t) => t._id))]);
     const day = (d: unknown) => (typeof d === 'string' ? d : d ? new Date(new Date(d as Date).getTime() + 3 * 3600_000).toISOString().slice(0, 10) : '');
     const rows = [...fromTransfers.rows, ...fromSus, ...fromSales].sort((a, b) => day(b.receivedOn).localeCompare(day(a.receivedOn)));
     data.weights = { rows, totalKg: fromTransfers.totalKg + susKg + fromSales.reduce((s, r) => s + (r.totalKg ?? 0), 0) };

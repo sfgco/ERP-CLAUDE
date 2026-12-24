@@ -23,6 +23,8 @@ export async function financeMayReadSource(req: AuthedRequest, sourceId: string)
   return !!(await OpsJob.exists({ sourceId, financeNotifiedAt: { $ne: null } }));
 }
 
+const transferOids = (ids: readonly unknown[]) => [...new Set(ids.map(String))].filter((i) => /^[0-9a-f]{24}$/i.test(i)).map((i) => new Types.ObjectId(i));
+
 /**
  * QA-f FLW-14 [CS §6.3 «متابعة الكميات والأوزان المجمعة من كل جهة», §6.6 «الأوزان والكميات المسجلة»; DECISIONS §27 Q3,
  * §28 Q8]: the weights Operations recorded for a customer on the requests Customer Service transferred to it — the live rows
@@ -30,9 +32,12 @@ export async function financeMayReadSource(req: AuthedRequest, sourceId: string)
  * share functions, so only the transfers' rows are read here and no row is counted twice. Called by `modules/cs` only,
  * after its policy check.
  */
-export async function transferWeightsForShare(customerId: unknown): Promise<{ rows: TransferWeightRow[]; totalKg: number }> {
+export async function transferWeightsForShare(customerId: unknown, transferIds: readonly unknown[] = []): Promise<{ rows: TransferWeightRow[]; totalKg: number }> {
   if (!/^[0-9a-f]{24}$/i.test(String(customerId ?? ''))) return { rows: [], totalKg: 0 };
-  const match = { customerId: new Types.ObjectId(String(customerId)), sourceType: 'cs_transfer', supersededById: null };
+  // QA owner FLW-15 review: and the rows of the customer's transfers recorded before the conversation was linked to his
+  // file (they carry no customer); Customer Service names the transfers.
+  const ids = transferOids(transferIds);
+  const match = { sourceType: 'cs_transfer', supersededById: null, $or: [{ customerId: new Types.ObjectId(String(customerId)) }, ...(ids.length ? [{ sourceId: { $in: ids } }] : [])] };
   const [rows, total, names] = await Promise.all([
     WeightReceipt.find(match).sort({ receivedOn: -1, at: -1 }).limit(50).lean(),
     // The total is of every row, not only of the 50 listed.
@@ -53,20 +58,19 @@ export async function transferWeightsForShare(customerId: unknown): Promise<{ ro
 }
 type TransferWeightRow = { _id: string; number: string; receivedOn: string; sourceLabel: string; totalKg: number; lines: { materialName: string; weightKg: number }[] };
 
-const transferOids = (ids: readonly unknown[]) => [...new Set(ids.map(String))].filter((i) => /^[0-9a-f]{24}$/i.test(i)).map((i) => new Types.ObjectId(i));
-
 /**
  * QA owner FLW-15 [CS §6.6 «آخر زيارة ميدانية ونتيجتها»; OPS §2.4 «حالات الزيارة»; DECISIONS §50]: the field visits
  * Operations made on these Customer Service transfers, the latest first — the visit's number, type, state (its result)
  * and dates, and the kilograms of the weights recorded on it (the live rows of the one store). Customer Service names
- * the transfers (its own records of one customer), so another customer's visits never reach the file. The visit's free
- * text — the employee's notes and recommendations, the findings, a reason for «لم تتم» or «ملغاة» — is Operations' own
- * and is not shared (CS §6.6 «عدم إظهار … ملاحظاتها الخاصة»). Called by `modules/cs` only, after its policy check.
+ * the transfers (its own records of one customer), so another customer's visits never reach the file. The reason of a
+ * visit «لم تتم», «مؤجلة» or «ملغاة» is part of its result (OPS §2.4 «مع توضيح سبب عدم التنفيذ أو التأجيل»; the follow-up person
+ * already reads it in the notice); the employee's notes and recommendations and the findings stay Operations' own.
+ * Called by `modules/cs` only, after its policy check.
  */
 export async function transferVisitsForShare(transferIds: readonly unknown[]): Promise<TransferVisitRow[]> {
   const ids = transferOids(transferIds);
   if (!ids.length) return [];
-  const visits = await OpsVisit.find({ sourceType: 'cs_transfer', sourceId: { $in: ids }, deletedAt: null }).sort({ createdAt: -1, _id: -1 }).limit(30).select('number sourceId sourceNumber type state scheduledStart finishedAt createdAt').lean();
+  const visits = await OpsVisit.find({ sourceType: 'cs_transfer', sourceId: { $in: ids }, deletedAt: null }).sort({ createdAt: -1, _id: -1 }).limit(30).select('number sourceId sourceNumber type state reason scheduledStart finishedAt createdAt').lean();
   if (!visits.length) return [];
   const kg = new Map(
     (await WeightReceipt.aggregate<{ _id: unknown; kg: number }>([{ $match: { visitId: { $in: visits.map((v) => v._id) }, supersededById: null } }, { $group: { _id: '$visitId', kg: { $sum: '$totalKg' } } }])).map((r) => [String(r._id), r.kg]),
@@ -86,10 +90,13 @@ export async function transferVisitsForShare(transferIds: readonly unknown[]): P
       finishedAt: state === 'done' ? (v.finishedAt ?? null) : null,
       createdAt: (v as { createdAt?: Date }).createdAt ?? null,
       weightKg: kg.get(String(v._id)) || null,
+      // Only on a visit that did not take place as planned; a rescheduled visit's old reason is not its result.
+      reason: REASONED.includes(state) ? v.reason?.trim() || null : null,
     };
   });
 }
-type TransferVisitRow = { _id: string; number: string; transferId: string; transferNumber: string; typeAr: string; stateAr: string; open: boolean; scheduledStart: Date; finishedAt: Date | null; createdAt: Date | null; weightKg: number | null };
+const REASONED: readonly OpsVisitState[] = ['not_done', 'postponed', 'cancelled'];
+type TransferVisitRow = { _id: string; number: string; transferId: string; transferNumber: string; typeAr: string; stateAr: string; open: boolean; scheduledStart: Date; finishedAt: Date | null; createdAt: Date | null; weightKg: number | null; reason: string | null };
 
 /**
  * QA owner FLW-15 [CS §6.2; DECISIONS §27 Q8, §50]: the latest operational activity on each of these Customer Service

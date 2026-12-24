@@ -218,7 +218,7 @@ export interface CustomerFile {
     contracts?: { _id: string; number: string; contractType: string; startDate: string; endDate: string; stateAr: string; schedule: { plannedAt: string; kind: string; status: string; doneAt: string | null }[]; hasSignedFile: boolean; canDownload: boolean; canSend: boolean }[];
     lastInvoice?: { _id: string; number: string; externalNumber: string; issueDateTime: string; dueDate: string; totalHalalas: number; collectionStateAr: string; hasFile: boolean; canDownload: boolean; canSend: boolean } | null;
     /** Sales requests, and (QA owner FLW-15) the field visits on the customer's transfers to Operations — `visitNumber` set. */
-    requests?: { _id: string; number: string; typeAr: string; title: string; createdAt: string | null; stateAr: string; closed: boolean; visitAt: string | null; completedAt: string | null; weightKg: number | null; closingOutcome: string | null; visitNumber?: string; visitTypeAr?: string }[];
+    requests?: { _id: string; number: string; typeAr: string; title: string; createdAt: string | null; stateAr: string; closed: boolean; visitAt: string | null; completedAt: string | null; weightKg: number | null; closingOutcome: string | null; visitNumber?: string; visitTypeAr?: string; visitReason?: string | null }[];
     weights?: { rows: { _id: string; number: string; receivedOn: string | null; sourceLabel: string; totalKg: number; lines: { materialName: string; weightKg: number }[] }[]; totalKg: number };
     certificates?: { _id: string; number: string; kindAr: string; issuedAt: string; attachmentId: string; canDownload: boolean; canSend: boolean }[];
     complaints?: { _id: string; number: string; subject: string; stateAr: string; receivedAt: string; repeatedComplaint: boolean }[];

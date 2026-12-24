@@ -75,9 +75,12 @@ export async function runInactivityJob(now = new Date()): Promise<{ opened: numb
     const act = latest.get(c._id);
     const spell = open.get(c._id);
     if (spell) {
-      // Activity after the spell began closes it: the customer is reactivated.
-      if (act && act.at > spell.lastActivityAt) {
-        const upd = await CsInactivity.updateOne({ _id: spell._id, reactivatedAt: null }, { $set: { reactivatedAt: act.at, reactivatedBy: act.kind } });
+      // Activity after the spell began closes it: the customer is reactivated — only an activity inside the window, so a
+      // back-dated one (weights entered today for a day long past) never closes a spell the next run would open again
+      // (QA owner FLW-15 review). A reactivation is never dated before the spell was flagged.
+      if (act && act.at > spell.lastActivityAt && now.getTime() - act.at.getTime() <= days * DAY) {
+        const reactivatedAt = act.at > spell.flaggedAt ? act.at : spell.flaggedAt;
+        const upd = await CsInactivity.updateOne({ _id: spell._id, reactivatedAt: null }, { $set: { reactivatedAt, reactivatedBy: act.kind } });
         if (upd.modifiedCount === 1) {
           closed += 1;
           await publish({ type: 'cs.customer.reactivated', aggregateType: 'customer', aggregateId: c._id, payload: { customerId: c._id, kind: act.kind, reactivationRequestId: spell.reactivationRequestId ? String(spell.reactivationRequestId) : null } });

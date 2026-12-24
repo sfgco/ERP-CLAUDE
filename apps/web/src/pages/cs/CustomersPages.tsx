@@ -247,6 +247,7 @@ export function CsCustomerPage() {
                         {r.visitAt && ` · ${t('cs.share.visitAt')}: ${formatDateTime(r.visitAt)}`}
                         {r.completedAt && ` · ${t('cs.share.completedAt')}: ${formatDate(r.completedAt)}`}
                         {r.weightKg ? ` · ${kg(r.weightKg)} ${t('cs.share.kg')}` : ''}
+                        {r.visitReason && ` · ${t('cs.share.visitReason')}: ${r.visitReason}`}
                       </div>
                     </li>
                   ))}
