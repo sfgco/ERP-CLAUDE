@@ -34,7 +34,38 @@ import { needsDiscountReason } from './pricing/_discount';
 import { TAP_BLOCK } from './_mobile';
 
 type Billing = { at: string; byName: string; note: string } | null;
+export type CustomerCodeKind = 'quote' | 'contract' | 'certificate' | 'sus_certificate';
+/** One official code of the customer's documents, as «سجل الترميز» holds it [DECISIONS §52 ح]. */
+export interface CustomerCode {
+  code: string;
+  kind: CustomerCodeKind;
+  typeAr: string;
+  classification: string;
+  classificationAr: string;
+  documentId: string;
+  recordNumber: string;
+  link: string;
+  issuedAt: string;
+  state: 'approved' | 'superseded' | 'cancelled';
+  stateAr: string;
+  amendsCode: string | null;
+  amendedBy: string | null;
+  cancelledAt: string | null;
+  cancelReason: string;
+}
+/** A document of the customer still before its final approval: its own state, no code yet. */
+export interface CustomerCodePending {
+  kind: 'quote' | 'contract';
+  documentId: string;
+  recordNumber: string;
+  version: number;
+  link: string;
+  state: string;
+  stateAr: string;
+}
 export interface CustomerDocs {
+  codes: CustomerCode[] | null;
+  codesPending: CustomerCodePending[] | null;
   contractState: string | null;
   contracts:
     | {
@@ -150,6 +181,9 @@ export function CustomerDocumentsTab({ customerId }: { customerId: string }) {
   );
   return (
     <div className="grid gap-3 lg:grid-cols-2">
+      <div className="lg:col-span-2">
+        <CustomerCodesSection codes={d.codes} pending={d.codesPending} />
+      </div>
       {section(t('sales.customers.docs.contracts'), d.contracts, (rows) =>
         rows.map((c) => (
           <li key={c._id} className="flex flex-wrap items-center justify-between gap-2 py-2">
@@ -265,6 +299,95 @@ export function CustomerDocumentsTab({ customerId }: { customerId: string }) {
         )}
       </div>
     </div>
+  );
+}
+
+const codeTone: Record<CustomerCode['state'], 'green' | 'slate' | 'red'> = {
+  approved: 'green',
+  superseded: 'slate',
+  cancelled: 'red',
+};
+
+/**
+ * The customer's documents and their codes [DECISIONS §52 ح; POL-ADM-001]: every official code of the customer's
+ * documents with its state, as the coding register holds it, and the documents still before their final approval with
+ * their own state and no code. The server lists only the documents the reader may open on their own lists, so every
+ * row opens its page; no amount, discount or note is in a row.
+ */
+export function CustomerCodesSection({
+  codes,
+  pending,
+}: {
+  codes: CustomerCode[] | null;
+  pending: CustomerCodePending[] | null;
+}) {
+  const { t } = useTranslation();
+  const { formatDate } = usePrefs();
+  const waiting = pending ?? [];
+  const k = 'sales.customers.docs.customerCodes';
+  return (
+    <Card title={t(`${k}.title`)}>
+      {codes === null ? (
+        <p className="text-sm text-slate-500">{t('sales.customers.docs.noAccess')}</p>
+      ) : !codes.length && !waiting.length ? (
+        <EmptyState title={t(`${k}.empty`)} />
+      ) : (
+        <>
+          <p className="mb-2 text-xs text-slate-500">{t(`${k}.hint`)}</p>
+          <ul className="divide-y divide-slate-100 text-sm" data-testid="customer-codes">
+            {waiting.map((p) => (
+              <li
+                key={`${p.kind}-${p.documentId}`}
+                className="flex flex-wrap items-center justify-between gap-2 py-2"
+              >
+                <Link to={p.link} className={`hover:underline ${TAP_BLOCK}`}>
+                  <span className="text-xs text-amber-700">{t(`${k}.awaiting`)}</span>
+                  <span className="block font-medium">{t(`${k}.kinds.${p.kind}`)}</span>
+                  <span className="tabular block text-xs text-slate-500">
+                    {t('sales.coding.internalRef', { number: p.recordNumber })}
+                    {p.version > 1 && ` · v${p.version}`}
+                  </span>
+                </Link>
+                <Badge tone="amber">{p.stateAr}</Badge>
+              </li>
+            ))}
+            {codes.map((c) => (
+              <li key={c.code} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <Link to={c.link} className={`hover:underline ${TAP_BLOCK}`}>
+                  <span dir="ltr" className="tabular break-all font-medium text-slate-800">
+                    {c.code}
+                  </span>
+                  <span className="block text-xs">
+                    {t(`${k}.kinds.${c.kind}`)}
+                    {c.classificationAr && ` · ${c.classificationAr}`}
+                  </span>
+                  <span className="tabular block text-xs text-slate-500">
+                    {t('sales.coding.internalRef', { number: c.recordNumber })} · {t(`${k}.issuedAt`)}:{' '}
+                    {formatDate(c.issuedAt)}
+                  </span>
+                  {c.amendsCode && (
+                    <span className="block text-xs text-slate-500">
+                      {t(`${k}.amends`, { code: c.amendsCode })}
+                    </span>
+                  )}
+                  {c.amendedBy && (
+                    <span className="block text-xs text-slate-500">
+                      {t(`${k}.amendedBy`, { code: c.amendedBy })}
+                    </span>
+                  )}
+                  {c.state === 'cancelled' && c.cancelReason && (
+                    <span className="block text-xs text-red-700">
+                      {t(`${k}.cancelReason`, { reason: c.cancelReason })}
+                    </span>
+                  )}
+                </Link>
+                <Badge tone={codeTone[c.state] ?? 'slate'}>{c.stateAr}</Badge>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </Card>
   );
 }
 

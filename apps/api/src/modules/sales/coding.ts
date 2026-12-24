@@ -1,10 +1,14 @@
 import type { ClientSession } from 'mongoose';
 import {
+  QUOTE_STATE_AR,
   SALES_CERTIFICATE_CLASSIFICATION,
   SALES_CODING_DOCUMENT_TYPES,
   SALES_CONTRACT_CODE_TYPE,
+  SALES_CONTRACT_STATE_AR,
   SALES_QUOTE_CLASSIFICATION,
+  SUS_CODING_DOCUMENT_TYPES,
   defaultContractClassification,
+  type QuoteState,
   type SalesServiceType,
 } from '@eayni/shared';
 import { cancelCode, issueAmendedCode, issueCode, liveCodeOf } from '../../core/coding';
@@ -177,51 +181,61 @@ export async function cancelDocumentCode(
   return live.code;
 }
 
-/** What «مستندات العميل» lists, by the Sales document the code belongs to. */
-export const CUSTOMER_CODE_KINDS = ['quote', 'contract', 'certificate'] as const;
+/**
+ * What «مستندات العميل» lists, by the document the code belongs to: Sales' quotes, contracts and cooperation
+ * certificates, and the certificates Sustainability issued to the entity of the customer's party (SUS §6.2).
+ */
+export const CUSTOMER_CODE_KINDS = ['quote', 'contract', 'certificate', 'sus_certificate'] as const;
 export type CustomerCodeKind = (typeof CUSTOMER_CODE_KINDS)[number];
 /** At most this many codes in the file, the newest first (a customer of many years keeps them all in «سجل الترميز»). */
 export const CUSTOMER_CODES_LIMIT = 200;
 
+interface DocRef {
+  id: string;
+  number: string;
+}
+
 /**
  * «مستندات العميل» [DECISIONS §52 ح; POL-ADM-001 controls 5–7]: every official code the customer's documents had —
  * the live one, a cancelled one with its reason, one superseded by «إصدار معدّل» with the code that replaced it — read
- * from «سجل الترميز» and never copied. The caller passes only the documents he may see on their own lists (the quotes
- * under his quote scope, the contracts and their certificates under his contract scope), so every row opens its page.
- * Null when he may see neither list.
+ * from «سجل الترميز» and never copied. The caller passes only the documents the reader may see on their own lists (the
+ * quotes under his quote scope, the contracts and their certificates under his contract scope, Sustainability's
+ * certificates when its module lets him read them), so every row opens its page. Null when he may see none of the
+ * lists. A row carries the code, its state and the document's reference only: no amount, no discount, no note.
  */
 export async function customerDocumentCodes(docs: {
-  quotes: { id: string; number: string }[] | null;
-  contracts: { id: string; number: string }[] | null;
-  certificates: { id: string; number: string; contractId: string }[] | null;
+  quotes: DocRef[] | null;
+  contracts: DocRef[] | null;
+  certificates: (DocRef & { contractId: string })[] | null;
+  /** Read by Sustainability for a reader who may see its certificates (null otherwise); the link is its own page. */
+  susCertificates?: (DocRef & { link: string })[] | null;
 }) {
-  if (docs.quotes === null && docs.contracts === null) return null;
+  if (docs.quotes === null && docs.contracts === null && !docs.susCertificates) return null;
   const T = SALES_CODING_DOCUMENT_TYPES;
-  const byType: Record<
-    string,
-    { kind: CustomerCodeKind; rows: Map<string, { number: string; link: string }> }
-  > = {
-    [T.quote]: {
-      kind: 'quote',
-      rows: new Map(
-        (docs.quotes ?? []).map((q) => [q.id, { number: q.number, link: `/sales/quotes/${q.id}` }]),
-      ),
-    },
-    [T.contract]: {
-      kind: 'contract',
-      rows: new Map(
-        (docs.contracts ?? []).map((c) => [c.id, { number: c.number, link: `/sales/contracts/${c.id}` }]),
-      ),
-    },
-    [T.certificate]: {
-      kind: 'certificate',
-      rows: new Map(
-        (docs.certificates ?? []).map((c) => [
-          c.id,
-          { number: c.number, link: `/sales/contracts/${c.contractId}` },
-        ]),
-      ),
-    },
+  const source = (kind: CustomerCodeKind, rows: [string, { number: string; link: string }][]) => ({
+    kind,
+    rows: new Map(rows),
+  });
+  const byType: Record<string, ReturnType<typeof source>> = {
+    [T.quote]: source(
+      'quote',
+      (docs.quotes ?? []).map((q) => [q.id, { number: q.number, link: `/sales/quotes/${q.id}` }]),
+    ),
+    [T.contract]: source(
+      'contract',
+      (docs.contracts ?? []).map((c) => [c.id, { number: c.number, link: `/sales/contracts/${c.id}` }]),
+    ),
+    [T.certificate]: source(
+      'certificate',
+      (docs.certificates ?? []).map((c) => [
+        c.id,
+        { number: c.number, link: `/sales/contracts/${c.contractId}` },
+      ]),
+    ),
+    [SUS_CODING_DOCUMENT_TYPES.certificate]: source(
+      'sus_certificate',
+      (docs.susCertificates ?? []).map((c) => [c.id, { number: c.number, link: c.link }]),
+    ),
   };
   const or = Object.entries(byType)
     .filter(([, v]) => v.rows.size)
@@ -231,26 +245,68 @@ export async function customerDocumentCodes(docs: {
     .sort({ issuedAt: -1, code: -1 })
     .limit(CUSTOMER_CODES_LIMIT)
     .lean();
-  return (await viewsOf(rows)).map((v) => {
-    const own = byType[v.documentType]!;
-    const doc = own.rows.get(v.documentId)!;
-    return {
-      code: v.code,
-      kind: own.kind,
-      typeAr: v.typeAr,
-      classification: v.classification,
-      classificationAr: v.classificationAr,
-      documentId: v.documentId,
-      recordNumber: doc.number,
-      title: v.title,
-      link: doc.link,
-      issuedAt: v.issuedAt,
-      state: v.state,
-      stateAr: v.stateAr,
-      amendsCode: v.amendsCode,
-      amendedBy: v.amendedBy,
-      cancelledAt: v.cancelledAt,
-      cancelReason: v.cancelReason,
-    };
+  return (await viewsOf(rows)).flatMap((v) => {
+    const own = byType[v.documentType];
+    const doc = own?.rows.get(v.documentId);
+    if (!own || !doc) return [];
+    return [
+      {
+        code: v.code,
+        kind: own.kind,
+        typeAr: v.typeAr,
+        classification: v.classification,
+        classificationAr: v.classificationAr,
+        documentId: v.documentId,
+        recordNumber: doc.number,
+        link: doc.link,
+        issuedAt: v.issuedAt,
+        state: v.state,
+        stateAr: v.stateAr,
+        amendsCode: v.amendsCode,
+        amendedBy: v.amendedBy,
+        cancelledAt: v.cancelledAt,
+        cancelReason: v.cancelReason,
+      },
+    ];
   });
+}
+
+/**
+ * «يصدر الرمز عند الاعتماد» [DECISIONS §52 ح; POL-ADM-001 «متى يصدر»]: the customer's documents still before their
+ * final approval — a quote in draft or waiting for its approval, a contract in draft — with their own state and no
+ * code. A document that left these states without a code (approved before the policy, or cancelled as a draft) never
+ * takes one, so it is not listed here; it stays in its own list under its record number.
+ */
+export const AWAITING_CODE_STATES = {
+  quote: ['draft', 'pending_approval'],
+  contract: ['draft'],
+} as const;
+export function documentsAwaitingCode(docs: {
+  quotes: (DocRef & { state: string; code?: string | null; version?: number | null })[] | null;
+  contracts: (DocRef & { state: string; code?: string | null })[] | null;
+}) {
+  if (docs.quotes === null && docs.contracts === null) return null;
+  const quotes = (docs.quotes ?? [])
+    .filter((q) => !q.code && (AWAITING_CODE_STATES.quote as readonly string[]).includes(q.state))
+    .map((q) => ({
+      kind: 'quote' as const,
+      documentId: q.id,
+      recordNumber: q.number,
+      version: q.version ?? 1,
+      link: `/sales/quotes/${q.id}`,
+      state: q.state,
+      stateAr: QUOTE_STATE_AR[q.state as QuoteState] ?? q.state,
+    }));
+  const contracts = (docs.contracts ?? [])
+    .filter((c) => !c.code && (AWAITING_CODE_STATES.contract as readonly string[]).includes(c.state))
+    .map((c) => ({
+      kind: 'contract' as const,
+      documentId: c.id,
+      recordNumber: c.number,
+      version: 1,
+      link: `/sales/contracts/${c.id}`,
+      state: c.state,
+      stateAr: SALES_CONTRACT_STATE_AR[c.state as keyof typeof SALES_CONTRACT_STATE_AR] ?? c.state,
+    }));
+  return [...quotes, ...contracts];
 }

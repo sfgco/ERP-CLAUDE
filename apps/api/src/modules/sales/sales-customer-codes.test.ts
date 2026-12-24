@@ -1,11 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import request from 'supertest';
+import { Types } from 'mongoose';
+import type { RoleAssignment } from '@eayni/shared';
 import { auth, loginAs, makeDepartment, makeUser, testApp } from '../../test/helpers';
 import { setSetting } from '../../core/settings/service';
-import { SYSTEM_ACTOR } from '../../core/http/context';
+import { SYSTEM_ACTOR, type AuthedRequest } from '../../core/http/context';
+import { effectivePermission, roleCodesOf } from '../../core/rbac/service';
 import { AuditLog } from '../../core/audit/model';
 import { EmailMessage } from '../../core/email/model';
-import { customerDocumentCodes } from './coding';
+import { issueCode } from '../../core/coding';
+import type { User } from '../../core/auth/model';
+import { Customer } from '../crm/model';
+import { SusCertificate, SusEntity } from '../sustainability/model';
+import { customerDocumentCodes, documentsAwaitingCode } from './coding';
+import { createContract } from './contracts.service';
+import { Quote } from './quotes.model';
 
 /**
  * «الترميز للعملاء» [POL-ADM-001; SAL §4, §6.3, §7.3; DECISIONS §47, §52 ح]: the documents that go to the customer
@@ -53,12 +62,45 @@ async function setup() {
     .send({ kind: 'service', nameAr: 'زيارة جمع تجريبية', unit: 'visit', priceHalalas: 350_00 });
   expect(visit.status, JSON.stringify(visit.body)).toBe(201);
   return {
+    u,
     t,
+    sales,
     customerId: customer.body._id as string,
     otherId: other.body._id as string,
     visitId: visit.body._id as string,
   };
 }
+/** A request as the service sees it, for the one path with no route (a contract created as a draft). */
+async function reqOf(u: InstanceType<typeof User>, resource: string, action: 'create' | 'edit' | 'view') {
+  const deptId = u.departmentId ? String(u.departmentId) : undefined;
+  const eff = await effectivePermission(u.roles as RoleAssignment[], deptId, resource, action, String(u._id));
+  const roleCodes = await roleCodesOf(u.roles as RoleAssignment[], deptId);
+  return {
+    auth: { user: u, roleCodes, ip: '', userAgent: 'test', requestId: 'test', session: {} as never },
+    authz: { resource, action, scope: eff?.scope ?? 'own', departmentIds: eff?.departmentIds ?? [] },
+    ip: '127.0.0.1',
+    headers: {},
+  } as unknown as AuthedRequest;
+}
+/** The only keys a row of «مستندات العميل» carries: the code, its state and the document's reference. */
+const CODE_ROW_KEYS = [
+  'amendedBy',
+  'amendsCode',
+  'cancelReason',
+  'cancelledAt',
+  'classification',
+  'classificationAr',
+  'code',
+  'documentId',
+  'issuedAt',
+  'kind',
+  'link',
+  'recordNumber',
+  'state',
+  'stateAr',
+  'typeAr',
+];
+const PENDING_ROW_KEYS = ['documentId', 'kind', 'link', 'recordNumber', 'state', 'stateAr', 'version'];
 const newContract = (token: string, body: Record<string, unknown>) =>
   request(app())
     .post('/api/v1/sales/contracts')
@@ -252,5 +294,243 @@ describe('§52 ح — the customer’s documents carry their codes [POL-ADM-001;
       certificates: [],
     });
     expect(onlyContracts!.map((r) => r.code)).toEqual([`CTR-CLN-${YEAR}-001`]);
+    expect(documentsAwaitingCode({ quotes: null, contracts: null })).toBeNull();
+  });
+});
+
+describe('§52 ح — documents before their approval, the reader’s scope, no internal field', () => {
+  it('a draft or waiting quote and a draft contract show their state and no code; approved, the code replaces it', async () => {
+    const { u, t, customerId, visitId } = await setup();
+    const draft = await request(app())
+      .post('/api/v1/sales/quotes')
+      .set(auth(t.reem))
+      .send({ customerId, lines: [{ itemId: visitId, quantity: 1 }] });
+    expect(draft.status, JSON.stringify(draft.body)).toBe(201);
+    const waiting = await request(app())
+      .post('/api/v1/sales/quotes')
+      .set(auth(t.reem))
+      .send({
+        customerId,
+        lines: [{ itemId: visitId, quantity: 3, discountPercentBp: 500 }],
+        discountReason: 'سبب تجريبي',
+      });
+    const submitted = await request(app())
+      .post(`/api/v1/sales/quotes/${waiting.body._id}/submit`)
+      .set(auth(t.reem));
+    expect(submitted.body.state).toBe('pending_approval');
+    const contract = (await createContract(
+      await reqOf(u.reem, 'sales.contracts', 'create'),
+      { customerId, contractType: 'توريد حاويات', startDate: day(-1), endDate: day(100) },
+      'draft',
+    )) as { _id: unknown; number: string; state: string };
+    expect(contract.state).toBe('draft');
+    // A draft cancelled before its approval never takes a code: it is in neither list.
+    const dropped = await request(app())
+      .post('/api/v1/sales/quotes')
+      .set(auth(t.reem))
+      .send({ customerId, lines: [{ itemId: visitId, quantity: 2 }] });
+    const cancelled = await request(app())
+      .post(`/api/v1/sales/quotes/${dropped.body._id}/cancel`)
+      .set(auth(t.reem))
+      .send({ reason: 'لم يعد العميل مهتماً' });
+    expect(cancelled.status, JSON.stringify(cancelled.body)).toBe(200);
+
+    const before = await docsOf(t.reem, customerId);
+    expect(before.status, JSON.stringify(before.body)).toBe(200);
+    expect(before.body.codes).toEqual([]);
+    const pending = before.body.codesPending as Record<string, unknown>[];
+    expect(pending.map((p) => p.documentId).sort()).toEqual(
+      [draft.body._id, waiting.body._id, String(contract._id)].sort(),
+    );
+    for (const p of pending) {
+      expect(Object.keys(p).sort()).toEqual(PENDING_ROW_KEYS);
+      expect(p).not.toHaveProperty('code');
+    }
+    expect(pending.find((p) => p.documentId === draft.body._id)).toMatchObject({
+      kind: 'quote',
+      state: 'draft',
+      stateAr: 'مسودة',
+      recordNumber: draft.body.number,
+      link: `/sales/quotes/${draft.body._id}`,
+    });
+    expect(pending.find((p) => p.documentId === waiting.body._id)).toMatchObject({
+      kind: 'quote',
+      state: 'pending_approval',
+      stateAr: 'بانتظار الاعتماد',
+    });
+    expect(pending.find((p) => p.documentId === String(contract._id))).toMatchObject({
+      kind: 'contract',
+      state: 'draft',
+      stateAr: 'مسودة',
+      recordNumber: contract.number,
+      link: `/sales/contracts/${String(contract._id)}`,
+    });
+
+    // The executive approves the waiting quote: it leaves «يصدر الرمز عند الاعتماد» and its code is listed.
+    const ok = await request(app())
+      .post(`/api/v1/sales/quotes/${waiting.body._id}/approve`)
+      .set(auth(t.ceo))
+      .send({});
+    expect(ok.body).toMatchObject({ state: 'approved', code: `QTN-GEN-${YEAR}-001` });
+    const after = await docsOf(t.reem, customerId);
+    expect((after.body.codes as CodeRow[]).map((c) => c.code)).toEqual([`QTN-GEN-${YEAR}-001`]);
+    expect((after.body.codesPending as { documentId: string }[]).map((p) => p.documentId).sort()).toEqual(
+      [draft.body._id, String(contract._id)].sort(),
+    );
+  });
+
+  it('a representative sees only the codes of the documents on his own lists; the manager sees them all; no row carries a price, a discount or a note', async () => {
+    const { u, t, customerId, visitId } = await setup();
+    const quote = async (body: Record<string, unknown>) => {
+      const q = await request(app())
+        .post('/api/v1/sales/quotes')
+        .set(auth(t.reem))
+        .send({ customerId, ...body });
+      expect(q.status, JSON.stringify(q.body)).toBe(201);
+      const s = await request(app()).post(`/api/v1/sales/quotes/${q.body._id}/submit`).set(auth(t.reem));
+      if (s.body.state === 'pending_approval')
+        await request(app()).post(`/api/v1/sales/quotes/${q.body._id}/approve`).set(auth(t.ceo)).send({});
+      return q.body._id as string;
+    };
+    const mine = await quote({
+      lines: [{ itemId: visitId, quantity: 2, discountPercentBp: 700 }],
+      discountReason: 'سبب داخلي تجريبي للخصم',
+      internalNotes: 'ملاحظة داخلية تجريبية',
+      notesForCustomer: 'ملاحظة للعميل',
+    });
+    const colleagues = await quote({ lines: [{ itemId: visitId, quantity: 1 }] });
+    // The second quote is a colleague's (the manager handed it over): out of the representative's own scope.
+    await Quote.updateOne({ _id: colleagues }, { $set: { ownerUserId: u.nora._id } });
+    const draftOfColleague = await request(app())
+      .post('/api/v1/sales/quotes')
+      .set(auth(t.reem))
+      .send({ customerId, lines: [{ itemId: visitId, quantity: 5 }] });
+    await Quote.updateOne({ _id: draftOfColleague.body._id }, { $set: { ownerUserId: u.nora._id } });
+
+    const rep = await docsOf(t.reem, customerId);
+    expect(rep.status, JSON.stringify(rep.body)).toBe(200);
+    const repCodes = rep.body.codes as CodeRow[];
+    expect(repCodes.map((c) => c.code)).toEqual([`QTN-GEN-${YEAR}-001`]);
+    expect(repCodes[0]).toMatchObject({ documentId: mine, link: `/sales/quotes/${mine}` });
+    expect(rep.body.codesPending).toEqual([]);
+    const mgr = await docsOf(t.mgr, customerId);
+    expect((mgr.body.codes as CodeRow[]).map((c) => c.code).sort()).toEqual(
+      [`QTN-GEN-${YEAR}-001`, `QTN-GEN-${YEAR}-002`].sort(),
+    );
+    expect((mgr.body.codesPending as { documentId: string }[]).map((p) => p.documentId)).toEqual([
+      draftOfColleague.body._id,
+    ]);
+    // Every row is the code, its state and the reference — nothing of the quote's internal fields or amounts.
+    for (const body of [rep.body, mgr.body]) {
+      for (const row of body.codes as Record<string, unknown>[])
+        expect(Object.keys(row).sort()).toEqual(CODE_ROW_KEYS);
+      const text = JSON.stringify({ codes: body.codes, pending: body.codesPending });
+      for (const leak of [
+        'سبب داخلي تجريبي للخصم',
+        'ملاحظة داخلية تجريبية',
+        'ملاحظة للعميل',
+        'Halalas',
+        'discount',
+        'internalNotes',
+        'listPrice',
+        'previous',
+      ])
+        expect(text, leak).not.toContain(leak);
+    }
+  });
+
+  it('Sustainability’s certificates to the entity of the customer’s party: listed for a reader its module lets see them, never for a Sales representative', async () => {
+    const { t, customerId } = await setup();
+    const sus = await makeDepartment('sustainability', 'التنمية المستدامة والشراكات');
+    const partyId = new Types.ObjectId();
+    await Customer.updateOne({ _id: customerId }, { $set: { partyId } });
+    const entity = await SusEntity.create({ partyId, sector: 'غير ربحي', region: 'الرياض' });
+    const cert = await SusCertificate.create({
+      number: 'CRT-2026-90001',
+      initiativeId: new Types.ObjectId(),
+      entityId: entity._id,
+      weightKg: 120,
+      attachmentId: new Types.ObjectId(),
+      issuedByUserId: new Types.ObjectId(),
+      issuedAt: new Date(),
+    });
+    const issued = await issueCode(
+      {
+        classification: 'CRT-CMP',
+        documentType: 'sustainability.certificate',
+        documentId: String(cert._id),
+        title: 'شهادة للجهة — تجريبية',
+        departmentId: String(sus._id),
+        link: `/sustainability/initiatives/${String(cert.initiativeId)}`,
+      },
+      SYSTEM_ACTOR,
+    );
+    expect(issued.code).toBe(`CRT-CMP-${YEAR}-001`);
+    // Another entity's certificate never shows in this file.
+    const elsewhere = await SusEntity.create({
+      partyId: new Types.ObjectId(),
+      sector: 'تعليمي',
+      region: 'جدة',
+    });
+    const foreign = await SusCertificate.create({
+      number: 'CRT-2026-90002',
+      initiativeId: new Types.ObjectId(),
+      entityId: elsewhere._id,
+      weightKg: 80,
+      attachmentId: new Types.ObjectId(),
+      issuedByUserId: new Types.ObjectId(),
+      issuedAt: new Date(),
+    });
+    await issueCode(
+      {
+        classification: 'CRT-CMP',
+        documentType: 'sustainability.certificate',
+        documentId: String(foreign._id),
+        title: 'شهادة لجهة أخرى — تجريبية',
+        departmentId: String(sus._id),
+        link: `/sustainability/initiatives/${String(foreign.initiativeId)}`,
+      },
+      SYSTEM_ACTOR,
+    );
+
+    const exec = await docsOf(t.ceo, customerId);
+    expect(exec.status, JSON.stringify(exec.body)).toBe(200);
+    expect(exec.body.codes as CodeRow[]).toEqual([
+      expect.objectContaining({
+        code: `CRT-CMP-${YEAR}-001`,
+        kind: 'sus_certificate',
+        state: 'approved',
+        recordNumber: 'CRT-2026-90001',
+        link: '/sustainability/certificates',
+      }),
+    ]);
+    // The representative holds no `sustainability.certificates` view: Sustainability adds nothing to his file.
+    const rep = await docsOf(t.reem, customerId);
+    expect(rep.status, JSON.stringify(rep.body)).toBe(200);
+    expect(rep.body.codes).toEqual([]);
+  });
+
+  it('a subject the employee wrote without the quote’s code gets it; one that names it is kept as written', async () => {
+    const { t, customerId, visitId } = await setup();
+    const send = async (subject: string) => {
+      const q = await request(app())
+        .post('/api/v1/sales/quotes')
+        .set(auth(t.reem))
+        .send({ customerId, lines: [{ itemId: visitId, quantity: 1 }] });
+      const ok = await request(app()).post(`/api/v1/sales/quotes/${q.body._id}/submit`).set(auth(t.reem));
+      const sent = await request(app())
+        .post(`/api/v1/sales/quotes/${q.body._id}/send`)
+        .set(auth(t.reem))
+        .send({ to: ['buyer@customer.example'], subject, body: 'نص الرسالة كما كتبه الموظف' });
+      expect(sent.status, JSON.stringify(sent.body)).toBe(200);
+      const mail = await EmailMessage.findOne({ recordType: 'quote', recordId: String(q.body._id) }).lean();
+      return { code: ok.body.code as string, mail };
+    };
+    const typed = await send('عرضنا لكم');
+    expect(typed.code).toBe(`QTN-GEN-${YEAR}-001`);
+    expect(typed.mail?.subject).toBe(`عرضنا لكم — QTN-GEN-${YEAR}-001`);
+    expect(typed.mail?.bodyText).toBe('نص الرسالة كما كتبه الموظف');
+    const named = await send(`عرض السعر QTN-GEN-${YEAR}-002`);
+    expect(named.mail?.subject).toBe(`عرض السعر QTN-GEN-${YEAR}-002`);
   });
 });

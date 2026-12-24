@@ -1069,7 +1069,14 @@ export async function sendQuote(
       sensitive: false,
     },
   ]);
-  const subject = input.subject ?? `عرض سعر ${docNumber} — ${orgName}`;
+  // DECISIONS §52 ح: the email names the quote by its official code (the record's number for one approved before the
+  // policy) — a subject the employee wrote without it gets it at its end; his body stays his own words.
+  const typed = input.subject?.trim();
+  const subject = typed
+    ? typed.includes(docNumber)
+      ? typed
+      : `${typed} — ${docNumber}`
+    : `عرض سعر ${docNumber} — ${orgName}`;
   const bodyText =
     input.body ??
     `السادة ${customer.nameAr}،\nنرفق لكم عرض السعر رقم ${docNumber} بقيمة إجمالية ${sar(q.totalHalalas)} شاملة الضريبة، ساري حتى ${fmtDate(dto.validUntil!)}.\nمع التحية،\n${req.auth.user.displayNameAr}`;
