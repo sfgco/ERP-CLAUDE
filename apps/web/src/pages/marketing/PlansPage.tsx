@@ -10,6 +10,7 @@ import { riyadhParts } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { activeFilterCount, Alert, Badge, Button, Card, cx, DateInput, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { PdfButton } from '@/shared/ui/PdfButton';
 import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
 import { pct, projectTone, useContent, useMarketingMeta, usePlans, useProjects, type PlanFull, type PlanItem } from './_data';
@@ -221,6 +222,7 @@ export function PlanPage() {
         actions={
           <>
             <Badge tone={projectTone[p.state]}>{p.stateAr}</Badge>
+            <PdfButton kind="marketing.plan" id={p._id} />
             {p.can.edit && (
               <Button variant="secondary" onClick={() => setEditing(true)}>
                 {t('mkt.plans.editItems')}

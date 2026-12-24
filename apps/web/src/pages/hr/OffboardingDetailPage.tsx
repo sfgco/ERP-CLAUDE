@@ -9,6 +9,7 @@ import { usePrefs } from '@/lib/preferences';
 import { useAuth } from '@/lib/auth';
 import { riyadhToday } from '@/lib/dates';
 import { Alert, Badge, Button, Card, Dialog, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, cx, DateInput, FormActions } from '@/shared/ui';
+import { PdfButton } from '@/shared/ui/PdfButton';
 import { useToast } from '@/shared/ui/Toast';
 import { actorLabel, labelOf } from '@/lib/labels';
 import { hearingLine, offboardingTone, riyals, settlementTone, type EosPolicyView, type OffboardingDetail } from './_h3b';
@@ -163,8 +164,9 @@ export function OffboardingDetailPage() {
         <Card
           className="mt-3"
           title={
-            <span className="flex items-center gap-2">
+            <span className="flex flex-wrap items-center gap-2">
               {t('offboarding.settlement')} <Badge tone={settlementTone[s.state]}>{t(`offboarding.settlementStates.${s.state}`)}</Badge>
+              {s.lines.length > 0 && <PdfButton kind="hr.settlement" id={o._id} />}
             </span>
           }
           actions={
