@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/lib/auth';
+import { hasEmployeeFile } from '@/lib/employeeFile';
 import { Alert, PageHeader } from '@/shared/ui';
 
 /**
@@ -8,7 +9,7 @@ import { Alert, PageHeader } from '@/shared/ui';
  * the file's endpoints nothing; the API still refuses a direct call (golden rule 1).
  */
 export function useHasEmployeeFile(): boolean {
-  return !!useAuth().user?.hasEmployeeFile;
+  return hasEmployeeFile(useAuth().user);
 }
 
 /** A «ملفي» page opened by an account with no employee file (the system admin): one line, and no request behind it. */

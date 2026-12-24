@@ -17,6 +17,8 @@ import { MyWarningsTab } from '@/pages/me/WarningsTab';
 import { AttendancePage } from '@/pages/me/AttendancePage';
 import { MyPerformanceTab, MyRequestsTab } from '@/pages/me/ProfileTabs';
 import { MyOffboardingPage } from '@/pages/me/OffboardingPage';
+import { ReportsListPage } from '@/pages/reports/ReportsListPage';
+import { hasEmployeeFile } from '@/lib/employeeFile';
 
 /**
  * QA HR-5 (owner 2026-12-24) [EP §4, §5; DECISIONS §40 Q29]: an account with no employee file — the system admin — has no
@@ -30,7 +32,8 @@ import { MyOffboardingPage } from '@/pages/me/OffboardingPage';
 
 type Grant = { resource: string; actions: string[]; scope: string };
 const me = vi.hoisted(() => ({
-  hasFile: false,
+  hasFile: false as boolean | undefined,
+  employeeId: undefined as string | undefined,
   grants: [] as { resource: string; actions: string[]; scope: string }[],
 }));
 const asked = vi.hoisted(() => [] as string[]);
@@ -48,6 +51,7 @@ vi.mock('@/lib/auth', () => ({
       mfaEnabled: false,
       mfaRequired: false,
       hasEmployeeFile: me.hasFile,
+      employeeId: me.employeeId,
     },
     mfa: 'none',
     mustChangePassword: false,
@@ -109,9 +113,13 @@ const FILE_ENDPOINTS = [
 ];
 
 /** Server-renders a page, then runs the queryFn of every query it left enabled: the endpoints the page would ask. */
-async function open(el: ReactElement): Promise<{ html: string; asked: string[] }> {
+async function open(
+  el: ReactElement,
+  data: [readonly unknown[], unknown][] = [],
+): Promise<{ html: string; asked: string[] }> {
   asked.length = 0;
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  for (const [key, value] of data) qc.setQueryData(key, value);
   const html = renderToStaticMarkup(
     h(
       QueryClientProvider,
@@ -156,6 +164,7 @@ const PAGES: [string, () => ReactElement][] = [
 describe('QA HR-5 — an account with no employee file has no «ملفي» [EP §4, §5; DECISIONS §40 Q29]', () => {
   beforeEach(() => {
     me.grants = EMPLOYEE;
+    me.employeeId = undefined;
   });
 
   it('the home: no request to the file, no file-backed quick action; greeted by the account name', async () => {
@@ -201,5 +210,39 @@ describe('QA HR-5 — an account with no employee file has no «ملفي» [EP �
       expect(fileCalls(paths), to).toEqual(expect.arrayContaining(expected[to]!));
       expect(html, to).not.toContain(ar.profile.noFile);
     }
+  });
+
+  // A report the executive asked me for, so the «answer» door is drawn when it may be.
+  const REQUESTED: [readonly unknown[], unknown][] = [
+    [
+      ['reports', 'requests', 'all'],
+      { items: [{ _id: 'rq-1', type: 'weekly', managerName: 'الإدارة التنفيذية', note: 'تقرير تجريبي' }] },
+    ],
+  ];
+
+  it('«التقارير»: no «رفع تقرير» and no «الرد» without a file (the server refuses the report); both with one', async () => {
+    me.hasFile = false;
+    const none = await open(h(ReportsListPage, { view: 'mine' }), REQUESTED);
+    expect(none.html).toContain('تقرير تجريبي');
+    expect(none.html).not.toContain(ar.reports.new);
+    expect(none.html).not.toContain(ar.reports.answer);
+    me.hasFile = true;
+    const mine = await open(h(ReportsListPage, { view: 'mine' }), REQUESTED);
+    expect(mine.html).toContain(ar.reports.new);
+    expect(mine.html).toContain(ar.reports.answer);
+  });
+
+  it('an API that does not send `hasEmployeeFile` yet: the stored `employeeId` stands in, so «ملفي» is not hidden from everyone', async () => {
+    expect(hasEmployeeFile({ hasEmployeeFile: undefined, employeeId: 'e-1' })).toBe(true);
+    expect(hasEmployeeFile({ hasEmployeeFile: undefined, employeeId: undefined })).toBe(false);
+    // Once the API sends it, its answer wins over the stored link.
+    expect(hasEmployeeFile({ hasEmployeeFile: false, employeeId: 'e-1' })).toBe(false);
+    expect(hasEmployeeFile(null)).toBe(false);
+    me.hasFile = undefined;
+    me.employeeId = 'e-1';
+    const page = await open(h(ProfilePage));
+    expect(fileCalls(page.asked)).toEqual(['/hr/me']);
+    me.employeeId = undefined;
+    expect(fileCalls((await open(h(ProfilePage))).asked)).toEqual([]);
   });
 });

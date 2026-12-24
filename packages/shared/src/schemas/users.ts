@@ -44,9 +44,10 @@ export interface CurrentUser {
   employeeId?: string;
   /**
    * The account has an employee file (HR's own lookup): without one there is no «ملفي» to show, and the portal never
-   * asks for it (QA HR-5; DECISIONS §40 Q29). The system admin may have none.
+   * asks for it (QA HR-5; DECISIONS §40 Q29). The system admin may have none. Always sent by this API; optional only so a
+   * web newer than its API falls back to `employeeId`.
    */
-  hasEmployeeFile: boolean;
+  hasEmployeeFile?: boolean;
   status: (typeof ACCOUNT_STATUSES)[number];
   mfaEnabled: boolean;
   mfaRequired: boolean;

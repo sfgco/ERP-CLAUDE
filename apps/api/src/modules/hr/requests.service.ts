@@ -151,11 +151,16 @@ async function notifyPending(request: HrRequestDoc, employee: EmployeeDoc) {
   }
 }
 
-/** Direct manager at submission time (user id). */
-async function managerUserIdOf(employee: EmployeeDoc): Promise<string | undefined> {
+/**
+ * The direct manager a request can wait for (user id): the manager on the employee's file, when his account is active —
+ * not deleted, not disabled, not awaiting activation. Anyone else could never sign in to decide it, so the request goes
+ * to HR instead (QA FLW-24, owner 2026-12-24). One rule for the submission and for a manager change.
+ */
+async function activeManagerUserIdOf(employee: Pick<EmployeeDoc, 'directManagerId'>): Promise<string | undefined> {
   if (!employee.directManagerId) return undefined;
   const m = await Employee.findById(employee.directManagerId).select('userId').lean();
-  return m?.userId ? String(m.userId) : undefined;
+  if (!m?.userId) return undefined;
+  return (await User.exists({ _id: m.userId, status: 'active', deletedAt: null })) ? String(m.userId) : undefined;
 }
 
 export async function createRequest(
@@ -169,7 +174,7 @@ export async function createRequest(
   const route = await routeFor(input.type);
   const def = await getWorkflow('hr_request');
   const wf = await initWorkflow(def);
-  const managerUserId = await managerUserIdOf(employee);
+  const managerUserId = await activeManagerUserIdOf(employee);
   const flags: string[] = [];
   // H2 rules: leave balance and the 2025 event rules [HR §3.5.1, DECISIONS §21 Q7]; attendance request policies (Q3 / Q5 / Q6).
   if (input.type === 'leave')
@@ -587,6 +592,8 @@ async function moveToHr(
       {
         $set: { state: 'awaiting_hr', stateEnteredAt: now, dueAt, pendingWith: 'hr' },
         $unset: { directManagerUserId: 1 },
+        // The same flag a submission with no manager to wait for carries.
+        $addToSet: { flags: 'no_direct_manager' },
       },
       { session },
     );
@@ -626,7 +633,10 @@ async function moveToHr(
         action: 'transition',
         resource: 'hr.requests',
         resourceId: String(r._id),
-        before: { state: fromState, directManagerUserId: args.fromManagerUserId ?? null },
+        before: {
+          state: fromState,
+          directManagerUserId: r.directManagerUserId ? String(r.directManagerUserId) : null,
+        },
         after: { state: 'awaiting_hr', directManagerUserId: null },
         meta: { transition: 'moved_to_hr', cause, reason, changeReason: args.reason },
       },
@@ -649,7 +659,8 @@ async function moveToHr(
 /**
  * When the direct manager changes, open requests follow the new manager (DECISIONS §11.4). A request waiting for the
  * manager moves to the new one when they have an active account; when the manager was removed or has no active account
- * nobody could decide it, so it moves to HR (QA FLW-24) and HR is notified. Returns the count moved to the new manager.
+ * nobody could decide it, so it moves to HR (QA FLW-24) and HR is notified. A request a decision moved on first just
+ * follows the manager like any other open request. Returns the count moved to the new manager.
  */
 async function reassignPending(args: {
   employee: EmployeeDoc;
@@ -660,23 +671,24 @@ async function reassignPending(args: {
 }): Promise<number> {
   const open = await HrRequest.find({ employeeId: args.employee._id, closedAt: null, deletedAt: null });
   if (!open.length) return 0;
-  // Only a manager who can sign in and decide is a manager the request can wait for.
-  const target =
-    args.toManagerUserId &&
-    (await User.exists({ _id: args.toManagerUserId, status: 'active', deletedAt: null }))
-      ? args.toManagerUserId
-      : undefined;
+  // Only a manager who can sign in and decide is a manager the request can wait for (the submission's rule too).
+  const target = await activeManagerUserIdOf(args.employee);
   const cause = args.employee.directManagerId ? 'manager_without_account' : 'manager_removed';
   let moved = 0;
-  for (const r of open) {
-    const wasPending = r.state === 'awaiting_manager';
-    if (wasPending && !target) {
+  for (const loaded of open) {
+    let r = loaded;
+    if (r.state === 'awaiting_manager' && !target) {
       if (await moveToHr(r, args, cause)) {
         const doc = await HrRequest.findById(r._id);
         if (doc) await notifyPending(doc, args.employee);
+        continue;
       }
-      continue;
+      // A decision got there first: the request, as it now is, follows the manager like any other open one.
+      const fresh = await HrRequest.findOne({ _id: r._id, closedAt: null, deletedAt: null });
+      if (!fresh) continue;
+      r = fresh;
     }
+    const wasPending = r.state === 'awaiting_manager' && !!target;
     // Request, stage log and action log move together (review G9).
     await withTransaction(async (session) => {
       r.directManagerUserId = (target ?? undefined) as never;

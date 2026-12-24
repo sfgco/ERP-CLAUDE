@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { INVITATION_PRIVACY_VERSION } from '@eayni/shared';
 import {
@@ -15,7 +15,7 @@ import { setSetting } from './core/settings/service';
 import { SYSTEM_ACTOR } from './core/http/context';
 import { AuditLog } from './core/audit/model';
 import { StageLog } from './core/workflow/model';
-import { HrRequestAction } from './modules/hr/requests.model';
+import { HrRequest, HrRequestAction } from './modules/hr/requests.model';
 import { govSetup } from './test/govFixtures';
 import { DocumentCode, DocumentCodeEvent } from './core/coding/model';
 import { GovLetterEvent } from './modules/governance/letters.model';
@@ -507,12 +507,22 @@ describe('Scenario 4 — HR self-service request: employee → direct manager �
       expect(res.body.state).toBe('awaiting_manager');
       return { id: res.body._id as string, number: res.body.number as string };
     };
-    /** The move is in the record, the stage log, the action log and the audit, with its reason, by HR's account. */
-    async function expectMovedToHr(hr: string, id: string, hrUserId: string, reasonPart: string) {
+    /**
+     * The move is in the record (with the «no manager» flag), the stage log, the action log and the audit — whose «before»
+     * names the manager the request was waiting for — with its reason, by HR's account.
+     */
+    async function expectMovedToHr(
+      hr: string,
+      id: string,
+      hrUserId: string,
+      reasonPart: string,
+      oldManagerUserId: string,
+    ) {
       const rec = await api(hr).get(`/hr/requests/${id}`);
       expect(rec.status).toBe(200);
       expect(rec.body).toMatchObject({ state: 'awaiting_hr', pendingWith: 'hr' });
       expect(rec.body.directManagerUserId).toBeUndefined();
+      expect(rec.body.flags).toContain('no_direct_manager');
       expect(rec.body.actions).toEqual(expect.arrayContaining(['approve', 'reject', 'return']));
       const t = await trail(id);
       expect(t.stages.at(-1)).toMatchObject({
@@ -532,14 +542,14 @@ describe('Scenario 4 — HR self-service request: employee → direct manager �
       expect(t.audits.at(-1)).toMatchObject({
         action: 'transition',
         actorUserId: hrUserId,
-        before: { state: 'awaiting_manager' },
-        after: { state: 'awaiting_hr' },
+        before: { state: 'awaiting_manager', directManagerUserId: oldManagerUserId },
+        after: { state: 'awaiting_hr', directManagerUserId: null },
         meta: { transition: 'moved_to_hr' },
       });
     }
 
     it('manager removed from the file → «بانتظار الموارد البشرية» with the reason in the stage log and audit, HR notified and decides along the route; the old manager can no longer act', async () => {
-      const { hr, staff, me, mgr, deptMgr } = await peopleSetup();
+      const { hr, boss, staff, me, mgr, deptMgr } = await peopleSetup();
       const hrUser = await User.findOne({ email: 'hr.officer@eayni.local' }).lean();
       const leave = await raiseLeave(me);
       const perm = await api(me).post('/hr/requests', {
@@ -553,7 +563,7 @@ describe('Scenario 4 — HR self-service request: employee → direct manager �
       const res = await changeManager(hr, staff._id, null);
       expect(res.status, JSON.stringify(res.body)).toBe(200);
       for (const id of [leave.id, perm.body._id as string, adv.id])
-        await expectMovedToHr(hr, id, String(hrUser!._id), 'أُزيل المدير المباشر');
+        await expectMovedToHr(hr, id, String(hrUser!._id), 'أُزيل المدير المباشر', boss.userId);
       // HR's own queue and notification center [EP §15].
       expect((await numbersIn(hr, 'queue')).sort()).toEqual(
         [leave.number, perm.body.number, adv.number].sort(),
@@ -628,7 +638,7 @@ describe('Scenario 4 — HR self-service request: employee → direct manager �
       expect(noAccount.body.userId).toBeFalsy();
       const first = await raiseLeave(me);
       expect((await changeManager(hr, staff._id, noAccount.body._id)).status).toBe(200);
-      await expectMovedToHr(hr, first.id, String(hrUser!._id), 'ليس له حساب نشط');
+      await expectMovedToHr(hr, first.id, String(hrUser!._id), 'ليس له حساب نشط', boss.userId);
       expect(await numbersIn(hr, 'queue')).toEqual([first.number]);
       expect((await act(mgr, first.id, 'approve')).status).toBe(404);
       expect((await act(hr, first.id, 'approve')).body.state).toBe('approved');
@@ -651,13 +661,57 @@ describe('Scenario 4 — HR self-service request: employee → direct manager �
       expect((await changeManager(hr, staff._id, boss._id)).status).toBe(200); // back to a manager who can sign in
       const second = await raiseLeave(me);
       expect((await changeManager(hr, staff._id, disabled.body._id)).status).toBe(200);
-      await expectMovedToHr(hr, second.id, String(hrUser!._id), 'ليس له حساب نشط');
+      await expectMovedToHr(hr, second.id, String(hrUser!._id), 'ليس له حساب نشط', boss.userId);
       const rec = await HrRequestAction.find({ requestId: second.id }).lean();
       expect(rec.at(-1)?.changes).toMatchObject({
         cause: 'manager_without_account',
         toManagerUserId: disabled.body.userId,
       });
       expect((await act(hr, second.id, 'approve')).body.state).toBe('approved');
+
+      // The submission follows the same rule: with the disabled manager on file, a new request never waits for him.
+      const third = await api(me).post('/hr/requests', {
+        type: 'leave',
+        details: {
+          leaveType: 'annual',
+          startDate: '2027-04-04',
+          endDate: '2027-04-05',
+          reason: 'إجازة تجريبية',
+        },
+      });
+      expect(third.status, JSON.stringify(third.body)).toBe(201);
+      expect(third.body).toMatchObject({ state: 'awaiting_hr', pendingWith: 'hr' });
+      expect(third.body.flags).toContain('no_direct_manager');
+      expect(third.body.directManagerUserId).toBeUndefined();
+      expect(await numbersIn(hr, 'queue')).toEqual([third.body.number]);
+    });
+
+    it('a manager decision that lands first wins: nothing moves to HR, and the request no longer names the old manager', async () => {
+      const { hr, staff, me, mgr } = await peopleSetup();
+      const leave = await raiseLeave(me);
+      // The race, replayed: the manager-change handler reads the open requests just before the manager's approval lands,
+      // so it is handed the copy read before the approval.
+      const stale = await HrRequest.find({ _id: leave.id });
+      expect((await act(mgr, leave.id, 'approve')).body.state).toBe('awaiting_hr');
+      const before = await trail(leave.id);
+      const spy = vi.spyOn(HrRequest, 'find').mockReturnValueOnce(Promise.resolve(stale) as never);
+      try {
+        expect((await changeManager(hr, staff._id, null)).status).toBe(200);
+        // The handler's own read of the employee's open requests is the one that was handed the stale copy.
+        const filter = (spy.mock.calls as unknown[][])[0]?.[0] as { employeeId?: unknown } | undefined;
+        expect(String(filter?.employeeId)).toBe(staff._id);
+      } finally {
+        spy.mockRestore();
+      }
+      const now = await HrRequest.findById(leave.id).lean();
+      expect(now).toMatchObject({ state: 'awaiting_hr', pendingWith: 'hr' });
+      expect(now?.directManagerUserId).toBeUndefined();
+      expect(now?.flags).not.toContain('no_direct_manager');
+      const after = await trail(leave.id);
+      expect(after.stages.map((x) => x.transition)).toEqual(before.stages.map((x) => x.transition));
+      expect(after.actions).toHaveLength(before.actions.length);
+      expect(after.audits).toHaveLength(before.audits.length);
+      expect((await act(hr, leave.id, 'approve')).body.state).toBe('approved');
     });
 
     it('manager replaced by one with an active account → the request moves to the new manager, who decides it (existing behaviour)', async () => {
