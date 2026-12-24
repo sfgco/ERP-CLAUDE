@@ -48,9 +48,10 @@ quotesRouter.post(
   '/preview',
   requireAuth(),
   authorize('sales.quotes', 'create'),
-  validate(z.object({ lines: createQuoteSchema.shape.lines })),
+  validate(createQuoteSchema.pick({ lines: true, requestId: true })),
   asyncHandler(async (req: AuthedRequest, res) => {
-    const computed = await svc.computeLines((req.body as { lines: CreateQuoteInput['lines'] }).lines);
+    const body = req.body as Pick<CreateQuoteInput, 'lines' | 'requestId'>;
+    const computed = await svc.computeLines(body.lines, body.requestId);
     res.json({ ...computed, approval: await svc.approvalLevelFor(computed.maxDiscountBp) });
   }),
 );

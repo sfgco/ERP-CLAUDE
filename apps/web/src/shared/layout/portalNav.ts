@@ -235,6 +235,9 @@ export interface NavRule {
 const wider = (c: NavContext, resource: string) => (c.scope(resource) ?? 'own') !== 'own';
 const isFinance = (c: NavContext) => c.hasRole('finance_staff', 'finance_manager');
 const own = (code: string) => (c: NavContext) => c.department === code;
+/** Whoever quotes a container sale finds Procurement's price list in the Sales group (DECISIONS §51); one entry a person. */
+const quotesContainers = (c: NavContext) =>
+  c.can('sales.quotes', 'create') && c.can('procurement.prices', 'view');
 /** The manager of the user's own department — a reader of its «الملخص الأسبوعي» (DECISIONS §45 Q14 (a)). */
 const managesOwn = (c: NavContext, code: string) => c.hasRole('department_manager') && c.department === code;
 const always = () => true;
@@ -434,6 +437,13 @@ export const GROUPS: NavGroup[] = [
         label: 'nav.pricelist',
         icon: HandCoins,
         show: (c) => c.can('sales.pricelist', 'view'),
+      },
+      // DECISIONS §51: what Sales sells a container for; it opens Procurement's page, to read.
+      {
+        to: '/procurement/prices',
+        label: 'nav.salesContainerPrices',
+        icon: Tag,
+        show: (c) => quotesContainers(c),
       },
       // Shown to whoever its route admits (sales.pricelist:view); the API narrows the approvals log to the reader's own
       // (ERP-006, accepted as intended — DECISIONS §41.2).
@@ -921,7 +931,7 @@ export const GROUPS: NavGroup[] = [
         to: '/procurement/prices',
         label: 'nav.prcPrices',
         icon: Tag,
-        show: (c) => c.can('procurement.prices', 'view'),
+        show: (c) => c.can('procurement.prices', 'view') && !quotesContainers(c),
       },
       {
         to: '/procurement/reports',

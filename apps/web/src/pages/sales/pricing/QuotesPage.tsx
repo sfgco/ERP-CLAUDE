@@ -31,6 +31,8 @@ import { sar } from '../../hr/_data';
 import { useCustomers } from '../_data';
 import { quoteTone, usePriceList, useQuotes } from './_data';
 import { QuoteLinesTable } from './QuoteLinesTable';
+import { ContainerSaleQuoteDialog } from './ContainerSaleQuoteDialog';
+import { useRequest } from '../requests/_data';
 import { DrillBanner, useDrill, type DrillKey } from '../DrillFilters';
 import { FilterBar } from '@/shared/ui/FilterBar';
 import { TAP } from '../_mobile';
@@ -192,6 +194,7 @@ export const linesPayload = (lines: LineDraft[]) =>
     }));
 export interface Preview {
   lines: {
+    prcItemId?: string;
     itemNameAr?: string;
     descriptionAr: string;
     unit: string;
@@ -213,20 +216,45 @@ export interface Preview {
   approval: { level: 'none' | 'manager' | 'executive'; limitsUnset: boolean };
 }
 
-/** Quote builder: lines from the approved price list, market price shown as a hint, server-computed totals and approval level [SAL §3 م2, §7.1, §7.2]. */
-export function QuoteBuilderDialog({
-  open,
-  onClose,
-  customerId: presetCustomer,
-  opportunityId,
-  requestId,
-}: {
+interface BuilderProps {
   open: boolean;
   onClose: () => void;
   customerId?: string;
   opportunityId?: string;
   requestId?: string;
-}) {
+}
+/** A new quote: a container sale's is made from Procurement's list (DECISIONS §51), any other from Sales' own. */
+export function QuoteBuilderDialog(props: BuilderProps) {
+  const { t } = useTranslation();
+  const request = useRequest(props.requestId ?? '');
+  if (props.requestId && request.isLoading)
+    return (
+      <Dialog open={props.open} onClose={props.onClose} title={t('sales.quotes.new')}>
+        <Spinner />
+      </Dialog>
+    );
+  const r = request.data;
+  if (r?.type === 'containerSale')
+    return (
+      <ContainerSaleQuoteDialog
+        onClose={props.onClose}
+        requestId={r._id}
+        customerId={r.customerId}
+        opportunityId={props.opportunityId}
+        count={typeof r.details.count === 'number' ? r.details.count : undefined}
+      />
+    );
+  return <PriceListQuoteDialog {...props} />;
+}
+
+/** Quote builder: lines from the approved price list, market price shown as a hint, server-computed totals and approval level [SAL §3 م2, §7.1, §7.2]. */
+function PriceListQuoteDialog({
+  open,
+  onClose,
+  customerId: presetCustomer,
+  opportunityId,
+  requestId,
+}: BuilderProps) {
   const { t } = useTranslation();
   const toast = useToast();
   const nav = useNavigate();
@@ -244,7 +272,7 @@ export function QuoteBuilderDialog({
   }, [presetCustomer]);
   const payloadLines = () => linesPayload(lines);
   const doPreview = useMutation({
-    mutationFn: () => post<Preview>('/sales/quotes/preview', { lines: payloadLines() }),
+    mutationFn: () => post<Preview>('/sales/quotes/preview', { requestId, lines: payloadLines() }),
     onSuccess: (p) => {
       setPreview(p);
       setError(undefined);
@@ -274,6 +302,7 @@ export function QuoteBuilderDialog({
       <div className="space-y-3">
         {error && <Alert kind="error">{error}</Alert>}
         {prices.data?.matrix.limitsUnset && <Alert kind="warning">{t('sales.pricelist.limitsUnset')}</Alert>}
+        <p className="text-sm text-slate-600">{t('sales.quotes.sale.fromRequest')}</p>
         {!presetCustomer && (
           <div className="grid grid-cols-2 gap-2">
             <Input

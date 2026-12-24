@@ -9,6 +9,7 @@ import type { Action, FieldRule, PermissionGrant, RoleDefinition } from '@eayni/
  *    rules of the calculation (`approve`), and the Excel export, are the manager's.
  *  - «سعر التكلفة يشوفه بس المشتريات والمالية والإدارة التنفيذية»: the field rule on `costHalalas`; a role without it reads
  *    the minimum price and the price with VAT only.
+ *  - «المبيعات تشوف أقل سعر بيع، والسعر مع الضريبة» (slice 2): both lists to read, no cost, no log of changes.
  *  - «التشغيل يراجع أسعار التوصيل»: the desk and the manager of Operations read the delivery and crane rates and send notes;
  *    the containers are not theirs, and the field staff see neither.
  */
@@ -45,6 +46,8 @@ export const PRICE_GRANTS_BY_ROLE: Record<string, { grants: PermissionGrant[]; f
   finance_staff: { grants: lists(['view']), fieldRules: [COST] },
   finance_manager: { grants: lists(['view']), fieldRules: [COST] },
   executive: { grants: [...lists(['view']), grant(PRICE_RESOURCES.reviews, ['view'])], fieldRules: [COST] },
+  sales_rep: { grants: lists(['view']) },
+  sales_manager: { grants: lists(['view']) },
   ops_staff: {
     grants: [grant(PRICE_RESOURCES.services, ['view']), grant(PRICE_RESOURCES.reviews, ['view', 'create'])],
   },

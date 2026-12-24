@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Paperclip } from 'lucide-react';
@@ -7,6 +7,7 @@ import { RENTAL_INSPECTION_PHASES, REQUEST_HOLDERS } from '@eayni/shared';
 import { patch, post } from '@/lib/api';
 import { localInputToIso } from '@/lib/dates';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
+import { useAuth } from '@/lib/auth';
 import { usePrefs } from '@/lib/preferences';
 import { actorLabel } from '@/lib/labels';
 import {
@@ -49,6 +50,8 @@ import {
 } from './_data';
 import { MaterialsPicker } from './NewRequestPage';
 import { TAP } from '../_mobile';
+import { quoteTone, useQuotes } from '../pricing/_data';
+import { ContainerSaleQuoteDialog } from '../pricing/ContainerSaleQuoteDialog';
 
 type Panel = 'inspection' | 'assessment' | 'task' | null;
 
@@ -137,6 +140,7 @@ export function RequestDetailPage() {
       </div>
 
       <RoutePanel r={r} onSaved={refresh} />
+      {isSales && r.type === 'containerSale' && <SaleQuotes r={r} />}
       {r.opsVisitPlan && (
         <p className="mt-2 text-sm text-slate-700">
           {t('sales.requests.opsVisitPlan', { scheduled: r.opsVisitPlan.scheduled, count: r.opsVisitPlan.count, done: r.opsVisitPlan.done })}
@@ -1464,5 +1468,54 @@ function DelayReasonDialog({
         </FormActions>
       </div>
     </Dialog>
+  );
+}
+
+/** The states in which a container sale is still being quoted: from the customer's approval on, its price is settled. */
+const QUOTING_STATES = ['new', 'quoting', 'quote_sent', 'negotiating'];
+/** «عروض السعر» of a container sale [SAL §5.1; DECISIONS §51]: its quotes, and a new one from Procurement's list. */
+function SaleQuotes({ r }: { r: RequestDetail }) {
+  const { t } = useTranslation();
+  const { can } = useAuth();
+  const [open, setOpen] = useState(false);
+  const quotes = useQuotes({ requestId: r._id, limit: 50 }, can('sales.quotes', 'view'));
+  const mayQuote = QUOTING_STATES.includes(r.state) && can('sales.quotes', 'create');
+  const rows = quotes.data?.items ?? [];
+  if (!mayQuote && !rows.length) return null;
+  return (
+    <Card
+      title={t('sales.quotes.title')}
+      className="mt-3"
+      actions={mayQuote && <Button onClick={() => setOpen(true)}>{t('sales.quotes.sale.new')}</Button>}
+    >
+      {quotes.isError ? (
+        <QueryError error={quotes.error} onRetry={() => quotes.refetch()} />
+      ) : quotes.isLoading ? (
+        <Spinner />
+      ) : !rows.length ? (
+        <p className="text-sm text-slate-600">{t('sales.quotes.sale.none')}</p>
+      ) : (
+        <ul className="space-y-2 text-sm">
+          {rows.map((q) => (
+            <li key={q._id} className="flex flex-wrap items-center gap-2">
+              <Link to={`/sales/quotes/${q._id}`} className={`text-brand-700 hover:underline ${TAP}`}>
+                <bdi>{q.code ?? q.number}</bdi>
+                {q.version > 1 ? ` (v${q.version})` : ''}
+              </Link>
+              <Badge tone={quoteTone[q.state]}>{q.stateAr}</Badge>
+              <span className="tabular">{sar(q.totalHalalas)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {open && (
+        <ContainerSaleQuoteDialog
+          onClose={() => setOpen(false)}
+          requestId={r._id}
+          customerId={r.customerId}
+          count={typeof r.details.count === 'number' ? r.details.count : undefined}
+        />
+      )}
+    </Card>
   );
 }

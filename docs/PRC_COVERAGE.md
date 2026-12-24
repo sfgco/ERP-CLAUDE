@@ -216,5 +216,5 @@ These rows belong to other departments' coverage files too; they are repeated he
 | 4 | صفحة بثلاثة تبويبات وسجل تغييرات | `PricesPage.tsx` · `PricesDialogs.tsx` | `procurement-prices.test.ts` | ✅ |
 | 5 | استيراد Excel أو CSV بشكل الملف مع معاينة الفروقات قبل الحفظ | `prices.xlsx.ts` · `prices.file.ts` · `prices.import.ts` · `PricesImport.tsx` | `prices.test.ts` | ✅ |
 | 6 | التشغيل يقرأ التوصيل والرافعات ويرسل ملاحظة مراجعة تصل إشعاراً | `procurement.priceReviews` · `procurement.prices.review_noted` | `prices.test.ts` · `procurement-prices.test.ts` | ✅ |
-| 7 | رقم المنتج غير فريد، ولكل صنف رقم داخلي؛ وصنف بلا سعر لا يُباع | `internalNumber` (`C-` / `D-` / `R-`)؛ «بلا سعر» | `prices.test.ts` | ✅ (البيع: الشريحة الثانية) |
-| 8 | بيع الحاويات بأقل سعر بيع، والتوصيل بالمسار، والرافعة بالمدينة | `sales-container-pricing` | — | ⏳ الشريحة الثانية |
+| 7 | رقم المنتج غير فريد، ولكل صنف رقم داخلي؛ وصنف بلا سعر لا يُباع | `internalNumber` (`C-` / `D-` / `R-`)؛ «بلا سعر» | `prices.test.ts` · `sales-container-pricing.test.ts` | ✅ |
+| 8 | بيع الحاويات بأقل سعر بيع، والتوصيل بالمسار، والرافعة بالمدينة؛ المبيعات ترفع السعر ولا تنزل عن الحد؛ ومستند العميل بالسعر النهائي فقط | `procurement/prices.sales.ts` `sellablePrices`؛ `sales/quotes.service.ts` `computeLines` والفحص عند الاعتماد والإرسال؛ `ContainerSaleQuoteDialog.tsx` | `apps/api/src/modules/sales/sales-container-pricing.test.ts` · `apps/web/src/test/sales-container-pricing.test.ts` | ✅ الشريحة الثانية |

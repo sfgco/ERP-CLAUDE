@@ -28,7 +28,9 @@ export interface PriceListResponse {
   canEdit: boolean;
 }
 export interface QuoteLine {
-  itemId: string;
+  /** An item of Sales' price list, or `prcItemId` of Procurement's on a container sale (DECISIONS §51). */
+  itemId?: string;
+  prcItemId?: string;
   /** The price-list item's name, on lines made since R3 (DECISIONS §42 Q14). */
   itemNameAr?: string;
   descriptionAr: string;
@@ -273,10 +275,11 @@ export const usePriceHistory = (id: string | null) =>
       }>(`/sales/pricelist/items/${id}/history`),
     enabled: !!id,
   });
-export const useQuotes = (params: Record<string, string | number | boolean | undefined>) =>
+export const useQuotes = (params: Record<string, string | number | boolean | undefined>, enabled = true) =>
   useQuery({
     queryKey: ['sales', 'quotes', params],
     queryFn: () => get<Paged<QuoteRow>>(`/sales/quotes?${qs(params)}`),
+    enabled,
   });
 export const useQuote = (id: string) =>
   useQuery({

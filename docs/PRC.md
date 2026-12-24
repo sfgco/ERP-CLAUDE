@@ -115,7 +115,7 @@ The reviewer's guide, with the questions for the Procurement manager, is `docs/R
 1. nasser → «قائمة الأسعار» `/procurement/prices`: the tabs «الحاويات» (outdoor, indoor), «التوصيل», «الرافعات»; cost, minimum price, VAT and total per item; «بلا سعر» on an item without a price.
 2. «سعر جديد»: the figures follow the typing; with a coming day the current price stays and the next one shows beside it. «سجل التغييرات» has the old and new price, the person and the time.
 3. «تصدير Excel», change a price in the file, «استيراد ملف»: the preview lists the differences; «حفظ» writes them as new entries.
-4. talal: the same fields; no stop, save of a file, export or rule. abdullah: reads with the cost. khalid → «أسعار التوصيل والرافعات»: the two tabs, «ملاحظة مراجعة»; nasser is notified. sultan: no page before `sales-container-pricing`.
+4. talal: the same fields; no stop, save of a file, export or rule. abdullah: reads with the cost. khalid → «أسعار التوصيل والرافعات»: the two tabs, «ملاحظة مراجعة»; nasser is notified. reem and sultan → «المبيعات» → «أسعار الحاويات والتوصيل»: the lowest price and the price with VAT, no cost, no markup and no log (slice 2; the quote made from it is in `docs/SALES.md`).
 5. nasser → «إعدادات المشتريات» → the price list's card: the percentage and the VAT rule, both «مؤقت».
 
 ## The owner's walk 2026-12-06 — what changed

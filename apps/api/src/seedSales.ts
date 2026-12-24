@@ -29,6 +29,9 @@ import {
   decideQuote,
 } from './modules/sales/quotes.service';
 import { createContract } from './modules/sales/contracts.service';
+import { PrcPriceItem } from './modules/procurement/prices.model';
+import { sellablePrices } from './modules/procurement/prices.sales';
+import { seedPriceList } from './seedPrices';
 import { registerInvoice, recordPayment } from './modules/finance/invoices.service';
 import { Attachment } from './core/files/model';
 
@@ -431,7 +434,9 @@ export async function seedSales(): Promise<{ customers: number; leads: number }>
     unit: 'visit',
     priceHalalas: 350_00,
   });
-  const containerSale = await createPriceItem(mgrPrice, {
+  // Sold on quotes made outside a container sale (the Finance samples use it); a container sale takes its containers
+  // from Procurement's list (DECISIONS §51) — the request at the end of this function.
+  await createPriceItem(mgrPrice, {
     kind: 'material',
     nameAr: 'حاوية 1100 لتر',
     category: 'حاويات',
@@ -441,11 +446,7 @@ export async function seedSales(): Promise<{ customers: number; leads: number }>
   const reemQuotes = await reqOf(reem, 'sales.quotes', 'create');
   const quoteA = await createQuote(reemQuotes, {
     customerId: String(gulf._id),
-    opportunityId: String(
-      (await Opportunity.findOne({ customerId: gulf._id, serviceType: 'containerSale' }).lean())?._id ?? '',
-    ),
-    requestId: String(csr._id),
-    lines: [{ itemId: String(containerSale!._id), quantity: 50, discountPercentBp: 400 }],
+    lines: [{ itemId: String(cardboard!._id), quantity: 2, discountPercentBp: 400 }],
     attachmentIds: [],
   } as never);
   await submitQuote(reemQuotes, String(quoteA._id)); // limits unset → pending the executive
@@ -824,6 +825,49 @@ export async function seedSales(): Promise<{ customers: number; leads: number }>
       metric: 'revenue',
       value: 380_000_00,
     });
+  }
+
+  // «بيع حاويات» priced from Procurement's list [SAL §5.1, §7.3; DECISIONS §51]: a request still being quoted, with one
+  // approved quote — the container above its lowest price, the delivery and the crane at theirs. The items are read by
+  // what they are, not by name: on a developer's machine the list may be the owner's own.
+  await seedPriceList(await reqOf(nasser, 'procurement.prices', 'create'));
+  const sellable = async (kind: 'container' | 'delivery' | 'crane') => {
+    const items = await PrcPriceItem.find({ kind }).sort({ position: 1 }).select('_id').lean();
+    const prices = await sellablePrices(items.map((i) => String(i._id)));
+    const [id, item] = [...prices].find(([, p]) => p.active && p.minHalalas !== null) ?? [];
+    return id && item ? { prcItemId: id, minHalalas: item.minHalalas!, nameAr: item.nameAr } : null;
+  };
+  const [box, route, crane] = await Promise.all([
+    sellable('container'),
+    sellable('delivery'),
+    sellable('crane'),
+  ]);
+  if (box && route && crane) {
+    const sale = await createRequest(salesReq, {
+      type: 'containerSale',
+      customerId: String(school._id),
+      details: {
+        count: 6,
+        containerType: box.nameAr,
+        visitCount: 1,
+        materialCodes: ['none'],
+        requestedDeliveryDate: inDays(21),
+      },
+      attachmentIds: [],
+      photoIds: [],
+      tags: [],
+    } as never);
+    const quoteD = await createQuote(reemQuotes, {
+      customerId: String(school._id),
+      requestId: String(sale._id),
+      lines: [
+        { prcItemId: box.prcItemId, quantity: 6, unitPriceHalalas: box.minHalalas + 50_00 },
+        { prcItemId: route.prcItemId, quantity: 1 },
+        { prcItemId: crane.prcItemId, quantity: 1 },
+      ],
+      attachmentIds: [],
+    } as never);
+    await submitQuote(reemQuotes, String(quoteD._id));
   }
 
   return { customers: await Customer.countDocuments(), leads: await Lead.countDocuments() };

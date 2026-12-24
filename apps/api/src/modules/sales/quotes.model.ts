@@ -3,12 +3,22 @@ import { QUOTE_APPROVAL_LEVELS, QUOTE_STATES, SALES_ORDER_STATES } from '@eayni/
 
 /**
  * عرض السعر [SAL §3 م2–م3, §7.2, §7.3]: lines taken from the price list with the list price snapshotted, discounts and
- * the approval level computed by the server, the approver recorded. Internal fields (list price, discounts, approval,
+ * the approval level computed by the server, the approver recorded. On a container sale a line may come from
+ * Procurement's list instead (`prcItemId`, DECISIONS §51): its «list price» is the lowest price of that day, and the
+ * representative's price is that or more. Internal fields (list price, discounts, approval,
  * events) are sensitive: only Sales management and Finance see them; the customer document carries net prices only.
  */
 const quoteLineSchema = new Schema(
   {
-    itemId: { type: Schema.Types.ObjectId, ref: 'PriceItem', required: true },
+    /** Sales' own price list, or Procurement's list (`prcItemId`): one of the two. */
+    itemId: {
+      type: Schema.Types.ObjectId,
+      ref: 'PriceItem',
+      required: function (this: { prcItemId?: unknown }) {
+        return !this.prcItemId;
+      },
+    },
+    prcItemId: { type: Schema.Types.ObjectId, ref: 'PrcPriceItem' },
     /** The price-list item's name, kept on new lines (R3, DECISIONS §42 Q14): the document prints it over the line's text. */
     itemNameAr: { type: String },
     descriptionAr: { type: String, required: true },
@@ -146,6 +156,8 @@ const salesOrderSchema = new Schema(
         new Schema(
           {
             itemId: Schema.Types.ObjectId,
+            /** The container, delivery or crane of Procurement's list (DECISIONS §51); such a line has no `itemId`. */
+            prcItemId: Schema.Types.ObjectId,
             descriptionAr: String,
             unit: String,
             quantity: Number,

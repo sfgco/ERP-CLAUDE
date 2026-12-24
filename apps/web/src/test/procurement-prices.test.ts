@@ -212,6 +212,15 @@ describe('the way to it', () => {
     expect(entries(context(['procurement.deliveryPrices:view'], 'ops'))).toEqual([
       'ops nav.opsDeliveryPrices',
     ]);
-    expect(entries(context([], 'sales'))).toEqual([]);
+    // Slice 2: Sales reads the lowest prices from its own group; whoever may not read them has no entry.
+    const reads = ['procurement.prices:view', 'procurement.deliveryPrices:view'];
+    expect(entries(context(['sales.quotes:view', 'sales.quotes:create', ...reads], 'sales'))).toEqual([
+      'sales nav.salesContainerPrices',
+    ]);
+    // Finance and the executive read quotes and make none: theirs stays in «المشتريات».
+    expect(entries(context(['sales.quotes:view', ...reads], 'finance'))).toEqual([
+      'procurement nav.prcPrices',
+    ]);
+    expect(entries(context(['sales.quotes:create'], 'sales'))).toEqual([]);
   });
 });

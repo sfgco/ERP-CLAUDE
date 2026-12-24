@@ -4,6 +4,8 @@ import { Table, Td } from '@/shared/ui';
 import { sar } from '../../hr/_data';
 
 export interface QuoteLineView {
+  /** From Procurement's list (DECISIONS §51): the list price is the lowest, and the price may be above it. */
+  prcItemId?: string;
   itemNameAr?: string;
   descriptionAr: string;
   unit: string;
@@ -75,7 +77,19 @@ export function QuoteLinesTable({
                 {l.quantity} {t(`sales.pricelist.units.${l.unit}`, { defaultValue: l.unit })}
               </Td>
               <Td className="tabular">
-                {sar(internal && l.listPriceHalalas != null ? l.listPriceHalalas : l.netUnitPriceHalalas)}
+                {sar(
+                  internal && !l.prcItemId && l.listPriceHalalas != null
+                    ? l.listPriceHalalas
+                    : l.netUnitPriceHalalas,
+                )}
+                {internal &&
+                  l.prcItemId &&
+                  l.listPriceHalalas != null &&
+                  l.netUnitPriceHalalas > l.listPriceHalalas && (
+                    <span className="block text-xs text-slate-500">
+                      {t('sales.quotes.sale.lowest', { min: sar(l.listPriceHalalas) })}
+                    </span>
+                  )}
               </Td>
               {internal && (
                 <Td className="tabular whitespace-nowrap">

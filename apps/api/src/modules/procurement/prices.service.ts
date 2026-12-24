@@ -317,7 +317,7 @@ export async function priceList(req: AuthedRequest) {
       export: mayExport(r),
       // The two rules of the calculation are on «إعدادات المشتريات», the Procurement manager's page.
       rules: (await prcReach(req)).manager,
-      log: r.cost || r.services.view,
+      log: r.cost || logsServices(r),
       viewReviews: r.reviews.view,
       review: r.reviews.create,
     },
@@ -336,6 +336,8 @@ export async function priceList(req: AuthedRequest) {
     cranes: of('crane'),
   };
 }
+/** The delivery and crane rows of the log: for who reads the cost and for who reviews the rates. Sales reads the prices only. */
+const logsServices = (r: PriceReach) => r.services.view && (r.cost || r.reviews.view);
 /** The file holds the costs and both lists: whoever imports or exports it holds the right on both. */
 export const mayImport = (r: PriceReach) =>
   mayEditKind(r, 'container') && mayEditKind(r, 'delivery') && r.containers.create && r.services.create;
@@ -640,13 +642,13 @@ interface LogDoc {
 /**
  * Every change of the list, newest first: the price entries themselves, what changed on an item, and the changes of the
  * calculation's settings (read from the audit log, whoever made them). The rows on containers carry costs, so they need
- * the cost field; the delivery and crane rows need their own list.
+ * the cost field; the delivery and crane rows need their own list and the cost or the reviews.
  */
 export async function priceLog(req: AuthedRequest, q: PrcPriceLogQuery) {
   const r = await priceReach(req);
   const allowed: PrcPriceKind[] = [
     ...(r.cost ? (['container'] as const) : []),
-    ...(r.services.view ? (['delivery', 'crane'] as const) : []),
+    ...(logsServices(r) ? (['delivery', 'crane'] as const) : []),
   ];
   if (!allowed.length || (q.kind && !allowed.includes(q.kind)))
     throw forbidden('سجل التغييرات لمن يرى الأسعار');
@@ -660,7 +662,7 @@ export async function priceLog(req: AuthedRequest, q: PrcPriceLogQuery) {
     ? []
     : [
         ...(allowed.includes('container') && (!q.kind || q.kind === 'container') ? COST_SETTINGS : []),
-        ...(r.services.view && q.kind !== 'container' ? SERVICE_SETTINGS : []),
+        ...(logsServices(r) && q.kind !== 'container' ? SERVICE_SETTINGS : []),
       ];
   const [page] = await PrcPriceEntry.aggregate<{ rows: LogDoc[]; count: { n: number }[] }>([
     { $match: match },

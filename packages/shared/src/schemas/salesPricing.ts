@@ -8,13 +8,15 @@ import { SALES_SERVICE_TYPES } from './sales';
  * weights integer kilograms; a ton price is stored per ton and applied to kilograms with half-up rounding per line.
  */
 export const PRICE_ITEM_KINDS = ['material', 'service'] as const;
-export const PRICE_UNITS = ['ton', 'kg', 'piece', 'visit', 'month', 'contract', 'hour'] as const;
+export const PRICE_UNITS = ['ton', 'kg', 'piece', 'visit', 'trip', 'month', 'contract', 'hour'] as const;
 export type PriceUnit = (typeof PRICE_UNITS)[number];
 export const PRICE_UNIT_AR: Record<PriceUnit, string> = {
   ton: 'طن',
   kg: 'كجم',
   piece: 'قطعة',
   visit: 'زيارة',
+  /** A delivery or a crane of Procurement's list (DECISIONS §51). */
+  trip: 'رحلة',
   month: 'شهر',
   contract: 'عقد',
   hour: 'ساعة',
@@ -75,14 +77,36 @@ export const QUOTE_STATE_AR: Record<QuoteState, string> = {
 export const QUOTE_APPROVAL_LEVELS = ['none', 'manager', 'executive'] as const;
 export type QuoteApprovalLevel = (typeof QUOTE_APPROVAL_LEVELS)[number];
 
-export const quoteLineSchema = z.object({
-  itemId: objectIdSchema,
-  descriptionAr: z.string().trim().max(300).optional(),
-  quantity: z.number().int().min(1),
-  /** Basis points of the list price, or a fixed amount per unit (one of the two). */
-  discountPercentBp: z.number().int().min(0).max(10_000).optional(),
-  discountHalalas: z.number().int().min(0).optional(),
-});
+/**
+ * One line of a quote: an item of Sales' own price list (`itemId`, with a discount) or, on a container sale, an item of
+ * Procurement's list (`prcItemId`: a container, a delivery or a crane) at its lowest price or above [DECISIONS §51].
+ */
+export const quoteLineSchema = z
+  .object({
+    itemId: objectIdSchema.optional(),
+    prcItemId: objectIdSchema.optional(),
+    descriptionAr: z.string().trim().max(300).optional(),
+    quantity: z.number().int().min(1),
+    /** Basis points of the list price, or a fixed amount per unit (one of the two). */
+    discountPercentBp: z.number().int().min(0).max(10_000).optional(),
+    discountHalalas: z.number().int().min(0).optional(),
+    /** `prcItemId` only: the price of one before VAT. Left out: the lowest price in force. The server refuses less. */
+    unitPriceHalalas: z
+      .number({ invalid_type_error: 'السعر رقم' })
+      .int('السعر بهللات كاملة')
+      .min(1, 'السعر أكبر من صفر')
+      .max(100_000_000_00, 'السعر أكبر من الحد المقبول')
+      .optional(),
+  })
+  .superRefine((v, ctx) => {
+    const issue = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message });
+    if (!v.itemId === !v.prcItemId) issue('itemId', 'اختر صنفاً واحداً للبند من قائمة الأسعار');
+    if (v.prcItemId && (v.discountPercentBp || v.discountHalalas))
+      issue('discountPercentBp', 'لا خصم على أصناف قائمة المشتريات؛ أقل سعر بيع هو الحد');
+    if (v.itemId && v.unitPriceHalalas !== undefined)
+      issue('unitPriceHalalas', 'سعر هذا البند من قائمة الأسعار ولا يُكتب');
+  });
+export type QuoteLineInput = z.infer<typeof quoteLineSchema>;
 export const createQuoteSchema = z.object({
   customerId: objectIdSchema,
   opportunityId: objectIdSchema.optional(),

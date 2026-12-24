@@ -47,6 +47,15 @@ Defaults in force (DECISIONS §20): Q1 limits unset → every discount needs the
 8. **Finance (shahad)** → «تسجيل فاتورة صادرة» → «عقد دوري»: paste the contract id and the month → «تعبئة من المصدر» lists the completed dates of that month and the lines = contract items × recorded quantities at the agreed prices → save → the contract page marks those dates «مفوتر» (locked; they cannot be changed or invoiced again) and the «الفواتير» link shows the contract's invoices. Prefill the same month again → «لا توجد مواعيد منفَّذة غير مفوترة في هذه الفترة».
 9. **Manager (sultan)** → his own quote with a 10% discount (limits set as in step 6) → «إرسال للاعتماد»: the required level was «مدير المبيعات», but he is its only holder, so the quote shows «صُعِّد … إلى المدير التنفيذي» and abdullah gets the request; sultan cannot approve it. Abdullah approves → «اعتُمد بصلاحية: المدير التنفيذي». Abdullah may also approve reem's manager-level quotes as the higher authority.
 
+## عرض سعر بيع الحاويات من قائمة المشتريات (`sales-container-pricing`, 2026-12-24) [SAL §5.1, §7.3; DECISIONS §51]
+
+1. **Rep (reem)** → «الطلبات البيعية» → the container sale of مدارس الرواد in «جديد» → the card «عروض السعر» lists the sample quote; «إنشاء عرض سعر» opens a new one with the request's count.
+2. Choose a container: its lowest price fills «سعر الوحدة قبل الضريبة»; an item without a price is listed and cannot be chosen. Raise it: accepted. Type less: «أقل سعر بيع هو …» and nothing is saved; the API refuses the same.
+3. «إضافة توصيل»: the vehicle, then the route. «إضافة رافعة»: the city. «إضافة بند آخر»: a service of Sales' own list, with its discount. «احتساب» → the server's totals.
+4. Save → the quote's page: the final price, with «أقل سعر» under a raised one (internal). «وثيقة العميل»: the final price only. «تعديل البنود» while it is a draft.
+5. **nasser** raises the container's cost → reem's draft is refused on «إرسال للاعتماد» with the new lowest price, and corrected from «تعديل البنود»; an approved quote not sent yet is cancelled and made again.
+6. **reem, sultan** → «المبيعات» → «أسعار الحاويات والتوصيل»: read only, without the cost.
+
 ## S4 — الإدارة والمتابعة [SAL §17 المرحلة الرابعة] (built 2026-11-13, branch `sales-s4`)
 
 The seed adds a cardboard sale invoiced and fully collected this month, a weekly market price, monthly targets (reem's changed once with a reason) and a discussion with Finance on شركة الخليج للتغليف.

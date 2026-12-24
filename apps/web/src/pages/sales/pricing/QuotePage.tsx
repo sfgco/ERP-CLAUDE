@@ -27,9 +27,10 @@ import { openSignedUrl } from '@/lib/download';
 import { sar } from '../../hr/_data';
 import { CONTAINER_SPEC_FIELDS, quoteTone, useQuote } from './_data';
 import { QuoteLinesTable } from './QuoteLinesTable';
+import { ContainerSaleQuoteDialog } from './ContainerSaleQuoteDialog';
 import { TAP } from '../_mobile';
 
-type Mode = 'send' | 'respond' | 'approve' | 'cancel' | null;
+type Mode = 'send' | 'respond' | 'approve' | 'cancel' | 'lines' | null;
 
 /** One quote [SAL §3 م2–م3, §7.2, §7.3]: lines (internal fields for Sales management and the owner), approval, send, customer reply, versions, order. */
 export function QuotePage() {
@@ -206,7 +207,20 @@ export function QuotePage() {
           <p className="mt-2 text-xs text-slate-500">{t('sales.quotes.containerSpecHint')}</p>
         </Card>
       )}
-      <Card title={t('sales.quotes.lines')} className="mt-3">
+      <Card
+        title={t('sales.quotes.lines')}
+        className="mt-3"
+        actions={
+          // A container sale's draft (DECISIONS §51): its prices follow Procurement's list, so its lines can be edited.
+          d.canEdit &&
+          d.containerSpec &&
+          d.requestId && (
+            <Button variant="secondary" onClick={() => setMode('lines')}>
+              {t('sales.quotes.sale.edit')}
+            </Button>
+          )
+        }
+      >
         <QuoteLinesTable lines={d.lines} totals={d} internal={internal} />
         {internal && !!d.discountTotalHalalas && (
           <p className="mt-1 text-xs text-slate-500">
@@ -325,6 +339,14 @@ export function QuotePage() {
         )}
       </div>
 
+      {mode === 'lines' && d.requestId && (
+        <ContainerSaleQuoteDialog
+          onClose={() => setMode(null)}
+          requestId={d.requestId}
+          customerId={d.customerId}
+          quote={d}
+        />
+      )}
       <Dialog open={mode === 'approve'} onClose={() => setMode(null)} title={t('sales.quotes.approve')}>
         {error && <Alert kind="error">{error}</Alert>}
         {internal && (

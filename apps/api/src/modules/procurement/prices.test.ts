@@ -132,7 +132,7 @@ describe('the calculation: price + markup, VAT, price with VAT [DECISIONS §51]'
 });
 
 describe('who may read and who may write [DECISIONS §51: the owner’s notes and provisional rulings]', () => {
-  it('Procurement, Finance and the executive read the cost; Operations reads the services only; the others nothing yet', async () => {
+  it('Procurement, Finance and the executive read the cost; Operations reads the services only; the others nothing', async () => {
     await add(box);
     await add(route);
     await add(crane);
@@ -168,31 +168,43 @@ describe('who may read and who may write [DECISIONS §51: the owner’s notes an
       expect(res.body.cranes, who).toHaveLength(1);
     }
     // The system admin has no price right by default, nor do the field staff or another department's manager.
-    for (const who of ['admin', 'omar', 'hind', 'reem', 'sultan'] as const)
+    for (const who of ['admin', 'omar', 'hind'] as const)
       expect((await as[who].get('/procurement/prices')).status, who).toBe(403);
   });
 
-  it('a role that reads the containers without the cost field gets neither the cost, the markup nor the coming cost', async () => {
+  it('Sales reads the lowest price and the price with VAT: never the cost, the markup, the coming cost or the log [slice 2]', async () => {
     const item = await add(box);
+    await add(crane);
     await as.nasser.post(`/procurement/prices/items/${item._id}/prices`, {
       priceHalalas: 1_200_00,
       validFrom: inDays(3),
     });
-    const { Role } = await import('../../core/rbac/model');
-    const { clearRoleCache } = await import('../../core/rbac/service');
-    await Role.updateOne(
-      { code: 'sales_rep' },
-      { $push: { grants: { resource: 'procurement.prices', actions: ['view'], scope: 'all' } } },
-    );
-    clearRoleCache();
-    const res = await as.reem.get('/procurement/prices');
-    expect(res.status).toBe(200);
-    expect(res.body.containers[0].figures.netHalalas).toBe(1_350_00);
-    const text = JSON.stringify(res.body);
-    for (const secret of ['costHalalas', 'markupPercent', 'scheduled', '100000', '120000'])
-      expect(text, secret).not.toContain(secret);
-    expect((await as.reem.get('/procurement/prices/log')).status).toBe(403);
-    expect((await as.reem.get('/procurement/prices/export')).status).toBe(403);
+    for (const who of ['reem', 'sultan'] as const) {
+      const res = await as[who].get('/procurement/prices');
+      expect(res.status, who).toBe(200);
+      expect(res.body.containers[0].figures, who).toEqual({
+        netHalalas: 1_350_00,
+        vatHalalas: 202_50,
+        totalHalalas: 1_552_50,
+      });
+      expect(res.body.cranes[0].figures.netHalalas, who).toBe(120_00);
+      expect(
+        Object.entries(res.body.can)
+          .filter(([, v]) => v)
+          .map(([k]) => k),
+        who,
+      ).toEqual(['containers', 'services']);
+      const text = JSON.stringify({ ...res.body, delivery: [], cranes: [] });
+      for (const secret of ['costHalalas', 'markupPercent', 'scheduled', '100000', '120000'])
+        expect(text, secret).not.toContain(secret);
+      for (const path of ['log', 'log?kind=crane', 'export', 'reviews'])
+        expect((await as[who].get(`/procurement/prices/${path}`)).status, `${who} ${path}`).toBe(403);
+      expect((await as[who].post('/procurement/prices/items', route)).status, who).toBe(403);
+      expect(
+        (await as[who].post(`/procurement/prices/items/${item._id}/prices`, { priceHalalas: 1 })).status,
+        who,
+      ).toBe(403);
+    }
   });
 
   it('Finance reads the cost and never writes it, even with the edit right added to its role by hand', async () => {

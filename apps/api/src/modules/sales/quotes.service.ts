@@ -9,8 +9,9 @@ import {
   type CreateQuoteInput,
   type DirectSaleInput,
   type QuoteApprovalLevel,
+  type QuoteLineInput,
 } from '@eayni/shared';
-import { badRequest, conflict, forbidden, notFound } from '../../core/http/errors';
+import { AppError, badRequest, conflict, forbidden, notFound } from '../../core/http/errors';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { recordAudit } from '../../core/audit/service';
 import { nextNumber } from '../../core/numbering/service';
@@ -38,6 +39,7 @@ import {
   userNames,
 } from '../crm/service';
 import { Opportunity, OpportunityEvent } from './model';
+import { sellablePrices, type SellablePrice } from '../procurement/prices.sales';
 import { effectivePrices } from './pricing.service';
 import { Quote, QuoteEvent, SalesOrder, type QuoteDoc } from './quotes.model';
 import { SalesRequest } from './requests.model';
@@ -53,7 +55,9 @@ const roundHalfUp = (n: number) => Math.floor(n + 0.5);
 // Lines, totals and the discount matrix [SAL §7.1, §7.2]
 // ------------------------------------------------------------------------------------------------
 export interface ComputedLine {
-  itemId: string;
+  itemId?: string;
+  /** A container, a delivery or a crane of Procurement's list (DECISIONS §51). */
+  prcItemId?: string;
   itemNameAr: string;
   descriptionAr: string;
   unit: string;
@@ -68,15 +72,85 @@ export interface ComputedLine {
   vatHalalas: number;
   taxCategory: string;
 }
-export async function computeLines(lines: CreateQuoteInput['lines']) {
-  const prices = await effectivePrices(lines.map((l) => l.itemId));
+/** The two sources of a line [DECISIONS §51]: Procurement's list serves the container sale, and its containers come only from there. */
+const NEEDS_CONTAINER_SALE =
+  'أصناف قائمة المشتريات لعروض بيع الحاويات؛ أنشئ العرض من طلب بيع الحاويات';
+const CONTAINER_FROM_PRC =
+  'في بيع الحاويات تُختار الحاوية من قائمة المشتريات بأقل سعر بيع، لا من قائمة أسعار المبيعات';
+const misfit = (line: { prc: boolean; unit: string }, containerSale: boolean): string | null =>
+  line.prc
+    ? containerSale
+      ? null
+      : NEEDS_CONTAINER_SALE
+    : containerSale && line.unit === 'piece'
+      ? CONTAINER_FROM_PRC
+      : null;
+/** Why an item of Procurement's list cannot be sold at this price; null when it can. */
+function priceRefusal(p: SellablePrice | undefined, unitPriceHalalas?: number): string | null {
+  if (!p) return 'الصنف غير موجود في قائمة المشتريات';
+  if (!p.active) return `«${p.nameAr}» موقوف في قائمة المشتريات`;
+  if (p.minHalalas === null) return `«${p.nameAr}» بلا سعر، ولا يُباع حتى تُدخل المشتريات سعره`;
+  if (unitPriceHalalas !== undefined && unitPriceHalalas < p.minHalalas)
+    return `أقل سعر بيع لـ«${p.nameAr}» هو ${sar(p.minHalalas)} قبل الضريبة، والسعر في البند ${sar(unitPriceHalalas)}`;
+  return null;
+}
+async function isContainerSale(requestId: unknown): Promise<boolean> {
+  if (!requestId) return false;
+  const r = await SalesRequest.findOne({ _id: requestId, deletedAt: null }).select('type').lean();
+  return r?.type === 'containerSale';
+}
+
+/** `requestId`: the request the quote serves; on a container sale the lines may come from Procurement's list. */
+export async function computeLines(lines: QuoteLineInput[], requestId?: unknown) {
+  const ofPrc = lines.flatMap((l) => (l.prcItemId ? [l.prcItemId] : []));
+  const [prices, sellable, containerSale] = await Promise.all([
+    effectivePrices(lines.flatMap((l) => (l.itemId ? [l.itemId] : []))),
+    sellablePrices(ofPrc),
+    isContainerSale(requestId),
+  ]);
   const out: ComputedLine[] = [];
   const issues: { path: string; message: string }[] = [];
+  // Said as the answer's headline: a representative reads why the price was refused, not «البنود غير صالحة».
+  let headline: string | undefined;
+  const refuse = (path: string, message: string) => {
+    headline ??= message;
+    issues.push({ path, message });
+  };
   lines.forEach((l, i) => {
-    const p = prices.get(l.itemId);
+    if (l.prcItemId) {
+      const item = sellable.get(l.prcItemId);
+      const wrong = misfit({ prc: true, unit: item?.unit ?? '' }, containerSale);
+      if (wrong) return refuse(`lines.${i}.prcItemId`, wrong);
+      const refused = priceRefusal(item, l.unitPriceHalalas);
+      if (refused)
+        return refuse(`lines.${i}.${l.unitPriceHalalas === undefined ? 'prcItemId' : 'unitPriceHalalas'}`, refused);
+      const min = item!.minHalalas!;
+      // «بند الحاوية يجي بأقل سعر بيع تلقائياً، والمندوب يقدر يرفعه بس» (the owner, 2026-12-20).
+      const net = l.unitPriceHalalas ?? min;
+      const lineTotal = net * l.quantity;
+      out.push({
+        prcItemId: l.prcItemId,
+        itemNameAr: item!.nameAr,
+        descriptionAr: l.descriptionAr ?? item!.nameAr,
+        unit: item!.unit,
+        quantity: l.quantity,
+        listPriceHalalas: min,
+        discountPercentBp: 0,
+        discountHalalas: 0,
+        netUnitPriceHalalas: net,
+        lineTotalHalalas: lineTotal,
+        vatRateBp: VAT_RATE_BP,
+        vatHalalas: roundHalfUp((lineTotal * VAT_RATE_BP) / 10_000),
+        taxCategory: 'S',
+      });
+      return;
+    }
+    const p = prices.get(l.itemId!);
     if (!p) return issues.push({ path: `lines.${i}.itemId`, message: 'المادة غير موجودة في قائمة الأسعار' });
     if (p.priceHalalas === null)
       return issues.push({ path: `lines.${i}.itemId`, message: `لا يوجد سعر ساري لـ ${p.nameAr}` });
+    const wrong = misfit({ prc: false, unit: p.unit }, containerSale);
+    if (wrong) return refuse(`lines.${i}.itemId`, wrong);
     if (l.discountPercentBp !== undefined && l.discountHalalas !== undefined)
       return issues.push({
         path: `lines.${i}.discountHalalas`,
@@ -110,7 +184,7 @@ export async function computeLines(lines: CreateQuoteInput['lines']) {
       taxCategory: 'S',
     });
   });
-  if (issues.length) throw badRequest('بنود العرض غير صالحة', issues);
+  if (issues.length) throw badRequest(headline ?? 'بنود العرض غير صالحة', issues);
   const subtotal = out.reduce((s, l) => s + l.lineTotalHalalas, 0);
   const discountTotal = out.reduce((s, l) => s + l.discountHalalas * l.quantity, 0);
   const vatTotal = out.reduce((s, l) => s + l.vatHalalas, 0);
@@ -122,6 +196,34 @@ export async function computeLines(lines: CreateQuoteInput['lines']) {
     totalHalalas: subtotal + vatTotal,
     maxDiscountBp: Math.max(0, ...out.map((l) => l.discountPercentBp)),
   };
+}
+
+/**
+ * «السيرفر يرفض أي سعر تحت الحد» [DECISIONS §51]: the lines of Procurement's list against the lowest price in force now —
+ * asked again when the quote is submitted and when it goes to the customer, because a draft may be older than the price.
+ */
+async function assertPrcPrices(q: Pick<QuoteDoc, 'lines' | 'requestId'>, whatToDo: string) {
+  const ids = q.lines.flatMap((l) => (l.prcItemId ? [String(l.prcItemId)] : []));
+  if (!ids.length) return;
+  const sellable = await sellablePrices(ids);
+  const issues = q.lines.flatMap((l, i) => {
+    const message = l.prcItemId
+      ? priceRefusal(sellable.get(String(l.prcItemId)), l.netUnitPriceHalalas)
+      : null;
+    return message ? [{ path: `lines.${i}`, message }] : [];
+  });
+  // Its own code: the web shows a plain `conflict` as «someone else changed the record», and this message is the answer.
+  if (issues.length)
+    throw new AppError(409, 'price_not_in_force', `${issues[0]!.message}. ${whatToDo}`, issues);
+}
+/** The stored lines against the request the quote serves (or is being linked to). */
+async function assertLinesFit(lines: Pick<ComputedLine, 'unit'>[] | QuoteDoc['lines'], requestId: unknown) {
+  const containerSale = await isContainerSale(requestId);
+  const issues = (lines as { unit: string; prcItemId?: unknown }[]).flatMap((l, i) => {
+    const message = misfit({ prc: !!l.prcItemId, unit: l.unit }, containerSale);
+    return message ? [{ path: `lines.${i}`, message }] : [];
+  });
+  if (issues.length) throw badRequest(issues[0]!.message, issues);
 }
 
 /**
@@ -278,7 +380,7 @@ export async function createQuote(
   opts: { previousQuoteId?: string; version?: number; directSale?: boolean } = {},
 ) {
   await validateLinks(req, input.customerId, input.opportunityId, input.requestId);
-  const computed = await computeLines(input.lines);
+  const computed = await computeLines(input.lines, input.requestId);
   const { level, limitsUnset } = await approvalLevelFor(computed.maxDiscountBp);
   const validityDays = input.validityDays ?? (await getSetting('sales.quoteValidityDays'));
   const actor = actorFrom(req);
@@ -342,8 +444,19 @@ export async function updateQuote(req: AuthedRequest, id: string, input: Partial
   const { q } = await loadFor(req, id, 'edit');
   if (q.state !== 'draft') throw conflict('يُعدَّل العرض وهو مسودة فقط؛ أنشئ نسخة جديدة بعد الإرسال');
   const set: Record<string, unknown> = {};
+  if (input.opportunityId !== undefined || input.requestId !== undefined) {
+    await validateLinks(
+      req,
+      String(q.customerId),
+      input.opportunityId ?? undefined,
+      input.requestId ?? undefined,
+    );
+    if (input.opportunityId !== undefined) set.opportunityId = input.opportunityId;
+    if (input.requestId !== undefined) set.requestId = input.requestId;
+  }
+  if (!input.lines && input.requestId !== undefined) await assertLinesFit(q.lines, input.requestId);
   if (input.lines) {
-    const computed = await computeLines(input.lines);
+    const computed = await computeLines(input.lines, input.requestId ?? q.requestId);
     const { level, limitsUnset } = await approvalLevelFor(computed.maxDiscountBp);
     Object.assign(set, computed, { 'approval.requiredLevel': level, 'approval.limitsUnset': limitsUnset });
     delete set.lines;
@@ -357,16 +470,6 @@ export async function updateQuote(req: AuthedRequest, id: string, input: Partial
     'attachmentIds',
   ] as const)
     if (input[k] !== undefined) set[k] = input[k];
-  if (input.opportunityId !== undefined || input.requestId !== undefined) {
-    await validateLinks(
-      req,
-      String(q.customerId),
-      input.opportunityId ?? undefined,
-      input.requestId ?? undefined,
-    );
-    if (input.opportunityId !== undefined) set.opportunityId = input.opportunityId;
-    if (input.requestId !== undefined) set.requestId = input.requestId;
-  }
   const actor = actorFrom(req);
   await withTransaction(async (session) => {
     if (input.attachmentIds?.length)
@@ -629,6 +732,8 @@ async function approversFor(level: QuoteApprovalLevel, q: QuoteDoc): Promise<str
 export async function submitQuote(req: AuthedRequest, id: string) {
   const { q } = await loadFor(req, id, 'edit');
   if (q.state !== 'draft') throw conflict('العرض ليس مسودة');
+  await assertLinesFit(q.lines, q.requestId);
+  await assertPrcPrices(q, 'عدّل بنود العرض ثم أرسله');
   const matrix = await approvalLevelFor(q.maxDiscountBp ?? 0);
   const { limitsUnset } = matrix;
   let level = matrix.level;
@@ -962,6 +1067,7 @@ export async function sendQuote(
 ) {
   const { q } = await loadFor(req, id, 'edit');
   if (q.state !== 'approved') throw conflict('يُرسل العرض بعد اعتماده');
+  await assertPrcPrices(q, 'ألغِ هذا العرض وأنشئ عرضاً جديداً بالسعر الساري');
   const customer = (await customerLabels([q.customerId])).get(String(q.customerId)) ?? {
     nameAr: '',
     number: '',
@@ -1129,7 +1235,8 @@ export async function respondQuote(
             ownerUserId: q.ownerUserId,
             departmentId: q.departmentId,
             lines: q.lines.map((l) => ({
-              itemId: l.itemId,
+              itemId: l.itemId ?? undefined,
+              ...(l.prcItemId ? { prcItemId: l.prcItemId } : {}),
               descriptionAr: l.descriptionAr,
               unit: l.unit,
               quantity: l.quantity,
@@ -1246,6 +1353,13 @@ export async function reviseQuote(req: AuthedRequest, id: string) {
   if (!['sent', 'negotiating', 'rejected'].includes(q.state))
     throw conflict('تُنشأ نسخة جديدة بعد الإرسال أو التفاوض أو الرفض');
   if (q.supersededById) throw conflict('لهذا العرض نسخة أحدث');
+  const sellable = await sellablePrices(q.lines.flatMap((l) => (l.prcItemId ? [String(l.prcItemId)] : [])));
+  /** A price the representative raised is kept while it is above the lowest price in force; otherwise that price is taken. */
+  const raised = (l: QuoteDoc['lines'][number]) =>
+    l.netUnitPriceHalalas > l.listPriceHalalas &&
+    l.netUnitPriceHalalas > (sellable.get(String(l.prcItemId))?.minHalalas ?? 0)
+      ? { unitPriceHalalas: l.netUnitPriceHalalas }
+      : {};
   const created = await createQuote(
     req,
     {
@@ -1257,12 +1371,21 @@ export async function reviseQuote(req: AuthedRequest, id: string) {
       notesForCustomer: q.notesForCustomer ?? undefined,
       internalNotes: q.internalNotes ?? undefined,
       attachmentIds: [],
-      lines: q.lines.map((l) => ({
-        itemId: String(l.itemId),
-        descriptionAr: l.descriptionAr,
-        quantity: l.quantity,
-        discountPercentBp: l.discountPercentBp || undefined,
-      })),
+      lines: q.lines.map((l) =>
+        l.prcItemId
+          ? {
+              prcItemId: String(l.prcItemId),
+              descriptionAr: l.descriptionAr,
+              quantity: l.quantity,
+              ...raised(l),
+            }
+          : {
+              itemId: String(l.itemId),
+              descriptionAr: l.descriptionAr,
+              quantity: l.quantity,
+              discountPercentBp: l.discountPercentBp || undefined,
+            },
+      ),
     },
     { previousQuoteId: String(q._id), version: (q.version ?? 1) + 1 },
   );
