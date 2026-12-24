@@ -1,7 +1,9 @@
-import { SETTING_DEFINITIONS, type SettingKey, type SettingValue } from '@eayni/shared';
+import { SETTING_DEFINITIONS, type SettingKey, type SettingValue, zodIssues } from '@eayni/shared';
 import { badRequest } from '../http/errors';
 import type { Actor } from '../http/context';
 import { recordAudit } from '../audit/service';
+import { AuditLog } from '../audit/model';
+import { SYSTEM_ACTOR } from '../http/context';
 import { Setting } from './model';
 
 const cache = new Map<string, { value: unknown; at: number }>();
@@ -60,7 +62,7 @@ export async function setSetting<K extends SettingKey>(
   const def = SETTING_DEFINITIONS[key];
   if (!def) throw badRequest(`إعداد غير معروف: ${key}`);
   const parsed = def.schema.safeParse(raw);
-  if (!parsed.success) throw badRequest('قيمة غير صالحة للإعداد', parsed.error.issues);
+  if (!parsed.success) throw badRequest('قيمة غير صالحة للإعداد', zodIssues(parsed.error.issues));
   const before = await Setting.findOne({ key }).lean();
   const doc = await Setting.findOneAndUpdate(
     { key },
@@ -76,6 +78,37 @@ export async function setSetting<K extends SettingKey>(
     after: { value: doc?.value },
   });
   return doc!.value as SettingValue<K>;
+}
+
+/**
+ * A list setting whose default gained `item` after a database stored its own value: the item is added to the stored
+ * list once, by the baseline, with one audit row tagged `repair` — the tag is how a later run knows it was done, so an
+ * admin who removes the item afterwards is not overridden. Nothing is written when no value is stored (the default has
+ * the item), when the stored list has it, or when the list with it would not pass the setting's schema. Returns
+ * whether it wrote. Idempotent; safe from several containers at once.
+ */
+export async function addToStoredListOnce(key: SettingKey, item: string, repair: string): Promise<boolean> {
+  const def = SETTING_DEFINITIONS[key];
+  const doc = await Setting.findOne({ key }).lean();
+  if (!doc || !Array.isArray(doc.value) || doc.value.includes(item)) return false;
+  if (await AuditLog.exists({ resource: 'settings', resourceId: key, 'meta.repair': repair })) return false;
+  const next = [...(doc.value as unknown[]), item];
+  if (!def.schema.safeParse(next).success) return false;
+  const res = await Setting.updateOne(
+    { key, value: { $ne: item } },
+    { $push: { value: item }, $set: { updatedBy: SYSTEM_ACTOR.email } },
+  );
+  cache.delete(key);
+  if (!res.modifiedCount) return false;
+  await recordAudit(SYSTEM_ACTOR, {
+    action: 'update',
+    resource: 'settings',
+    resourceId: key,
+    before: { value: doc.value },
+    after: { value: next },
+    meta: { repair },
+  });
+  return true;
 }
 
 export async function listSettings(): Promise<

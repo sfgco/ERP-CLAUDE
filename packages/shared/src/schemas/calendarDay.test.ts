@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import validationAr from '../locales/ar/validation.json';
-import { calendarDaySchema, isCalendarDay, isoDateSchema, NOT_A_CALENDAR_DAY, riyadhDaySchema } from './common';
+import { calendarDaySchema, isCalendarDay, isoDateSchema, NOT_A_CALENDAR_DAY, riyadhDaySchema, zodMessages } from './common';
 import { csPeriodSchema } from './cs';
 import { finStatementOverviewQuerySchema } from './finance';
 import { govDay } from './governance';
@@ -33,7 +33,7 @@ describe('shared days: a YYYY-MM-DD day must exist in the calendar (owner 2026-1
   it('one message per field: another shape keeps its format message and never adds the calendar one', () => {
     expect(messagesOf(riyadhDaySchema.safeParse('13/01/2026'))).toEqual(['التاريخ بصيغة YYYY-MM-DD']);
     expect(messagesOf(isoDateSchema.safeParse('2026-1-1'))).toEqual(['تاريخ غير صالح (YYYY-MM-DD)']);
-    expect(messagesOf(calendarDaySchema('صيغة', { required_error: 'مطلوب' }).safeParse(undefined))).toEqual(['مطلوب']);
+    expect(messagesOf(calendarDaySchema('صيغة', zodMessages('مطلوب')).safeParse(undefined))).toEqual(['مطلوب']);
   });
 
   it('the module helpers and inline day fields use the same rule', () => {

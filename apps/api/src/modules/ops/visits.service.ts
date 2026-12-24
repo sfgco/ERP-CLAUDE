@@ -46,7 +46,7 @@ import { withTransaction } from '../../db';
 import { assertScheduleEntryOfRequest, contractScheduleForRequest, markScheduleDoneByVisit } from '../sales/contracts.service';
 import { initiativeHasPhoto, onReceipt } from '../sustainability/weightsPort';
 import { OID, assertDesk, dayEnd, dayStart, opsReach, riyadhDay, userNames } from './access';
-import { contactFirst, upsertRows, visitCountOf } from './jobs.service';
+import { contactFirst, syncJobs, syncOne, upsertRows, visitCountOf } from './jobs.service';
 import { visitPhotoCountOfSource, visitPlanOf } from './reads';
 import { OpsIdempotency, OpsJob, OpsJobEvent, OpsTeam, OpsVehicle, OpsVehicleBooking, OpsVisit, OpsVisitEvent } from './model';
 import { opsDeskUserIds, opsManagerUserIds, opsPeopleIds } from './people';
@@ -57,6 +57,7 @@ import { assertReceiptInput, insertReceipt, receiptCards, type ReceiptSource } f
 import { WeightReceipt } from './weights/model';
 import { deliverReservedOnVisit } from './containers.service';
 import { followVisitBooking } from './vehicles.service';
+import { releaseCancelledVisit } from './sourceClosed';
 import { financeMayReadVisit } from './finance.service';
 import { recordFirstVisit, recordFirstVisitOutcome } from './onTime';
 
@@ -178,6 +179,17 @@ function noFieldWork(job: { phase?: string | null; sourceType?: string | null; s
   if ((job.sourceType === 'sus_initiative' || job.sourceType === 'sus_destruction') && job.state === 'ops_rejected') return 'الطلب مرفوض لدى التشغيل حتى يعيد قسم التنمية إرساله';
   return null;
 }
+/**
+ * QA owner FLW-13 [OPS §2.1, §2.4; DECISIONS §50]: the visit's request read fresh from its source before a step on the visit
+ * (once the caller may take it), so a request its source closed since the last read takes the visit with it first
+ * (`upsertRows` → `cancelVisitsOfClosedSource`) and the step answers on the cancelled visit — never started, confirmed or
+ * worked on. True when the visit changed meanwhile (the caller reads it again).
+ */
+async function refreshSourceOf(v: Row): Promise<boolean> {
+  if (!(v.sourceType in PORTS)) return false;
+  await upsertRows(await PORTS[v.sourceType as OpsSourceType].rows({ ids: [String(v.sourceId)] }));
+  return (await OpsVisit.findById(v._id).select('state').lean())?.state !== v.state;
+}
 const lateOf = (v: Row, grace: number | null, now = new Date()) => grace != null && OPEN.includes(v.state) && v.state !== 'postponed' && dayEnd(riyadhDay(new Date(v.scheduledStart))).getTime() + grace * 3600_000 < now.getTime();
 /** The states a visit can be late in: open and not postponed — as `lateOf`. */
 const LATE_STATES = OPEN.filter((s) => s !== 'postponed');
@@ -296,6 +308,13 @@ export async function myDay(req: AuthedRequest, day?: string) {
   const d = day ?? riyadhDay(new Date());
   const me = new Types.ObjectId(String(req.auth.user._id));
   const teams = (await teamIdsOf(String(me))).map((t) => new Types.ObjectId(t));
+  // FLW-13: only the requests behind the caller's own open visits are read again from their sources first, so a request
+  // closed since the last read applies to them before the day is read — an account with no visit reads (and moves) nothing.
+  const own = await OpsVisit.find({ deletedAt: null, state: { $in: OPEN }, $or: [{ assigneeUserIds: me }, ...(teams.length ? [{ teamId: { $in: teams } }] : [])] })
+    .select('sourceType sourceId')
+    .lean();
+  const sources = new Map(own.filter((v) => v.sourceType in PORTS).map((v) => [`${v.sourceType}:${v.sourceId}`, v]));
+  for (const v of sources.values()) await syncOne(v.sourceType as OpsSourceType, String(v.sourceId));
   const rows = await OpsVisit.find({ deletedAt: null, scheduledStart: { $gte: dayStart(d), $lt: dayEnd(d) }, $or: [{ assigneeUserIds: me }, ...(teams.length ? [{ teamId: { $in: teams } }] : [])] })
     .sort({ scheduledStart: 1 })
     .lean();
@@ -314,6 +333,7 @@ export async function myDay(req: AuthedRequest, day?: string) {
 export async function teamDay(req: AuthedRequest, day?: string) {
   const reach = await opsReach(req, 'ops.visits');
   if (!reach.desk) throw forbidden('زيارات القسم لموظفي التشغيل ومديره');
+  await syncJobs(); // FLW-13, as «مهامي اليوم»
   const d = day ?? riyadhDay(new Date());
   const [rows, overdue] = await Promise.all([
     OpsVisit.find({ deletedAt: null, scheduledStart: { $gte: dayStart(d), $lt: dayEnd(d) } }).sort({ scheduledStart: 1 }).lean(),
@@ -593,7 +613,8 @@ async function splitPhotos(v: Row, input: OpsVisitUpdateInput) {
 }
 
 export async function updateVisit(req: AuthedRequest, id: string, input: OpsVisitUpdateInput) {
-  const { v } = await assertHolder(req, id);
+  let { v } = await assertHolder(req, id);
+  if (await refreshSourceOf(v)) ({ v } = await assertHolder(req, id)); // FLW-13
   if (await seenBefore(input.idempotencyKey, `update:${id}`)) return getVisit(req, id);
   if (!['scheduled', 'confirmed', 'in_progress'].includes(v.state)) throw badRequest('الزيارة ليست قيد العمل');
   const photos = await splitPhotos(v, input);
@@ -637,6 +658,7 @@ export async function recordWeights(req: AuthedRequest, id: string, input: OpsVi
   // A resend of weights already recorded answers with the visit, whatever happened to the request since (Q7; QA-f).
   const scope = `weights:${id}`;
   if (await seenBefore(input.idempotencyKey, scope)) return getVisit(req, id);
+  if (v.state === 'cancelled') throw badRequest(`الزيارة ملغاة${v.reason ? `: ${v.reason}` : ''}؛ لا تُسجل عليها أوزان`);
   if (v.state !== 'in_progress') throw badRequest('تُسجل الأوزان أثناء الزيارة (بعد البدء)');
   // QA-f FLW-12 [OPS §2.1, §7; SUS §10]: no weights on a request that takes no more field work — the rule of a new visit
   // (`noFieldWork`), on the request read fresh from its source.
@@ -730,8 +752,9 @@ async function completeSource(req: AuthedRequest, v: Row): Promise<string> {
 
 export async function visitAction(req: AuthedRequest, id: string, input: OpsVisitActionInput) {
   const desk = ['postpone', 'reschedule', 'cancel'].includes(input.action);
-  const { v, reach } = desk ? await load(req, id) : await assertHolder(req, id);
+  let { v, reach } = desk ? await load(req, id) : await assertHolder(req, id);
   if (desk && !reach.desk) throw forbidden('التأجيل وإعادة الجدولة والإلغاء لموظفي التشغيل ومديره');
+  if (await refreshSourceOf(v)) ({ v, reach } = desk ? await load(req, id) : await assertHolder(req, id)); // FLW-13
   // A resend of an action already recorded answers with the visit (Q7); the key is claimed only once the action's checks
   // pass, so a refused send (a missing photo, a reason) is recorded when it is corrected and resent with the same key (QA-f).
   const scope = `action:${id}:${input.action}`;
@@ -745,6 +768,11 @@ export async function visitAction(req: AuthedRequest, id: string, input: OpsVisi
   const needReason = () => {
     if (!reason) throw badRequest('اذكر السبب', [{ path: 'reason', message: 'السبب مطلوب' }]);
   };
+  // FLW-12 / FLW-13: no field work on a request that takes none — a visit is not confirmed, started or set again there.
+  const needFieldWork = async () => {
+    const stop = noFieldWork(await OpsJob.findById(v.jobId).select('phase sourceType state').lean());
+    if (stop) throw badRequest(stop);
+  };
   const set: Record<string, unknown> = {};
   let to: OpsVisitState = from;
   let sourceCodes: string[] = [];
@@ -752,11 +780,13 @@ export async function visitAction(req: AuthedRequest, id: string, input: OpsVisi
   switch (input.action) {
     case 'confirm':
       need(['scheduled']);
+      await needFieldWork();
       to = 'confirmed';
       set.confirmedAt = now;
       break;
     case 'start':
       need(['scheduled', 'confirmed']);
+      await needFieldWork();
       await assertLocation(input.location);
       to = 'in_progress';
       Object.assign(set, { startedAt: now, startLocation: toLocation(input.location) });
@@ -789,6 +819,7 @@ export async function visitAction(req: AuthedRequest, id: string, input: OpsVisi
       break;
     case 'reschedule': {
       need(['scheduled', 'confirmed', 'postponed', 'not_done']);
+      await needFieldWork();
       if (!input.scheduledStart) throw badRequest('حدّد الموعد الجديد', [{ path: 'scheduledStart', message: 'مطلوب' }]);
       const start = new Date(input.scheduledStart);
       const end = input.scheduledEnd ? new Date(input.scheduledEnd) : new Date(start.getTime() + (v.scheduledEnd.getTime() - v.scheduledStart.getTime()));
@@ -824,7 +855,8 @@ export async function visitAction(req: AuthedRequest, id: string, input: OpsVisi
       // The vehicle booked for the visit follows it (OPS §2.3 ثالثاً «جدول المهام والحجوزات»).
       if (to === 'in_progress') await followVisitBooking(v._id, 'in_progress', session);
       if (to === 'done' || to === 'not_done') await followVisitBooking(v._id, 'finished', session);
-      if (to === 'cancelled') await followVisitBooking(v._id, 'cancelled', session);
+      // What a cancel releases, the desk's or FLW-13's (`releaseCancelledVisit`).
+      if (to === 'cancelled') await releaseCancelledVisit(v._id, session);
       if (to === 'done') await publish({ type: 'ops.visit.completed', aggregateType: 'ops_visit', aggregateId: String(v._id), actorUserId: String(req.auth.user._id), payload: { id: String(v._id), number: v.number, sourceType: v.sourceType, sourceId: String(v.sourceId), type: v.type } }, session);
     });
   };

@@ -16,6 +16,7 @@ import {
   type LegalReportFilters,
   type LegalRequestType,
   type LegalState,
+  zodIssues,
 } from '@eayni/shared';
 import type { AuthedRequest } from '../../core/http/context';
 import { badRequest } from '../../core/http/errors';
@@ -72,7 +73,7 @@ const datetime = (key: string, labelAr: string): ExportField => ({ key, labelAr,
 
 function filtersOf(raw: R): LegalReportFilters {
   const p = legalReportFiltersSchema.safeParse(raw ?? {});
-  if (!p.success) throw badRequest(p.error.issues[0]?.message ?? 'فلاتر التقرير غير صحيحة');
+  if (!p.success) throw badRequest(zodIssues(p.error.issues)[0]?.message ?? 'فلاتر التقرير غير صحيحة');
   if (p.data.from && p.data.to && p.data.from > p.data.to) throw badRequest('بداية الفترة بعد نهايتها');
   return p.data;
 }

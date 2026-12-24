@@ -107,10 +107,11 @@ export const itAssetMoveSchema = z.discriminatedUnion(
     z.object({ kind: z.literal('assign'), employeeId: itId('اختر الموظف المستلم'), note: text(500, 'الملاحظة').optional() }).strict(),
     z.object({ kind: z.literal('return'), condition: text(200, 'الحالة عند الإرجاع').optional(), note: text(500, 'الملاحظة').optional() }).strict(),
     z.object({ kind: z.literal('move'), location: itLocationSchema, note: text(500, 'الملاحظة').optional() }).strict(),
-    z.object({ kind: z.literal('status'), status: z.enum(IT_ASSET_STATUSES, { errorMap: () => ({ message: 'الحالة: يعمل، يحتاج صيانة، تالف' }) }), reason: itText('اذكر السبب', 3, 500, 'السبب لا يتجاوز 500 حرف') }).strict(),
+    z.object({ kind: z.literal('status'), status: z.enum(IT_ASSET_STATUSES, { error: 'الحالة: يعمل، يحتاج صيانة، تالف' }), reason: itText('اذكر السبب', 3, 500, 'السبب لا يتجاوز 500 حرف') }).strict(),
     z.object({ kind: z.literal('retire'), reason: itText('اذكر سبب الاستبعاد', 3, 500, 'السبب لا يتجاوز 500 حرف') }).strict(),
   ],
-  { errorMap: (issue, ctx) => ({ message: issue.code === 'invalid_union_discriminator' || issue.code === 'invalid_type' ? 'اختر الحركة: تسليم أو استرداد أو نقل أو تغيير الحالة أو استبعاد' : ctx.defaultError }) },
+  // zod 4: an unknown kind is `invalid_union` (zod 3's `invalid_union_discriminator`); other issues keep their words.
+  { error: (issue) => (issue.code === 'invalid_union' || issue.code === 'invalid_type' ? 'اختر الحركة: تسليم أو استرداد أو نقل أو تغيير الحالة أو استبعاد' : undefined) },
 );
 export type ItAssetMoveInput = z.infer<typeof itAssetMoveSchema>;
 
@@ -119,7 +120,7 @@ export const IT_MAINTENANCE_KINDS = ['preventive', 'corrective'] as const;
 export const IT_MAINTENANCE_AR: Record<(typeof IT_MAINTENANCE_KINDS)[number], string> = { preventive: 'وقائية', corrective: 'تصحيحية' };
 export const itMaintenanceInputSchema = z
   .object({
-    kind: z.enum(IT_MAINTENANCE_KINDS, { errorMap: () => ({ message: 'نوع الصيانة: وقائية أو تصحيحية' }) }),
+    kind: z.enum(IT_MAINTENANCE_KINDS, { error: 'نوع الصيانة: وقائية أو تصحيحية' }),
     day: itDay('تاريخ الصيانة مطلوب'),
     description: itText('وصف الصيانة مطلوب', 3, 2000, 'الوصف لا يتجاوز 2000 حرف'),
     /** Who did it: an IT member, or the vendor's name as the invoice states it. */
@@ -149,7 +150,7 @@ export const itDeviceRequestTypesSchema = z
   .refine((xs) => new Set(xs).size === xs.length, 'نوع مكرر في القائمة');
 export const IT_RECEIVED_SCOPES = ['it', 'all'] as const;
 export type ItReceivedScope = (typeof IT_RECEIVED_SCOPES)[number];
-export const itReceivedQuerySchema = z.object({ scope: z.enum(IT_RECEIVED_SCOPES, { errorMap: () => ({ message: 'العرض: أجهزة التقنية أو كل الاستلامات' }) }).default('it') });
+export const itReceivedQuerySchema = z.object({ scope: z.enum(IT_RECEIVED_SCOPES, { error: 'العرض: أجهزة التقنية أو كل الاستلامات' }).default('it') });
 export const itRegisterFromReceiptSchema = z
   .object({
     orderId: itId('أمر الشراء مطلوب'),
@@ -226,14 +227,14 @@ export const itSubscriptionInputSchema = z
     kind: itText('نوع الاشتراك مطلوب', 1, 60, 'نوع الاشتراك لا يتجاوز 60 حرفاً'),
     /** The vendor: a supplier party (FIN §8; Q17). */
     partyId: itId('المورد غير صالح').nullable().optional(),
-    period: z.enum(IT_SUBSCRIPTION_PERIODS, { errorMap: () => ({ message: 'الدورة: شهري أو سنوي' }) }),
+    period: z.enum(IT_SUBSCRIPTION_PERIODS, { error: 'الدورة: شهري أو سنوي' }),
     /** The agreed cost per period — information; paid through Finance (golden rule 5). */
     costHalalas: itHalalas('تكلفة الاشتراك مطلوبة'),
     startDate: itDay('تاريخ البداية مطلوب'),
     renewalDate: itDay('تاريخ التجديد مطلوب'),
     assetIds: z.array(objectIdSchema, itNeed('الأجهزة قائمة')).max(500, 'خمسمئة جهاز على الأكثر').default([]),
     /** `equal`: the cost split over the devices; `per_device`: a figure typed per device. */
-    split: z.enum(['equal', 'per_device'], { errorMap: () => ({ message: 'التوزيع: بالتساوي أو لكل جهاز' }) }).default('equal'),
+    split: z.enum(['equal', 'per_device'], { error: 'التوزيع: بالتساوي أو لكل جهاز' }).default('equal'),
     perDevice: z
       .array(z.object({ assetId: itId('الجهاز مطلوب'), halalas: itHalalas('حصة الجهاز مطلوبة') }, itNeed('حصة الجهاز غير صالحة')).strict(), itNeed('الحصص قائمة'))
       .max(500, 'خمسمئة جهاز على الأكثر')

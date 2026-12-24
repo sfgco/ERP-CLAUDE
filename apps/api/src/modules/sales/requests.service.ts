@@ -28,6 +28,7 @@ import {
   type ScrapAssessmentInput,
   type ScrapTaskInput,
   opsStageRelations,
+  zodIssues,
 } from '@eayni/shared';
 import { badRequest, conflict, forbidden, notFound } from '../../core/http/errors';
 import { PriceItem } from './pricing.model';
@@ -182,7 +183,7 @@ function parseDetails(type: SalesServiceType, details: unknown) {
   if (!parsed.success)
     throw badRequest(
       'بيانات الخدمة غير مكتملة',
-      parsed.error.issues.map((i) => ({ path: `details.${i.path.join('.')}`, message: i.message })),
+      zodIssues(parsed.error.issues).map((i) => ({ path: `details.${i.path.join('.')}`, message: i.message })),
     );
   return parsed.data as Record<string, unknown>;
 }
@@ -849,7 +850,7 @@ function validatePayload(code: string, payload: Record<string, unknown>) {
     if (!p.success)
       throw badRequest(
         'بيانات المرحلة غير صالحة',
-        p.error!.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
+        zodIssues(p.error!.issues).map((i) => ({ path: i.path.join('.'), message: i.message })),
       );
     return p.data as Record<string, unknown>;
   };

@@ -19,7 +19,7 @@ import { getWorkflow } from '../../core/workflow/engine';
 import { csCustomerCards, customerContact } from '../crm/service';
 import { riyadhDate } from '../../core/dates/businessDays';
 import { materialNames } from '../ops/weights/materials';
-import type { OpsSourceDetail, OpsSourcePort, OpsSourceRow } from '../ops/ports';
+import { closingStepOf, type OpsSourceDetail, type OpsSourcePort, type OpsSourceRow } from '../ops/ports';
 import { SalesContract } from './contracts.model';
 import { SalesRequest, SalesRequestAction, type SalesRequestDoc } from './requests.model';
 import { addAssessment, addScrapTask, getRequest, transitionRequest, updateScrapTask } from './requests.service';
@@ -336,4 +336,13 @@ export const salesOpsPort: OpsSourcePort = {
     if (r?.type !== 'scrap') return;
     await addAssessment(req, id, { visitAt: f.visitAt.toISOString(), result: f.result, photoIds: [], estimatedWeightKg: f.estimatedWeightKg, categories: f.categories ?? [], nextAction: f.nextAction } as never, { opsVisitNumber: f.visitNumber });
   },
+  // QA owner FLW-13 [SAL §6.2; DECISIONS §50]: the Sales step that closed the request — its name and reason — for the
+  // visits Operations cancels with it.
+  async closedBy(id) {
+    const r = await SalesRequest.findOne({ _id: Types.ObjectId.isValid(id) ? id : undefined }).select('state workflowType').lean();
+    return r ? closingStepOf('sales_request', id, r.state, r.workflowType) : null;
+  },
+  // «تم إيقاف المشروع» comes back with «استئناف», «إعادة إلى المبيعات للتعديل» with a new referral (SAL §6.2): the visits
+  // wait for the desk's decision, never cancelled by them.
+  reversibleSteps: ['suspend', 'return_to_sales'],
 };

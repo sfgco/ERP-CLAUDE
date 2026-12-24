@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { objectIdSchema, paginationSchema, phoneSchema } from './common';
+import { objectIdSchema, paginationSchema, phoneSchema, dateTimeAr } from './common';
 import { SALES_SERVICE_TYPES, type SalesServiceType } from './sales';
 
 /**
@@ -212,7 +212,7 @@ export const SCRAP_DIRECTION_AR: Record<ScrapDirection, string> = { buy: 'شرا
 const money = z.number().int().min(0);
 const kg = z.number().int().min(0);
 const text = (max = 2000) => z.string().trim().max(max);
-const dateStr = z.string().datetime({ offset: true });
+const dateStr = z.string().apply(dateTimeAr);
 
 /** Per-service field sets, verbatim from SAL §5.1–§5.7 (the customer, owner and attachments are common). */
 /**
