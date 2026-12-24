@@ -28,7 +28,7 @@ import { StageLog } from '../../core/workflow/model';
 import { Employee } from './model';
 import { employeeOfUser } from './service';
 import { allInScope, scopedEmployeeIds } from './scope';
-import { Appraisal, AppraisalCycle, AppraisalTemplate, DisciplinaryAction, Goal, ImprovementPlan, PerformanceEvent } from './performance.model';
+import { Appraisal, AppraisalCycle, AppraisalTemplate, DisciplinaryAction, Goal, ImprovementPlan, PerformanceEvent, type AppraisalDoc, type DisciplinaryActionDoc } from './performance.model';
 import * as perf from './performance.service';
 import { appraisalHrIndicators, indicatorReaderOf } from './appraisalIndicators';
 
@@ -248,7 +248,8 @@ performanceRouter.get(
     res.json({ items: items.map((a) => ({ ...a, employee: names.get(String(a.employeeId)), cycleName: cn.get(String(a.cycleId)) })), total, page: q.page, limit: q.limit });
   }),
 );
-async function visibleAppraisal(req: AuthedRequest, id: string) {
+/** The appraisal if this reader may open its page, else 404 — the page's check, also its PDF's (DECISIONS §52 ط). */
+export async function visibleAppraisal(req: AuthedRequest, id: string) {
   const a = await Appraisal.findById(id);
   if (!a) throw notFound('التقييم غير موجود');
   const rel = await perf.relationsForAppraisal(req.auth.user, a);
@@ -256,22 +257,28 @@ async function visibleAppraisal(req: AuthedRequest, id: string) {
   if (!rel.includes('subject') && !rel.includes('direct_manager') && !(await allInScope(req, [String(a.employeeId)]))) throw notFound('التقييم غير موجود');
   return a;
 }
+/** What the appraisal's page reads (`GET /appraisals/:id`), shared with its PDF «نموذج تقييم الأداء» [DECISIONS §52 ط]; the caller audits. */
+export async function appraisalDetail(req: AuthedRequest, a: AppraisalDoc) {
+  const [cycle, employee, events, stages, plan] = await Promise.all([
+    AppraisalCycle.findById(a.cycleId).lean(),
+    Employee.findById(a.employeeId).select('fullNameAr employeeNumber departmentId positionId').lean(),
+    PerformanceEvent.find({ recordType: 'appraisal', recordId: a._id }).sort({ at: 1 }).lean(),
+    StageLog.find({ recordType: 'hr_appraisal', recordId: String(a._id) }).sort({ at: 1 }).lean(),
+    a.improvementPlanId ? ImprovementPlan.findById(a.improvementPlanId).lean() : null,
+  ]);
+  const rel = await perf.relationsForAppraisal(req.auth.user, a);
+  return { ...a.toObject(), employee, cycle: cycle ? { _id: cycle._id, nameAr: cycle.nameAr, kind: cycle.kind, year: cycle.year, from: cycle.from, to: cycle.to, dueAt: cycle.dueAt, template: cycle.templateSnapshot } : null, events, stages, plan, actions: await perf.availableAppraisalActions(req.auth.user, a), canScore: rel.includes('direct_manager') && ['open', 'returned'].includes(a.state), canReadHrIndicators: !!(await indicatorReaderOf(req.auth.user, a)) };
+}
 performanceRouter.get(
   '/appraisals/:id',
   requireAuth(),
   authorize('hr.appraisals', 'view'),
   asyncHandler(async (req: AuthedRequest, res) => {
     const a = await visibleAppraisal(req, req.params.id);
-    const [cycle, employee, events, stages, plan] = await Promise.all([
-      AppraisalCycle.findById(a.cycleId).lean(),
-      Employee.findById(a.employeeId).select('fullNameAr employeeNumber departmentId positionId').lean(),
-      PerformanceEvent.find({ recordType: 'appraisal', recordId: a._id }).sort({ at: 1 }).lean(),
-      StageLog.find({ recordType: 'hr_appraisal', recordId: String(a._id) }).sort({ at: 1 }).lean(),
-      a.improvementPlanId ? ImprovementPlan.findById(a.improvementPlanId).lean() : null,
-    ]);
+    const body = await appraisalDetail(req, a);
     const rel = await perf.relationsForAppraisal(req.auth.user, a);
     if (!rel.includes('subject') && !rel.includes('direct_manager')) await recordAudit(actorFrom(req), { action: 'view', resource: 'hr.appraisals', resourceId: String(a._id), sensitive: true });
-    res.json({ ...a.toObject(), employee, cycle: cycle ? { _id: cycle._id, nameAr: cycle.nameAr, from: cycle.from, to: cycle.to, dueAt: cycle.dueAt, template: cycle.templateSnapshot } : null, events, stages, plan, actions: await perf.availableAppraisalActions(req.auth.user, a), canScore: rel.includes('direct_manager') && ['open', 'returned'].includes(a.state), canReadHrIndicators: !!(await indicatorReaderOf(req.auth.user, a)) });
+    res.json(body);
   }),
 );
 /**
@@ -436,7 +443,8 @@ disciplineRouter.post(
     res.status(201).json(await perf.createDisciplinary(body, req.auth.user, actorFrom(req)));
   }),
 );
-async function visibleAction(req: AuthedRequest, id: string) {
+/** The action if this reader may open its page, else 404 — the page's check, also its letter's (DECISIONS §52 ط). */
+export async function visibleAction(req: AuthedRequest, id: string) {
   const d = await DisciplinaryAction.findOne({ _id: id, deletedAt: null });
   if (!d) throw notFound('الإجراء غير موجود');
   const { policy } = await perf.disciplinePolicy();
@@ -454,15 +462,20 @@ disciplineRouter.get(
   authorize('hr.discipline', 'view'),
   asyncHandler(async (req: AuthedRequest, res) => {
     const { d, rel } = await visibleAction(req, req.params.id);
-    const [employee, events, stages] = await Promise.all([
-      Employee.findById(d.employeeId).select('fullNameAr employeeNumber departmentId').lean(),
-      PerformanceEvent.find({ recordType: 'disciplinary', recordId: d._id }).sort({ at: 1 }).lean(),
-      StageLog.find({ recordType: 'hr_disciplinary', recordId: String(d._id) }).sort({ at: 1 }).lean(),
-    ]);
+    const body = await disciplineDetail(req, d);
     if (!rel.includes('subject')) await recordAudit(actorFrom(req), { action: 'view', resource: 'hr.discipline', resourceId: String(d._id), sensitive: true });
-    res.json({ ...d.toObject(), employee, events, stages, actions: await perf.availableDisciplineActions(req.auth.user, d) });
+    res.json(body);
   }),
 );
+/** What the action's page reads (`GET /discipline/:id`), shared with its letter «خطاب الإنذار أو الجزاء» [DECISIONS §52 ط]; the caller audits. */
+export async function disciplineDetail(req: AuthedRequest, d: DisciplinaryActionDoc) {
+  const [employee, events, stages] = await Promise.all([
+    Employee.findById(d.employeeId).select('fullNameAr employeeNumber departmentId').lean(),
+    PerformanceEvent.find({ recordType: 'disciplinary', recordId: d._id }).sort({ at: 1 }).lean(),
+    StageLog.find({ recordType: 'hr_disciplinary', recordId: String(d._id) }).sort({ at: 1 }).lean(),
+  ]);
+  return { ...d.toObject(), employee, events, stages, actions: await perf.availableDisciplineActions(req.auth.user, d) };
+}
 disciplineRouter.post(
   '/:id/transition',
   requireAuth(),

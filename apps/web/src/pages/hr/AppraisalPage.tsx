@@ -9,6 +9,7 @@ import { addDays, riyadhToday } from '@/lib/dates';
 import { actorLabel } from '@/lib/labels';
 import { Alert, Badge, Button, Card, Dialog, Field, Input, PageHeader, QueryError, Select, Spinner, Textarea, cx, FormActions, DateInput } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
+import { PdfButton } from '@/shared/ui/PdfButton';
 import { appraisalTone, pct, type AppraisalRow, type PlanRow, type TemplateShape } from './_h3a';
 import { TAP } from './_ui';
 import { HrIndicatorsCard } from './HrIndicatorsCard';
@@ -87,6 +88,7 @@ export function AppraisalPage() {
         actions={
           <>
             <Badge tone={appraisalTone[a.state]}>{t(`performance.states.${a.state}`)}</Badge>
+            <PdfButton kind="hr.appraisal" id={a._id} />
             <Link to="/manager/appraisals" className={cx('text-sm text-brand-700 hover:underline', TAP)}>
               {t('actions.back')}
             </Link>

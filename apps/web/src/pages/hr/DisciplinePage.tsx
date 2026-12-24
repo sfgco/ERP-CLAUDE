@@ -11,6 +11,7 @@ import { useAuth } from '@/lib/auth';
 import { actorLabel } from '@/lib/labels';
 import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, cx, FormActions, DateInput } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
+import { PdfButton } from '@/shared/ui/PdfButton';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { useHrLookups } from './_data';
 import { disciplineTone, riyals, type DisciplinaryRow } from './_h3a';
@@ -277,6 +278,7 @@ export function DisciplinaryActionPage() {
         actions={
           <>
             <Badge tone={disciplineTone[d.state]}>{t(`discipline.states.${d.state}`)}</Badge>
+            <PdfButton kind="hr.discipline" id={d._id} />
             <Link to="/hr/discipline" className={cx('text-sm text-brand-700 hover:underline', TAP)}>
               {t('actions.back')}
             </Link>
