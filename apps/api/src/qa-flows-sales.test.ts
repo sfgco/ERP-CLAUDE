@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AuditLog } from './core/audit/model';
 import { Notification } from './core/notifications/model';
 import { Outbox } from './core/outbox/model';
@@ -12,6 +12,8 @@ import { FinCase } from './modules/finance/cases.model';
 import { OpsJob } from './modules/ops/model';
 import { WeightReceipt } from './modules/ops/weights/model';
 import { SalesRequest, SalesRequestAction } from './modules/sales/requests.model';
+import { SALES_WORKFLOW_BY_TYPE } from './modules/sales/workflows';
+import { FINANCE_OPTION_TYPES, OPS_STAGE_STATES } from '@eayni/shared';
 
 /**
  * QA «السيناريوهات من أولها لآخرها بين الأقسام» (DECISIONS §50): the cross-department hand-offs walked from the first
@@ -72,6 +74,8 @@ describe('QA flows — Sales service request → Finance → Operations → clos
       },
       needsProcurement: false,
       needsOperations: true,
+      // FLW-1b: the rep chooses «تحويل للمالية» on the form.
+      needsFinanceApproval: true,
     });
     expect(made.status, JSON.stringify(made.body)).toBe(201);
     const id = made.body._id as string;
@@ -81,7 +85,7 @@ describe('QA flows — Sales service request → Finance → Operations → clos
     expect(
       await AuditLog.exists({ resource: 'sales.requests', resourceId: id, action: 'create' }),
     ).toBeTruthy();
-    // «مسار الطلب» shows the way ahead: Finance, then Operations (DECISIONS §42 Q16).
+    // «مسار الطلب» shows the way ahead: Finance, then Operations (DECISIONS §42 Q16; FLW-1b).
     expect((await sales(t.sami).get(id)).body.route.stages).toEqual([
       { holder: 'finance', status: 'next' },
       { holder: 'ops', status: 'next' },
@@ -431,7 +435,8 @@ describe('QA flows — Sales service request → Finance → Operations → clos
       state: 'ops_new',
     });
 
-    // An edit of a route answer keeps the old value in the audit log (review note 4).
+    // An edit of a route answer keeps the old value in the audit log (review note 4). Taking «تحويل للمالية» off a
+    // recorded request is the Sales manager's (FLW-1b).
     const edited = await api(fx.t.sami).post('/sales/requests', {
       type: 'cleaningContract',
       customerId,
@@ -440,7 +445,7 @@ describe('QA flows — Sales service request → Finance → Operations → clos
     });
     expect(edited.status, JSON.stringify(edited.body)).toBe(201);
     expect(
-      (await api(fx.t.sami).patch(`/sales/requests/${edited.body._id}`, { needsFinanceApproval: false }))
+      (await api(fx.t.saleh).patch(`/sales/requests/${edited.body._id}`, { needsFinanceApproval: false }))
         .status,
     ).toBe(200);
     const row = await AuditLog.findOne({
@@ -488,6 +493,309 @@ describe('QA flows — Sales service request → Finance → Operations → clos
     const pressed = await inboxAct(talalT, 'sales_request', id, { action: 'send_to_operations', values: {} });
     expect(pressed.status).toBe(409);
     expect((await SalesRequest.findById(id).lean())!.state).toBe('contracting');
+  });
+
+  describe('FLW-1b: «تحويل للمالية» is an option of sorting and cleaning contracts (owner, 2026-12-24) [SAL §5.2, §5.3 «عند الحاجة», §6.1; DECISIONS §50]', () => {
+    type Fx = Awaited<ReturnType<typeof opsSetup>>;
+    const move = (token: string, id: string, transition: string, extra: Record<string, unknown> = {}) =>
+      api(token).post(`/sales/requests/${id}/transition`, { transition, ...extra });
+    const page = async (fx: Fx, id: string) => (await api(fx.t.sami).get(`/sales/requests/${id}`)).body;
+    /** «مسار الطلب» as the page draws it. */
+    const strip = async (fx: Fx, id: string) =>
+      ((await page(fx, id)).route.stages as { holder: string; status: string }[])
+        .map((s) => `${s.holder}:${s.status}`)
+        .join(' ');
+    const codes = async (fx: Fx, id: string) =>
+      ((await page(fx, id)).actions as { code: string }[]).map((a) => a.code);
+    const option = async (id: string) => (await SalesRequest.findById(id).lean())!.needsFinanceApproval;
+    const setOption = (token: string, id: string, v: boolean) =>
+      api(token).patch(`/sales/requests/${id}`, { needsFinanceApproval: v });
+    async function setup() {
+      const fx = await opsSetup();
+      const aziz = await makeUser('aziz@eayni.local', [{ role: 'employee' }, { role: 'finance_manager' }], {
+        departmentId: fx.dept.finance._id,
+      });
+      const azizT = await loginAs(aziz.email);
+      const customerId = await salesCustomer(fx);
+      const contract = async (
+        type: 'sortingContract' | 'cleaningContract',
+        extra: Record<string, unknown> = {},
+      ) => {
+        const made = await api(fx.t.sami).post('/sales/requests', {
+          type,
+          customerId,
+          details: {
+            visitCount: 1,
+            materialCodes: ['paper'],
+            ...(type === 'cleaningContract' ? { mode: 'direct_collection' } : {}),
+          },
+          needsProcurement: false,
+          needsOperations: true,
+          ...extra,
+        });
+        expect(made.status, JSON.stringify(made.body)).toBe(201);
+        return made.body._id as string;
+      };
+      const toContracting = async (id: string) => {
+        for (const s of ['start_quote', 'send_quote', 'customer_approve', 'contract'])
+          expect((await move(fx.t.sami, id, s)).status, s).toBe(200);
+      };
+      const approve = async (id: string) =>
+        expect(
+          (await api(azizT).post(`/finance/cases/sales_request/${id}/actions`, { action: 'finance_approve' }))
+            .status,
+        ).toBe(200);
+      return { fx, azizT, contract, toContracting, approve };
+    }
+
+    it('not chosen — on the form or left out by a call — the contract goes to Operations directly and the strip shows no Finance before or after the referral', async () => {
+      const { fx, contract, toContracting } = await setup();
+      for (const [type, extra] of [
+        ['sortingContract', { needsFinanceApproval: false }],
+        ['cleaningContract', {}],
+      ] as const) {
+        const id = await contract(type, extra);
+        expect(await option(id), type).toBeFalsy();
+        // Before the fix the strip said «المالية ← التشغيل» here, and the referral skipped Finance.
+        expect(await strip(fx, id), type).toBe('ops:next');
+        await toContracting(id);
+        expect(await strip(fx, id), type).toBe('ops:next');
+        expect(await codes(fx, id), type).toContain('send_to_operations');
+        const sent = await move(fx.t.sami, id, 'send_to_operations');
+        expect(sent.status, JSON.stringify(sent.body)).toBe(200);
+        expect(sent.body).toMatchObject({ state: 'ops_new', holder: 'ops' });
+        // …and after it Finance does not appear either: the request never passed there.
+        expect(await strip(fx, id), type).toBe('ops:current');
+        expect((await SalesRequest.findById(id).lean())!.holdersInvolved).not.toContain('finance');
+      }
+    });
+
+    it('chosen on the form: «إحالة إلى التشغيل» waits for Finance’s approval and the strip shows Finance before and after; nobody takes it off while Finance holds it or after it approved', async () => {
+      const { fx, contract, toContracting, approve } = await setup();
+      const id = await contract('sortingContract', { needsFinanceApproval: true });
+      expect(await strip(fx, id)).toBe('finance:next ops:next');
+      await toContracting(id);
+      expect(await strip(fx, id)).toBe('finance:next ops:next');
+      expect(await codes(fx, id)).not.toContain('send_to_operations');
+      expect((await move(fx.t.sami, id, 'send_to_operations')).status).toBe(409);
+      expect((await move(fx.t.sami, id, 'send_to_finance')).status).toBe(200);
+      expect(await strip(fx, id)).toBe('finance:current ops:next');
+      // Finance holds the file: the option is not taken off, by the manager either (the edit lock).
+      for (const token of [fx.t.saleh, fx.t.sami]) {
+        const off = await setOption(token, id, false);
+        expect(off.status).toBe(409);
+        expect(off.body.error.details.code).toBe('edit_locked');
+      }
+      await approve(id);
+      expect(await strip(fx, id)).toBe('finance:done ops:next');
+      // Approved: locked too.
+      expect((await setOption(fx.t.saleh, id, false)).status).toBe(409);
+      expect(await option(id)).toBe(true);
+      expect((await move(fx.t.sami, id, 'send_to_operations')).body).toMatchObject({
+        state: 'ops_new',
+        holder: 'ops',
+      });
+      expect(await strip(fx, id)).toBe('finance:done ops:current');
+      // Back to Sales for a change: the approval no longer stands, so Finance is ahead again on the strip, as
+      // «إحالة إلى التشغيل» waits for it again (FLW-1).
+      expect((await move(fx.t.sami, id, 'return_to_sales', { reason: 'تعديل مدة العقد' })).status).toBe(200);
+      expect((await page(fx, id)).route.stages).toContainEqual({ holder: 'finance', status: 'next' });
+    });
+
+    it('once recorded, only the Sales manager takes the option off (403 for the rep, audited with the old value); turning it on stays open to the rep', async () => {
+      const { fx, contract, toContracting } = await setup();
+      const id = await contract('cleaningContract', { needsFinanceApproval: true });
+      await toContracting(id);
+      const byRep = await setOption(fx.t.sami, id, false);
+      expect(byRep.status).toBe(403);
+      expect(byRep.body.error.message).toContain('مدير المبيعات');
+      expect(await option(id)).toBe(true);
+      expect(await strip(fx, id)).toBe('finance:next ops:next');
+      const byManager = await setOption(fx.t.saleh, id, false);
+      expect(byManager.status, JSON.stringify(byManager.body)).toBe(200);
+      expect(await option(id)).toBe(false);
+      const row = await AuditLog.findOne({
+        resource: 'sales.requests',
+        resourceId: id,
+        action: 'update',
+        actorUserId: String(fx.u.saleh._id),
+      }).lean();
+      expect(row?.before).toMatchObject({ needsFinanceApproval: true });
+      expect(row?.after).toMatchObject({ needsFinanceApproval: false });
+      // Off now: the strip drops Finance and the contract goes to Operations directly.
+      expect(await strip(fx, id)).toBe('ops:next');
+      expect(await codes(fx, id)).toContain('send_to_operations');
+      // The rep turns it on again — open to whoever may edit the request — and the strip follows.
+      const on = await setOption(fx.t.sami, id, true);
+      expect(on.status, JSON.stringify(on.body)).toBe(200);
+      expect(await strip(fx, id)).toBe('finance:next ops:next');
+      expect(await codes(fx, id)).not.toContain('send_to_operations');
+      // Off when it is already off changes nothing and is nobody's privilege.
+      const plain = await contract('sortingContract');
+      expect((await setOption(fx.t.sami, plain, false)).status).toBe(200);
+    });
+
+    it('«تحويل إلى المالية» on a contract recorded without the option chooses it, audited; once Finance acted on it the option stays, even for the manager', async () => {
+      const { fx, contract, toContracting, approve } = await setup();
+      const id = await contract('cleaningContract');
+      await toContracting(id);
+      expect(await strip(fx, id)).toBe('ops:next');
+      const sent = await move(fx.t.sami, id, 'send_to_finance');
+      expect(sent.status, JSON.stringify(sent.body)).toBe(200);
+      expect(sent.body.needsFinanceApproval).toBe(true);
+      expect(await strip(fx, id)).toBe('finance:current ops:next');
+      const row = await AuditLog.findOne({
+        resource: 'sales.requests',
+        resourceId: id,
+        action: 'transition',
+        'meta.transition': 'send_to_finance',
+      }).lean();
+      expect(row?.before).toMatchObject({ state: 'contracting', needsFinanceApproval: false });
+      expect(row?.after).toMatchObject({ state: 'at_finance', needsFinanceApproval: true });
+      // Finance asks for completion: Sales holds it again, and its workflow goes back to Finance — the option stays.
+      const info = await api(fx.t.shahad).post(`/finance/cases/sales_request/${id}/actions`, {
+        action: 'finance_request_info',
+        reason: 'أرفقوا نسخة العقد الموقعة',
+      });
+      expect(info.status, JSON.stringify(info.body)).toBe(200);
+      expect((await SalesRequest.findById(id).lean())!).toMatchObject({
+        state: 'finance_needs_info',
+        holder: 'sales',
+      });
+      const off = await setOption(fx.t.saleh, id, false);
+      expect(off.status).toBe(409);
+      expect(off.body.error.details.code).toBe('finance_option_locked');
+      expect(await strip(fx, id)).toBe('finance:next ops:next');
+      expect((await move(fx.t.sami, id, 'finance_resubmit')).status).toBe(200);
+      await approve(id);
+      expect((await move(fx.t.sami, id, 'send_to_operations')).body).toMatchObject({ state: 'ops_new' });
+      expect(await strip(fx, id)).toBe('finance:done ops:current');
+    });
+
+    it('review note 3: after Finance refused the contract the option stays (409 for the manager); after «إعادة إلى المبيعات للتعديل» cleared the decision the manager takes it off and the contract goes to Operations directly', async () => {
+      const { fx, azizT, contract, toContracting } = await setup();
+      const id = await contract('sortingContract', { needsFinanceApproval: true });
+      await toContracting(id);
+      expect((await move(fx.t.sami, id, 'send_to_finance')).status).toBe(200);
+      const refused = await api(azizT).post(`/finance/cases/sales_request/${id}/actions`, {
+        action: 'finance_reject',
+        reason: 'السعر أقل من التكلفة',
+      });
+      expect(refused.status, JSON.stringify(refused.body)).toBe(200);
+      expect((await SalesRequest.findById(id).lean())!).toMatchObject({
+        state: 'finance_rejected',
+        holder: 'sales',
+        finance: { decision: 'rejected' },
+      });
+      const locked = await setOption(fx.t.saleh, id, false);
+      expect(locked.status).toBe(409);
+      expect(locked.body.error.details.code).toBe('finance_option_locked');
+      expect(await option(id)).toBe(true);
+      // Sent again to Finance and taken back for a change: the decision no longer stands.
+      expect((await move(fx.t.sami, id, 'finance_resubmit')).status).toBe(200);
+      expect((await move(fx.t.sami, id, 'return_to_sales', { reason: 'تعديل السعر' })).status).toBe(200);
+      const back = (await SalesRequest.findById(id).lean())!;
+      expect(back.state).toBe('customer_approved');
+      expect(back.finance?.decision).toBeFalsy();
+      // The rep still may not take it off; the manager may.
+      expect((await setOption(fx.t.sami, id, false)).status).toBe(403);
+      const off = await setOption(fx.t.saleh, id, false);
+      expect(off.status, JSON.stringify(off.body)).toBe(200);
+      expect(await option(id)).toBe(false);
+      expect(
+        await AuditLog.exists({
+          resource: 'sales.requests',
+          resourceId: id,
+          action: 'update',
+          'before.needsFinanceApproval': true,
+          'after.needsFinanceApproval': false,
+        }),
+      ).toBeTruthy();
+      expect((await move(fx.t.sami, id, 'contract')).status).toBe(200);
+      expect((await page(fx, id)).route.stages).not.toContainEqual({ holder: 'finance', status: 'next' });
+      expect((await move(fx.t.sami, id, 'send_to_operations')).body).toMatchObject({ state: 'ops_new' });
+    });
+
+    it('review note 1: once referred to Operations the option changes no more — not when Operations refused, cancelled or finished it, so «إعادة الإحالة إلى التشغيل» never passes a Finance step chosen too late', async () => {
+      const { fx, contract, toContracting } = await setup();
+      // The list both sides read is exactly the Operations stage of the two contracts' workflows.
+      for (const type of FINANCE_OPTION_TYPES)
+        expect(
+          Object.keys(SALES_WORKFLOW_BY_TYPE[type].states)
+            .filter((s) => s.startsWith('ops_'))
+            .sort(),
+          type,
+        ).toEqual([...OPS_STAGE_STATES].sort());
+      const opsAct = (id: string, action: string) =>
+        api(fx.t.turki).post(`/ops/requests/sales_request/${id}/actions`, {
+          action,
+          reason: 'الموقع خارج نطاق الخدمة',
+        });
+      const referred = async (type: 'sortingContract' | 'cleaningContract', extra = {}) => {
+        const id = await contract(type, extra);
+        await toContracting(id);
+        expect((await move(fx.t.sami, id, 'send_to_operations')).status).toBe(200);
+        return id;
+      };
+      // Referred without the option; Operations refuses it and Sales holds it at «مرفوض».
+      const id = await referred('cleaningContract');
+      const rejected = await opsAct(id, 'ops_reject');
+      expect(rejected.status, JSON.stringify(rejected.body)).toBe(200);
+      expect((await SalesRequest.findById(id).lean())!).toMatchObject({
+        state: 'ops_rejected',
+        holder: 'sales',
+      });
+      // Before the fix the rep ticked it here (200) and «إعادة الإحالة إلى التشغيل» reached Operations unapproved.
+      for (const token of [fx.t.sami, fx.t.saleh]) {
+        const on = await setOption(token, id, true);
+        expect(on.status).toBe(409);
+        expect(on.body.error.details.code).toBe('finance_option_after_operations');
+      }
+      expect(await option(id)).toBe(false);
+      // Sending the value it already has is no change, and is not refused.
+      expect((await setOption(fx.t.sami, id, false)).status).toBe(200);
+      expect((await move(fx.t.sami, id, 'resend_to_operations')).body).toMatchObject({ state: 'ops_new' });
+      // Cancelled by Operations: the same.
+      const cancelledId = await referred('sortingContract');
+      expect((await opsAct(cancelledId, 'ops_cancel')).status).toBe(200);
+      expect((await SalesRequest.findById(cancelledId).lean())!.state).toBe('ops_cancelled');
+      expect((await setOption(fx.t.saleh, cancelledId, true)).body.error.details.code).toBe(
+        'finance_option_after_operations',
+      );
+      // Finished by Operations (its visits are Operations' tests — placed here directly), with the option on and no
+      // decision standing: the manager does not take it off either.
+      const doneId = await referred('sortingContract');
+      await SalesRequest.updateOne(
+        { _id: doneId },
+        { $set: { state: 'ops_completed', holder: 'sales', needsFinanceApproval: true } },
+      );
+      const off = await setOption(fx.t.saleh, doneId, false);
+      expect(off.status).toBe(409);
+      expect(off.body.error.details.code).toBe('finance_option_after_operations');
+      expect(await option(doneId)).toBe(true);
+    });
+
+    it('review note 2: a change of the option is written only over the value it was decided on — a concurrent edit is not overwritten', async () => {
+      const { fx, contract } = await setup();
+      const id = await contract('sortingContract');
+      const doc = (await SalesRequest.findById(id).lean())!;
+      // The rep's «off» is decided on the loaded «off» (no change, no manager needed); meanwhile the store turns it
+      // on. Before the fix the rep's write landed over it and took the option off without the manager.
+      const spy = vi.spyOn(SalesRequest, 'updateOne');
+      spy.mockImplementationOnce((async (...args: unknown[]) => {
+        await SalesRequest.collection.updateOne({ _id: doc._id }, { $set: { needsFinanceApproval: true } });
+        return (SalesRequest.updateOne as (...a: unknown[]) => unknown)(...args);
+      }) as never);
+      try {
+        const raced = await setOption(fx.t.sami, id, false);
+        expect(raced.status).toBe(409);
+      } finally {
+        spy.mockRestore();
+      }
+      expect(await option(id)).toBe(true);
+      // Read again, the rep's «off» is a removal now: the manager's.
+      expect((await setOption(fx.t.sami, id, false)).status).toBe(403);
+    });
   });
 });
 
