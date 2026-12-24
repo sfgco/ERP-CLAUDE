@@ -27,6 +27,7 @@ import { FileUploader } from '@/shared/files/FileUploader';
 import { sar } from '../hr/_data';
 import { PayslipsPage } from './PayslipsPage';
 import { Row, type ChangeReq, type MyProfile } from './ProfilePage';
+import { NoEmployeeFile, useHasEmployeeFile } from './employeeFile';
 
 const stateTone: Record<ChangeReq['state'], 'amber' | 'green' | 'red' | 'slate'> = {
   pending: 'amber',
@@ -45,7 +46,13 @@ export function MyFinanceTab() {
   const { formatDate } = usePrefs();
   const qc = useQueryClient();
   const toast = useToast();
-  const me = useQuery({ queryKey: ['me', 'profile'], queryFn: () => get<MyProfile>('/hr/me') });
+  // QA HR-5: without an employee file there are no financial details, bank changes or payslips to ask for.
+  const hasFile = useHasEmployeeFile();
+  const me = useQuery({
+    queryKey: ['me', 'profile'],
+    queryFn: () => get<MyProfile>('/hr/me'),
+    enabled: hasFile,
+  });
   const changes = useQuery({
     queryKey: ['me', 'changes'],
     queryFn: () => get<{ items: ChangeReq[] }>('/hr/me/change-requests'),
@@ -75,6 +82,7 @@ export function MyFinanceTab() {
     onSuccess: refresh,
   });
 
+  if (!hasFile) return <NoEmployeeFile title={t('nav.portal.tabs.finance')} />;
   const noFile = me.isError && me.error instanceof ApiError && me.error.status === 404;
   const e = me.data;
   return (

@@ -414,6 +414,16 @@ export async function listSessions(userId: string) {
     .lean();
 }
 
+/**
+ * Whether the account has an employee file. The file lives in the HR module, which registers the lookup — the same one
+ * its «ملفي» endpoints answer 404 «لا يوجد ملف موظف» by (QA HR-5); the core default knows no files.
+ */
+export type EmployeeFileResolver = (userId: string) => Promise<boolean>;
+let employeeFileResolver: EmployeeFileResolver = async () => false;
+export function registerEmployeeFileResolver(fn: EmployeeFileResolver): void {
+  employeeFileResolver = fn;
+}
+
 export async function toCurrentUser(user: UserDoc): Promise<CurrentUser> {
   const deptId = user.departmentId ? String(user.departmentId) : undefined;
   // Implied roles travel to the UI marked `implied` (DECISIONS §20 change 3); they are never written back.
@@ -433,6 +443,7 @@ export async function toCurrentUser(user: UserDoc): Promise<CurrentUser> {
     roles,
     departmentId: user.departmentId ? String(user.departmentId) : undefined,
     employeeId: user.employeeId ? String(user.employeeId) : undefined,
+    hasEmployeeFile: await employeeFileResolver(String(user._id)),
     status: user.status,
     mfaEnabled: user.totpEnabled,
     mfaRequired: await mfaRequiredFor(roles.map((r) => r.role)),

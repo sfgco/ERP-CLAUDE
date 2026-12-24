@@ -9,6 +9,7 @@ import { useToast } from '@/shared/ui/Toast';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { offboardingTone, riyals, settlementTone, type OffboardingRow } from '../hr/_h3b';
 import { TAP } from '../_phone';
+import { NoEmployeeFile, useHasEmployeeFile } from './employeeFile';
 
 interface MyData {
   items: OffboardingRow[];
@@ -22,7 +23,8 @@ export function MyOffboardingPage() {
   const toast = useToast();
   const qc = useQueryClient();
   const { formatDate } = usePrefs();
-  const q = useQuery({ queryKey: ['me', 'offboarding'], queryFn: () => get<MyData>('/me/offboarding') });
+  const hasFile = useHasEmployeeFile(); // QA HR-5: a resignation is an employee file's
+  const q = useQuery({ queryKey: ['me', 'offboarding'], queryFn: () => get<MyData>('/me/offboarding'), enabled: hasFile });
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({ reason: '', requestedLastWorkingDay: '', art87: false, art87Event: 'marriage', art87EventDate: '', art87AttachmentId: '', attachmentIds: [] as string[] });
   const resign = useMutation({
@@ -42,6 +44,7 @@ export function MyOffboardingPage() {
     },
     onError: (e) => toast(errorMessage(e), 'error'),
   });
+  if (!hasFile) return <NoEmployeeFile title={t('offboarding.me.title')} />;
   if (q.isError) return <QueryError error={q.error} onRetry={() => q.refetch()} />;
   if (!q.data) return <Spinner />;
   const d = q.data;
