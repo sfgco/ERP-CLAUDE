@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { Field, Input, Select, Textarea } from '@/shared/ui';
+import { Field, Input, Select, TechCode, Textarea } from '@/shared/ui';
 import { MasterDataPage } from './MasterDataPage';
 import { useDepartments } from './_shared';
 
@@ -21,7 +21,7 @@ type F = {
   active: boolean;
 };
 
-/** Positions with job descriptions [HR §3.1.4]. */
+/** Positions with job descriptions [HR §3.1.4]. QA ADM-2: the Arabic title first, the code small beside it. */
 export function PositionsPage() {
   const { t } = useTranslation();
   const depts = useDepartments();
@@ -33,8 +33,8 @@ export function PositionsPage() {
       endpoint="/org/positions"
       lookup="positions"
       columns={[
-        { label: t('common.code'), render: (p) => <code className="text-xs">{p.code}</code> },
         { label: t('hr.position'), render: (p) => <span className="font-medium">{p.titleAr}</span> },
+        { label: t('common.code'), render: (p) => <TechCode>{p.code}</TechCode> },
         { label: t('admin.users.department'), render: (p) => name(p.departmentId) },
         { label: t('hr.grade'), render: (p) => p.grade },
       ]}

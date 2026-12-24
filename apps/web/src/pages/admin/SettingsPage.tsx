@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/lib/auth';
 import { get, post, put } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
-import { Badge, Button, Card, Input, PageHeader, Spinner, QueryError } from '@/shared/ui';
+import { Badge, Button, Card, Input, PageHeader, Spinner, QueryError, TechCode } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 
 interface Row {
@@ -19,7 +19,10 @@ interface Row {
   confirmedAt?: string | null;
 }
 
-/** Settings registry editor (golden rule 10). Values are typed JSON; the server validates each against its schema. */
+/**
+ * Settings registry editor (golden rule 10). Values are typed JSON; the server validates each against its schema. QA ADM-2
+ * (owner 2026-12-24): each setting is named by its definition's Arabic label, its key beside it in small text.
+ */
 export function SettingsPage() {
   const { t } = useTranslation();
   const { can } = useAuth();
@@ -79,11 +82,11 @@ export function SettingsPage() {
                           {row.labelAr} {row.provisional && <Badge tone="amber">{row.group === 'marketing' || row.group === 'sustainability' || row.group === 'legal' || row.group === 'coding' ? t('admin.settings.provisionalOwner') : t('admin.settings.provisional')}</Badge>}
                         </div>
                         {row.descriptionAr && <div className="text-xs text-slate-500">{row.descriptionAr}</div>}
-                        <div className="text-xs text-slate-400" dir="ltr">
-                          {row.key}
+                        <div>
+                          <TechCode>{row.key}</TechCode>
                         </div>
-                        <div className="mt-1 flex items-center gap-2 text-xs text-slate-500">
-                          {t('admin.settings.default')}: <code dir="ltr">{JSON.stringify(row.default)}</code>
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                          {t('admin.settings.default')}: <code dir="ltr" className="break-all">{JSON.stringify(row.default)}</code>
                           {row.isDefault && <Badge>{t('admin.settings.isDefault')}</Badge>}
                         </div>
                       </div>
