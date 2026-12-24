@@ -1,0 +1,6 @@
+/**
+ * The documents that have a «تنزيل PDF» page [DECISIONS §52 ط]. Each owning module registers its own in a `*.print.ts`
+ * file (`core/print`), reading the record through its own read functions; this list only loads them, as `subscribers.ts`
+ * loads the event handlers. A module adds its file here when it adds a printable document.
+ */
+import './core/calendar/minutes.print';

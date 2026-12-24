@@ -30,6 +30,7 @@ import {
 } from '@/shared/ui';
 import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
+import { PdfButton } from '@/shared/ui/PdfButton';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 
 /**
@@ -658,7 +659,12 @@ export function MinutesPage() {
       <PageHeader
         title={m.title}
         subtitle={meetingLine}
-        actions={<Badge tone={MINUTES_STATE_TONE[m.state]}>{m.stateAr}</Badge>}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone={MINUTES_STATE_TONE[m.state]}>{m.stateAr}</Badge>
+            <PdfButton kind="calendar.minutes" id={m._id} />
+          </div>
+        }
       />
       {refusal && !asking && <Alert kind="error">{refusal}</Alert>}
       {m.returnNote && (

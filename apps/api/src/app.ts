@@ -32,6 +32,8 @@ import { recordsRouter } from './core/records/routes';
 import { insightsRouter } from './core/insights/routes';
 import { openApiRouter } from './core/openapi/routes';
 import { exportRouter } from './core/export/routes';
+import { printRouter } from './core/print/routes';
+import './printables';
 import { registerModules } from './bootstrap';
 import { tagsRouter } from './core/tags/routes';
 import { codingRouter } from './core/coding/routes';
@@ -67,7 +69,12 @@ import { financePayrollRouter, payrollRouter, payslipsRouter } from './modules/h
 import { disciplineRouter, performanceRouter } from './modules/hr/performance.routes';
 import { trainingRouter } from './modules/hr/training.routes';
 import { recruitmentRouter } from './modules/hr/recruitment.routes';
-import { financeSettlementsRouter, itOffboardingRouter, myOffboardingRouter, offboardingRouter } from './modules/hr/offboarding.routes';
+import {
+  financeSettlementsRouter,
+  itOffboardingRouter,
+  myOffboardingRouter,
+  offboardingRouter,
+} from './modules/hr/offboarding.routes';
 
 /**
  * Express app. Staff realm under /api/v1; the external realm (/api/portal) is added with the
@@ -132,6 +139,8 @@ export function createApp(): Express {
   // The API document of this app [SAL §18 (20)]; built from the mounted routes on first request.
   v1.use(openApiRouter(app));
   v1.use('/export', exportRouter);
+  // «تنزيل PDF» [DECISIONS §52 ط]: the printable page of one document, registered by its module (`printables.ts`).
+  v1.use('/print', printRouter);
   v1.use('/hr/invitations', invitationsRouter); // HR's side of the invitations [DECISIONS §49]
   // «الترميز» [POL-ADM-001; DECISIONS §47]: the register of official numbers and the registry of classifications.
   v1.use('/coding', codingRouter);
