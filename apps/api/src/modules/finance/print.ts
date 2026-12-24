@@ -1,4 +1,5 @@
 import {
+  FIN_APPROVER_ROLE_AR,
   FIN_CASE_FLAG_AR,
   FIN_PAYMENT_STATE_AR,
   type FinCaseKind,
@@ -191,8 +192,11 @@ registerPrintable({
 });
 
 // ---- «ورقة مراجعة المالية» [FIN §5, §11, §12; DECISIONS §29 Q2–Q4, §52 ط] ------------------------------------------
-/** «سجل ملف المالية» in the review page's words (`fin.review.events.*`); a step on the source is in the source's log. */
-const CASE_EVENT_AR: Record<string, string> = {
+/**
+ * «سجل ملف المالية» in the review page's words (`fin.review.events.*` of the web's translation file — the test holds them
+ * equal); a step on the source is in the source's log.
+ */
+export const CASE_EVENT_AR: Record<string, string> = {
   taken: 'استلام المراجعة',
   figures_entered: 'إدخال أرقام المالية',
   figures_corrected: 'تصحيح أرقام المالية',
@@ -201,14 +205,15 @@ const CASE_EVENT_AR: Record<string, string> = {
   payment_reversed: 'عكس سداد',
   closed_with_source: 'إغلاق تلقائي مع المصدر',
 };
-/** A decision on the approval line, as the page names it (`fin.review.decisions.*`). */
-const DECISION_AR: Record<string, string> = {
+/** A decision on the approval line, as the page names it (`fin.review.decisions.*`, held equal by the test). */
+export const DECISION_AR: Record<string, string> = {
   approved: 'اعتماد',
   rejected: 'رفض',
   returned: 'إعادة إلى المراجعة',
   recommended: 'توصية مدير المالية',
 };
 const FLAG_AR = FIN_CASE_FLAG_AR as Record<string, string>;
+const APPROVER_AR = FIN_APPROVER_ROLE_AR as Record<string, string>;
 
 /**
  * The review sheet is final once Finance's file has ended [FIN §5]: «مدفوع» or «مغلق», or «معتمد» on an «اعتماد فقط» file
@@ -312,6 +317,21 @@ registerPrintable({
         ]),
       };
     }
+    // Signature lines by role [FIN §12]. Once decided, the approver's line names the role of the step that decided (the
+    // last approval or rejection on the file), so a later change of the matrix never relabels a decided sheet; before
+    // that, the role the matrix names now. A payable file adds the line of whoever records the payment — paying is a
+    // separate duty from approving — unless it was rejected or cancelled.
+    const decided = [...c.approvalSteps]
+      .reverse()
+      .find((s) => s.decision === 'approved' || s.decision === 'rejected');
+    const approverAr = (decided?.role ? APPROVER_AR[decided.role] : '') || c.authority.roleAr;
+    const signatures = [
+      'مراجع المالية',
+      approverAr ? `المعتمد (${approverAr})` : 'المعتمد',
+      ...(c.kind === 'payable' && c.finState !== 'rejected' && c.finState !== 'cancelled'
+        ? ['منفّذ الصرف — المالية']
+        : []),
+    ];
     const html = await printDocument(req, {
       title: 'ورقة مراجعة المالية',
       code: c.number,
@@ -429,7 +449,7 @@ registerPrintable({
           ),
         },
       ],
-      signatures: ['مراجع المالية', c.authority.roleAr ? `المعتمد (${c.authority.roleAr})` : 'المعتمد'],
+      signatures,
     });
     return { html, resourceId: c._id };
   },
