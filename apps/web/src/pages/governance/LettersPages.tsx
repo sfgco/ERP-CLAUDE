@@ -128,7 +128,7 @@ export function LetterNotes({ notes }: { notes: readonly GovLetterNote[] }) {
   const copy: Record<GovLetterNote, string> = {
     writer: t('gov.letters.flw22.writer'),
     no_reviewer: t('gov.letters.flw22.noReviewer'),
-    cancel_by_creator: t('gov.letters.flw22.cancelByCreator'),
+    cancel_by_writer: t('gov.letters.flw22.cancelByWriter'),
   };
   return (
     <div className="space-y-2">

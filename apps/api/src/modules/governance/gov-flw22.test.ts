@@ -11,8 +11,8 @@ import { GovLetter, GovLetterEvent } from './letters.model';
  * المراجع: اللي عدّل نص الخطاب ما يراجعه ولا يرفعه ولا يعيده. ومسودة الخطاب ما يلغيها إلا كاتبها أو مدير الحوكمة.»
  * The writers of a letter are its creator and every author who saved a change to its subject or body; none of them
  * reviews, raises or returns it (nor, our ruling, approves or returns it as the executive). Editing stays every author's
- * (L7). A draft or a returned letter is cancelled by its creator or the Governance manager. Every name and text here is
- * invented.
+ * (L7). A draft or a returned letter is cancelled by one of its writers or the Governance manager. Every name and text
+ * here is invented.
  */
 const LETTER = {
   subject: 'طلب تعاون تجريبي',
@@ -252,21 +252,34 @@ describe('FLW-22 — when every member of Governance wrote the text, nobody revi
   });
 });
 
-describe('FLW-22 — a draft is cancelled by its writer or the Governance manager only', () => {
-  it('on a Governance draft: another member edits it but may not cancel it; its creator and the manager may', async () => {
+describe('FLW-22 — a draft is cancelled by one of its writers or the Governance manager only', () => {
+  const CANCEL_REFUSAL = 'إلغاء الخطاب لمن كتب نصه أو عدّله أو لمدير الحوكمة والرقابة فقط';
+
+  it('on a Governance draft: a member who never edited the text may not cancel it; once he edits it he may; the creator and the manager may', async () => {
     const fx = await setup();
     const a = await write(fx.t.ziad);
     const refused = await step(fx.t.hamad, a._id, 'cancel');
     expect(refused.status).toBe(403);
-    expect(refused.body.error.message).toBe('إلغاء الخطاب لكاتبه أو لمدير الحوكمة والرقابة فقط');
+    expect(refused.body.error.message).toBe(CANCEL_REFUSAL);
     const hv = await open(fx.t.hamad, a._id);
     expect(hv.can).toMatchObject({ edit: true, submit: true, cancel: false });
-    expect(hv.notes).toContain('cancel_by_creator');
+    expect(hv.notes).toContain('cancel_by_writer');
+    // «المرفقات» alone does not make him a writer: still refused.
+    expect((await edit(fx.t.hamad, a._id, { attachmentsNote: 'مرفق واحد' })).status).toBe(200);
+    expect((await step(fx.t.hamad, a._id, 'cancel')).status).toBe(403);
+    // He edits the body: he is one of its writers, so he may cancel it.
     expect((await edit(fx.t.hamad, a._id, { body: 'نص عدّله حمد.' })).status).toBe(200);
-    expect((await step(fx.t.hamad, a._id, 'cancel')).status).toBe(403); // editing does not make him its writer for this
-    expect((await open(fx.t.ziad, a._id)).can.cancel).toBe(true);
-    const ok = await step(fx.t.ziad, a._id, 'cancel');
-    expect(ok.body).toMatchObject({ state: 'cancelled' });
+    const hv2 = await open(fx.t.hamad, a._id);
+    expect(hv2.can.cancel).toBe(true);
+    expect(hv2.notes).not.toContain('cancel_by_writer');
+    expect((await step(fx.tFahad, a._id, 'cancel')).body.error.message).toBe(CANCEL_REFUSAL);
+    const ok = await step(fx.t.hamad, a._id, 'cancel');
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect((ok.body as View).events.at(-1)).toMatchObject({ type: 'cancelled', byName: 'حمد' });
+
+    // Its creator cancels it.
+    const b0 = await write(fx.t.ziad);
+    expect((await step(fx.t.ziad, b0._id, 'cancel')).body).toMatchObject({ state: 'cancelled' });
 
     // The Governance manager cancels a member's draft; a member does not cancel the manager's.
     const b = await write(fx.t.ziad);
@@ -288,7 +301,7 @@ describe('FLW-22 — a draft is cancelled by its writer or the Governance manage
     expect((await step(fx.t.hamad, c._id, 'cancel')).status).toBe(403);
   });
 
-  it('a returned letter: the same rule', async () => {
+  it('a returned letter (مؤقت حتى اعتماد المالك): the same rule — its reviewer and a member who never edited it are refused', async () => {
     const fx = await setup();
     const l = await write(fx.t.ziad);
     await step(fx.t.ziad, l._id, 'submit');
@@ -298,7 +311,7 @@ describe('FLW-22 — a draft is cancelled by its writer or the Governance manage
     expect((await step(fx.t.ziad, l._id, 'cancel')).status).toBe(200);
   });
 
-  it("a department's draft: its creator or the Governance manager; a second manager of the department and Governance staff are refused", async () => {
+  it("a department's draft: a writer or the Governance manager (مؤقت حتى اعتماد المالك); a manager of the department who never edited it and Governance staff are refused", async () => {
     const fx = await setup();
     await makeUser(
       'salesmgr2@eayni.local',
@@ -307,13 +320,16 @@ describe('FLW-22 — a draft is cancelled by its writer or the Governance manage
     );
     const second = await loginAs('salesmgr2@eayni.local');
     const l = await write(fx.t.sultan);
-    expect((await edit(second, l._id, { body: 'نص عدّله مدير ثان.' })).status).toBe(200);
     expect((await step(second, l._id, 'cancel')).status).toBe(403);
-    expect((await open(second, l._id)).notes).toContain('cancel_by_creator');
+    expect((await open(second, l._id)).notes).toContain('cancel_by_writer');
     expect((await step(fx.t.ziad, l._id, 'cancel')).status).toBe(403);
     expect((await step(fx.t.bassam, l._id, 'cancel')).status).toBe(200);
+    // The second manager edits the text of another one: he may cancel it.
     const m = await write(fx.t.sultan);
-    expect((await step(fx.t.sultan, m._id, 'cancel')).status).toBe(200);
+    expect((await edit(second, m._id, { body: 'نص عدّله مدير ثان.' })).status).toBe(200);
+    expect((await step(second, m._id, 'cancel')).status).toBe(200);
+    const n = await write(fx.t.sultan);
+    expect((await step(fx.t.sultan, n._id, 'cancel')).status).toBe(200);
   });
 });
 
@@ -352,14 +368,52 @@ describe('FLW-22 — a letter written before the rule', () => {
     expect((await step(fx.tFahad, id, 'forward')).status).toBe(200);
   });
 
-  it('its next text edit records the writers its log names along with the editor', async () => {
+  it('its next text edit records the writers its log names along with the editor, audited', async () => {
     const fx = await setup();
     const id = await legacy(fx, 'draft');
     expect((await edit(fx.t.bassam, id, { body: 'نص جديد عدّله بسام.' })).status).toBe(200);
-    expect((await GovLetter.findById(id).lean())!.writerIds!.map(String)).toEqual([
-      String(fx.u.ziad._id),
-      String(fx.u.hamad._id),
-      String(fx.u.bassam._id),
+    const all = [String(fx.u.ziad._id), String(fx.u.hamad._id), String(fx.u.bassam._id)];
+    expect((await GovLetter.findById(id).lean())!.writerIds!.map(String)).toEqual(all);
+    const audit = await AuditLog.findOne({
+      resource: 'governance.letters',
+      resourceId: id,
+      action: 'update',
+    }).lean();
+    expect(audit!.before).toMatchObject({ writerIds: null });
+    expect(audit!.after).toMatchObject({ writerIds: all });
+  });
+
+  it('an editor the log already names: the edit that creates the list is audited too', async () => {
+    const fx = await setup();
+    const id = await legacy(fx, 'draft');
+    expect((await edit(fx.t.hamad, id, { body: 'نص عدّله حمد مرة ثانية.' })).status).toBe(200);
+    const all = [String(fx.u.ziad._id), String(fx.u.hamad._id)];
+    expect((await GovLetter.findById(id).lean())!.writerIds!.map(String)).toEqual(all);
+    const audit = await AuditLog.findOne({
+      resource: 'governance.letters',
+      resourceId: id,
+      action: 'update',
+    }).lean();
+    expect(audit!.before).toMatchObject({ writerIds: null });
+    expect(audit!.after).toMatchObject({ writerIds: all });
+    // A later edit by a writer already on the list changes no list: nothing about the writers in its audit.
+    expect((await edit(fx.t.hamad, id, { body: 'نص عدّله حمد مرة ثالثة.' })).status).toBe(200);
+    const last = await AuditLog.findOne({ resource: 'governance.letters', resourceId: id, action: 'update' })
+      .sort({ at: -1, _id: -1 })
+      .lean();
+    expect(last!.after).not.toHaveProperty('writerIds');
+  });
+
+  it('two first text edits of an older letter at the same moment keep both editors', async () => {
+    const fx = await setup();
+    const id = await legacy(fx, 'draft');
+    const both = await Promise.all([
+      edit(fx.t.bassam, id, { body: 'نص عدّله بسام.' }),
+      edit(fx.tFahad, id, { subject: 'موضوع عدّله فهد' }),
     ]);
+    expect(both.map((r) => r.status)).toEqual([200, 200]);
+    expect(new Set((await GovLetter.findById(id).lean())!.writerIds!.map(String))).toEqual(
+      new Set([String(fx.u.ziad._id), String(fx.u.hamad._id), String(fx.u.bassam._id), String(fx.fahad._id)]),
+    );
   });
 });

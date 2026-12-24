@@ -29,11 +29,11 @@ export const GOV_LETTER_STATE_AR: Record<GovLetterState, string> = {
 };
 /**
  * Who acts on a letter: `author` — a manager of the letter's department, or a member of Governance on a Governance
- * letter; `creator` — the author who created it (its writer), or the Governance manager; `governance` — a member of
+ * letter; `writer` — an author who wrote or edited its text (`writerIds`), or the Governance manager; `governance` — a member of
  * Governance who never wrote or edited the letter's text; `executive` — the executive, on the same condition.
  * [DECISIONS §34 L7, L9 as amended by §50 FLW-22, the owner's decision of 2026-12-24.]
  */
-export const GOV_LETTER_ACTORS = ['author', 'creator', 'governance', 'executive'] as const;
+export const GOV_LETTER_ACTORS = ['author', 'writer', 'governance', 'executive'] as const;
 export type GovLetterActor = (typeof GOV_LETTER_ACTORS)[number];
 export interface GovLetterTransition {
   code: 'submit' | 'return' | 'forward' | 'exec_return' | 'approve' | 'cancel';
@@ -70,7 +70,7 @@ export const GOV_LETTER_TRANSITIONS: readonly GovLetterTransition[] = [
     reason: true,
   },
   { code: 'approve', labelAr: 'اعتماد الخطاب', from: ['with_executive'], to: 'approved', by: 'executive' },
-  { code: 'cancel', labelAr: 'إلغاء الخطاب', from: ['draft', 'returned'], to: 'cancelled', by: 'creator' },
+  { code: 'cancel', labelAr: 'إلغاء الخطاب', from: ['draft', 'returned'], to: 'cancelled', by: 'writer' },
 ];
 export type GovLetterTransitionCode = GovLetterTransition['code'];
 export const govLetterTransition = (code: string) => GOV_LETTER_TRANSITIONS.find((t) => t.code === code);
@@ -84,10 +84,10 @@ export const GOV_LETTER_EDITABLE: readonly GovLetterState[] = ['draft', 'returne
 export const GOV_LETTER_TEXT_FIELDS = ['subject', 'body'] as const;
 /**
  * Why the letter's page hides a step from the caller (the API refuses it): `writer` — he wrote or edited the text;
- * `no_reviewer` — every member of Governance did, so nobody may review it; `cancel_by_creator` — he edits it but only its
- * writer or the Governance manager cancels it.
+ * `no_reviewer` — every member of Governance did, so nobody may review it; `cancel_by_writer` — he edits it but only one
+ * of its writers or the Governance manager cancels it.
  */
-export const GOV_LETTER_NOTES = ['writer', 'no_reviewer', 'cancel_by_creator'] as const;
+export const GOV_LETTER_NOTES = ['writer', 'no_reviewer', 'cancel_by_writer'] as const;
 export type GovLetterNote = (typeof GOV_LETTER_NOTES)[number];
 /** «سجل الخطاب»: every event, append-only (the hold events stay for the letters written before POL-ADM-001). */
 export const GOV_LETTER_EVENT_AR: Record<string, string> = {

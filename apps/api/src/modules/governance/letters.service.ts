@@ -42,8 +42,8 @@ import { LETTER_CODE_CLASSIFICATION, LETTER_DOCUMENT_TYPE, letterEvent } from '.
  * - A department manager writes for the departments he manages, a member of Governance for Governance (the author);
  *   a staff member who manages nothing, the system admin and the executive do not write letters.
  * - The author edits a draft or a returned letter and submits it; a member of Governance who never wrote or edited its
- *   text returns it with a reason or forwards it; the executive returns it or approves it; its creator or the Governance
- *   manager cancels a draft (DECISIONS §50 FLW-22, the owner's decision of 2026-12-24, amending §34 L7, L9). The table is
+ *   text returns it with a reason or forwards it; the executive returns it or approves it; one of its writers or the
+ *   Governance manager cancels a draft (DECISIONS §50 FLW-22, the owner's decision of 2026-12-24, amending §34 L7, L9). The table is
  *   `GOV_LETTER_TRANSITIONS`.
  * - Governance reads every letter, a department manager his departments', the executive every letter forwarded to him.
  *   Anyone else gets 404.
@@ -133,18 +133,19 @@ async function reviewersOf(writers: Set<string>): Promise<string[]> {
 /**
  * Whether the caller is the given actor on this letter [DECISIONS §34 L7, L9 as amended by §50 FLW-22]: the review, the
  * raise and the return are a member's of Governance who never wrote or edited the text — the executive's return and
- * approval on the same condition (our ruling, مؤقت حتى اعتماد المالك); a draft or a returned letter is cancelled by its
- * creator (while he writes for its department) or by the Governance manager. Editing stays every author's (L7).
+ * approval on the same condition (our ruling, مؤقت حتى اعتماد المالك); a draft or a returned letter is cancelled by any
+ * of its writers who still writes for its department, or by the Governance manager (the returned letter and another
+ * department's letter: مؤقت حتى اعتماد المالك). Editing stays every author's (L7).
  */
 function actsAs(actor: GovLetterActor, l: Letter, r: LetterReach, writers: Set<string>): boolean {
   if (actor === 'author') return isAuthor(l, r);
-  if (actor === 'creator') return (String(l.createdBy) === r.userId && isAuthor(l, r)) || r.manager;
+  if (actor === 'writer') return (writers.has(r.userId) && isAuthor(l, r)) || r.manager;
   if (actor === 'governance') return r.member && !writers.has(r.userId);
   return r.executive && !writers.has(r.userId);
 }
 const ACTOR_REFUSAL: Record<GovLetterActor, string> = {
   author: 'هذه الخطوة لكاتب الخطاب من مدراء إدارته',
-  creator: 'إلغاء الخطاب لكاتبه أو لمدير الحوكمة والرقابة فقط',
+  writer: 'إلغاء الخطاب لمن كتب نصه أو عدّله أو لمدير الحوكمة والرقابة فقط',
   governance: 'مراجعة الخطاب لقسم الحوكمة والرقابة، ولا يراجع العضو خطاباً كتبه',
   executive: 'اعتماد الخطاب أو إعادته للإدارة التنفيذية فقط',
 };
@@ -262,7 +263,7 @@ async function letterView(l: Letter, r: LetterReach) {
   else if (writers.has(r.userId) && ((r.member && open) || (r.executive && state === 'with_executive')))
     notes.push('writer');
   const cancelable = govLetterTransition('cancel')!.from.includes(state);
-  if (cancelable && isAuthor(l, r) && !step('cancel')) notes.push('cancel_by_creator');
+  if (cancelable && isAuthor(l, r) && !step('cancel')) notes.push('cancel_by_writer');
   // The writers' names, as the log recorded them (the creator first).
   const nameOf = new Map<string, string>([[String(l.createdBy), l.createdByName]]);
   for (const e of events)
@@ -446,8 +447,9 @@ export async function editLetter(req: AuthedRequest, id: string, input: GovLette
   // written before FLW-22 takes the writers its log names along with him.
   const wrote = changed.some((k) => (GOV_LETTER_TEXT_FIELDS as readonly string[]).includes(k));
   const all = [...new Set([...writers, r.userId])];
-  // What the audit records as the change of writers: only when he is a new one.
-  const writerIds = wrote && !writers.has(r.userId) ? all : null;
+  // The audit records the writers before and after whenever the stored list changes: a new writer, or an older letter
+  // whose list this edit creates (even when its log already named the editor).
+  const writerIds = wrote && (!l.writerIds || !writers.has(r.userId)) ? all : null;
   const now = new Date();
   await withTransaction(async (session) => {
     const s = session ?? null;
@@ -460,9 +462,9 @@ export async function editLetter(req: AuthedRequest, id: string, input: GovLette
           attachmentsNote: input.attachmentsNote,
           letterType: input.letterType,
           searchText: searchTextOf({ ...input, createdByName: l.createdByName }),
-          ...(wrote && !l.writerIds ? { writerIds: all } : {}),
         },
-        ...(wrote && l.writerIds ? { $addToSet: { writerIds: r.userId } } : {}),
+        // Added, never set: two first edits of an older letter at once never drop a writer.
+        ...(wrote ? { $addToSet: { writerIds: { $each: all } } } : {}),
       },
       s ? { session: s } : {},
     );
@@ -486,7 +488,8 @@ export async function editLetter(req: AuthedRequest, id: string, input: GovLette
         resourceId: String(l._id),
         before: {
           ...Object.fromEntries(changed.map((k) => [k, (l as Record<string, unknown>)[k] ?? ''])),
-          ...(writerIds ? { writerIds: [...writers] } : {}),
+          // The stored list: none on an older letter (its writers were then read from its log).
+          ...(writerIds ? { writerIds: l.writerIds ? l.writerIds.map(String) : null } : {}),
         },
         after: {
           ...Object.fromEntries(changed.map((k) => [k, input[k]])),

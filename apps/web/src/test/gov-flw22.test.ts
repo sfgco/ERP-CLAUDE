@@ -18,10 +18,10 @@ const page = readFileSync(join(__dirname, '..', 'pages', 'governance', 'LettersP
 const copy = ar.gov.letters.flw22;
 
 describe('FLW-22 — the letter page follows the API', () => {
-  it('the text is the subject and the body; the cancel is the creator’s (or the Governance manager’s), the review Governance’s', () => {
+  it('the text is the subject and the body; the cancel is a writer’s (or the Governance manager’s), the review Governance’s', () => {
     expect([...GOV_LETTER_TEXT_FIELDS]).toEqual(['subject', 'body']);
     const by = Object.fromEntries(GOV_LETTER_TRANSITIONS.map((t) => [t.code, t.by]));
-    expect(by).toMatchObject({ cancel: 'creator', forward: 'governance', return: 'governance' });
+    expect(by).toMatchObject({ cancel: 'writer', forward: 'governance', return: 'governance' });
   });
 
   it('every step button is shown only when the API offers it, and the page shows the API’s notes', () => {
@@ -36,8 +36,8 @@ describe('FLW-22 — the letter page follows the API', () => {
     const all = renderToStaticMarkup(h(LetterNotes, { notes: [...GOV_LETTER_NOTES] }));
     expect(all).toContain(copy.writer);
     expect(all).toContain(copy.noReviewer);
-    expect(all).toContain(copy.cancelByCreator);
-    expect(all).not.toMatch(/gov\.letters\.flw22|no_reviewer|cancel_by_creator/);
+    expect(all).toContain(copy.cancelByWriter);
+    expect(all).not.toMatch(/gov\.letters\.flw22|no_reviewer|cancel_by_writer/);
     // Nobody may review: a warning; the writer and the cancel: information.
     expect(renderToStaticMarkup(h(LetterNotes, { notes: ['no_reviewer'] }))).toContain('bg-amber-50');
     expect(renderToStaticMarkup(h(LetterNotes, { notes: ['writer'] }))).toContain('bg-sky-50');

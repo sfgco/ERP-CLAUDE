@@ -36,7 +36,7 @@ describe('GOV-r د — «رقم الصادر» and the workflow', () => {
       exec_return: 'executive',
       approve: 'executive',
       // FLW-22 (DECISIONS §50): a draft is cancelled by its writer or the Governance manager.
-      cancel: 'creator',
+      cancel: 'writer',
     });
     expect(GOV_LETTER_TRANSITIONS.filter((t) => t.reason).map((t) => t.code)).toEqual([
       'return',
