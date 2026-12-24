@@ -78,4 +78,21 @@ describe('QA owner FLW-13 — the cancelled visit on the field employee’s day 
     expect(read('../pages/NotificationsPage.tsx')).toContain("'ops.visit.cancelled'");
     expect(ar.ops.visits.event.source_closed).toBe('إلغاء تلقائي مع إلغاء الطلب أو سحبه');
   });
+
+  it('the two notices that cancel nothing — a request suspended, a visit with weights to finish — are known, titled and grouped', () => {
+    const page = read('../pages/NotificationsPage.tsx');
+    for (const type of ['ops.visit.finish_required', 'ops.job.suspended'] as const) {
+      expect(NOTIFICATION_TYPES as readonly string[]).toContain(type);
+      expect(NOTIFICATION_TITLES_AR[type]).toMatch(/[؀-ۿ]/);
+      expect(page).toContain(`'${type}'`);
+    }
+    expect(ar.notifications.types.ops.visit.finish_required).toBe('زيارة بانتظار إنهائها');
+    expect(ar.notifications.types.ops.job.suspended).toBe('طلب موقوف بزيارة مفتوحة');
+  });
+
+  it('the monthly report names a first visit cancelled with its request and says it is out of the on-time rate', () => {
+    expect(ar.ops.monthly.facts.source).toBe('أُلغيت مع طلبها');
+    expect(ar.ops.monthly.blocks.bySource).toContain('{{n}}');
+    expect(read('../pages/ops/MonthlyReportPage.tsx')).toContain("t('ops.monthly.blocks.bySource'");
+  });
 });

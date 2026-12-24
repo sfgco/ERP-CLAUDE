@@ -3,6 +3,7 @@ import {
   OPS_CONTACT_FIRST_SERVICES,
   OPS_DEPARTMENT_AR,
   OPS_OPEN_PHASES,
+  OPS_OPEN_VISIT_STATES,
   OPS_PHASE_AR,
   OPS_SOURCE_AR,
   OPS_SOURCE_TYPES,
@@ -57,8 +58,10 @@ async function scheduleDueFor(row: OpsSourceRow, holidays: Set<string>, days: nu
   return days ? addBusinessDays(row.referredAt, days, holidays) : null;
 }
 
-export async function upsertRows(rows: OpsSourceRow[], opts: { cause?: SourceClosedCause } = {}): Promise<void> {
-  if (!rows.length) return;
+/** Returns how many open visits FLW-13 cancelled with requests read as closed. */
+export async function upsertRows(rows: OpsSourceRow[], opts: { cause?: SourceClosedCause } = {}): Promise<number> {
+  if (!rows.length) return 0;
+  let cancelled = 0;
   const [holidays, days] = await Promise.all([loadHolidaySet(), getSetting('ops.scheduleWithinBusinessDays') as Promise<number | null>]);
   for (const row of rows) {
     const existing = await OpsJob.findOne({ sourceType: row.sourceType, sourceId: row.sourceId }).select('siteCorrected assigneeUserId phase').lean();
@@ -99,10 +102,12 @@ export async function upsertRows(rows: OpsSourceRow[], opts: { cause?: SourceClo
       const job = await OpsJob.findOne({ sourceType: row.sourceType, sourceId: row.sourceId }).select('_id').lean();
       if (job) await noticeFinance(job._id);
     }
-    // QA owner FLW-13 [OPS §2.1, §2.4; DECISIONS §50]: a request closed for Operations takes its open visits with it —
-    // asked on every read of a closed row, so a step that failed is taken on the next read and a repeat finds none.
-    if (row.phase === 'closed') await cancelVisitsOfClosedSource(row, opts.cause);
+    // QA owner FLW-13 [OPS §2.1, §2.4; DECISIONS §50]: a request closed for Operations takes its open visits with it, and
+    // one back with its source by a step it may take back tells them — asked on every read of such a row, so a step that
+    // failed is taken on the next read and a repeat finds none.
+    if (row.phase === 'closed' || row.phase === 'waiting') cancelled += await cancelVisitsOfClosedSource(row, opts.cause);
   }
+  return cancelled;
 }
 
 /** Read every source changed since its watermark into the index. Cheap when nothing changed. */
@@ -132,6 +137,25 @@ export async function rebuildJobs(): Promise<number> {
 /** Read one source record into the index now (after an Operations action, or when its source told of a change). */
 export async function syncOne(type: OpsSourceType, id: string, cause?: SourceClosedCause): Promise<void> {
   await upsertRows(await PORTS[type].rows({ ids: [id] }), { cause });
+}
+
+/**
+ * QA owner FLW-13 — the daily net (`ops.visits.closed_sources`): every request with a visit still open is read again from
+ * its source into the index, so a request closed before the rule, or whose closing event and reads were missed, takes its
+ * open visits the same way (`cancelVisitsOfClosedSource`). Returns the requests read and the visits cancelled.
+ */
+export async function sweepOpenVisitSources(): Promise<{ requests: number; cancelled: number }> {
+  const pairs = await OpsVisit.aggregate<{ _id: { t: OpsSourceType; s: unknown } }>([
+    { $match: { state: { $in: OPS_OPEN_VISIT_STATES }, deletedAt: null } },
+    { $group: { _id: { t: '$sourceType', s: '$sourceId' } } },
+  ]);
+  let cancelled = 0;
+  for (const type of OPS_SOURCE_TYPES) {
+    const ids = pairs.filter((p) => p._id.t === type).map((p) => String(p._id.s));
+    for (let i = 0; i < ids.length; i += 200)
+      cancelled += await upsertRows(await PORTS[type].rows({ ids: ids.slice(i, i + 200) }), { cause: { event: 'ops.visits.closed_sources' } });
+  }
+  return { requests: pairs.length, cancelled };
 }
 
 // ------------------------------------------------------------------------------------------------

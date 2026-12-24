@@ -46,7 +46,7 @@ import { withTransaction } from '../../db';
 import { assertScheduleEntryOfRequest, contractScheduleForRequest, markScheduleDoneByVisit } from '../sales/contracts.service';
 import { initiativeHasPhoto, onReceipt } from '../sustainability/weightsPort';
 import { OID, assertDesk, dayEnd, dayStart, opsReach, riyadhDay, userNames } from './access';
-import { contactFirst, syncJobs, upsertRows, visitCountOf } from './jobs.service';
+import { contactFirst, syncJobs, syncOne, upsertRows, visitCountOf } from './jobs.service';
 import { visitPhotoCountOfSource, visitPlanOf } from './reads';
 import { OpsIdempotency, OpsJob, OpsJobEvent, OpsTeam, OpsVehicle, OpsVehicleBooking, OpsVisit, OpsVisitEvent } from './model';
 import { opsDeskUserIds, opsManagerUserIds, opsPeopleIds } from './people';
@@ -305,11 +305,16 @@ export async function periodVisits(req: AuthedRequest, q: OpsVisitsPeriodQuery) 
 
 /** «مهامي اليوم» for the phone (Q7): today's visits of the caller and of their teams, in time order. */
 export async function myDay(req: AuthedRequest, day?: string) {
-  // FLW-13: the requests their sources closed since the last read take their open visits with them before the day is read.
-  await syncJobs();
   const d = day ?? riyadhDay(new Date());
   const me = new Types.ObjectId(String(req.auth.user._id));
   const teams = (await teamIdsOf(String(me))).map((t) => new Types.ObjectId(t));
+  // FLW-13: only the requests behind the caller's own open visits are read again from their sources first, so a request
+  // closed since the last read applies to them before the day is read — an account with no visit reads (and moves) nothing.
+  const own = await OpsVisit.find({ deletedAt: null, state: { $in: OPEN }, $or: [{ assigneeUserIds: me }, ...(teams.length ? [{ teamId: { $in: teams } }] : [])] })
+    .select('sourceType sourceId')
+    .lean();
+  const sources = new Map(own.filter((v) => v.sourceType in PORTS).map((v) => [`${v.sourceType}:${v.sourceId}`, v]));
+  for (const v of sources.values()) await syncOne(v.sourceType as OpsSourceType, String(v.sourceId));
   const rows = await OpsVisit.find({ deletedAt: null, scheduledStart: { $gte: dayStart(d), $lt: dayEnd(d) }, $or: [{ assigneeUserIds: me }, ...(teams.length ? [{ teamId: { $in: teams } }] : [])] })
     .sort({ scheduledStart: 1 })
     .lean();

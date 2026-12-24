@@ -131,6 +131,8 @@ function port(kind: SusRequestKind): OpsSourcePort {
       if (!parsed.success) throw badRequest('بيانات الإجراء غير صحيحة', parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })));
       await requestAction(req, kind, id, parsed.data);
     },
+    // Operations' «رفض الطلب» comes back with Sustainability's «إعادة الإرسال»: it cancels no visit (QA owner FLW-13).
+    reversibleSteps: ['ops_reject'],
     // QA owner FLW-13 [SUS §6.2, §9; DECISIONS §50]: Sustainability's step that closed the request («إلغاء»), with its reason.
     async closedBy(id) {
       const r = Types.ObjectId.isValid(id) ? await M(kind).findById(id).select('state').lean() : null;

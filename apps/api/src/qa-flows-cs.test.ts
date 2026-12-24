@@ -1108,6 +1108,9 @@ describe('QA-f scenario 5 — a Sustainability initiative executed by Operations
     });
     expect(refused.status).toBe(400);
     expect(refused.body.error.message).toContain('الطلب مغلق');
+    // QA owner FLW-13 (DECISIONS §50, «مؤقت»): a visit with weights on it is not cancelled with its transfer — its 30 kg stay
+    // counted and the desk finishes it.
+    expect((await api(t.turki).get(`/ops/visits/${tv._id}`)).body.state).toBe('in_progress');
     expect((await api(t.turki).get('/ops/weights?sourceType=cs_transfer')).body).toMatchObject({
       total: 1,
       totalKg: 30,

@@ -197,6 +197,8 @@ const visitEventSchema = new Schema(
       step: String,
       stepAr: String,
       stepAt: Date,
+      /** Who took the source's step (left out of the notices). */
+      byUserId: String,
     },
     byUserId: { type: oid },
     byName: String,

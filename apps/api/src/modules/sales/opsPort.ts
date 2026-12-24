@@ -340,4 +340,7 @@ export const salesOpsPort: OpsSourcePort = {
     const r = await SalesRequest.findOne({ _id: Types.ObjectId.isValid(id) ? id : undefined }).select('state workflowType').lean();
     return r ? closingStepOf('sales_request', id, r.state, r.workflowType) : null;
   },
+  // «تم إيقاف المشروع» comes back with «استئناف», «إعادة إلى المبيعات للتعديل» with a new referral (SAL §6.2): the visits
+  // wait for the desk's decision, never cancelled by them.
+  reversibleSteps: ['suspend', 'return_to_sales'],
 };

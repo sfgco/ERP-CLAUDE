@@ -94,6 +94,8 @@ export interface OpsSourceClosure {
   labelAr: string;
   reason: string;
   at: Date;
+  /** Who took the step (left out of Operations' notices about it). */
+  byUserId: string | null;
 }
 /** The last step of the record's workflow that brought it into `state`, named as the workflow names it; null when none. */
 export async function closingStepOf(recordType: string, recordId: string, state: string, workflowType: string): Promise<OpsSourceClosure | null> {
@@ -101,7 +103,7 @@ export async function closingStepOf(recordType: string, recordId: string, state:
   if (!s) return null;
   const def = await getWorkflow(workflowType).catch(() => null);
   const labelAr = def?.transitions.find((t) => t.code === s.transition)?.labelAr ?? def?.states[state]?.labelAr ?? '';
-  return { code: s.transition, labelAr, reason: (s.reason ?? '').trim(), at: s.at };
+  return { code: s.transition, labelAr, reason: (s.reason ?? '').trim(), at: s.at, byUserId: s.actorUserId ?? null };
 }
 
 export interface OpsSourcePort {
@@ -124,4 +126,10 @@ export interface OpsSourcePort {
   assign?(req: AuthedRequest, id: string, userId: string, session?: ClientSession): Promise<void>;
   /** Optional: the source's step that closed the request for Operations, with its reason (QA owner FLW-13). */
   closedBy?(id: string): Promise<OpsSourceClosure | null>;
+  /**
+   * Optional: the source's steps that may be taken back (Sales «تم إيقاف المشروع» → «استئناف», «إعادة إلى المبيعات للتعديل»;
+   * Operations' «رفض الطلب» of a Sustainability request → «إعادة الإرسال»), by transition code. FLW-13 cancels no visit after
+   * one; it tells the visits' people and the desk, who decide.
+   */
+  reversibleSteps?: readonly string[];
 }
