@@ -33,6 +33,12 @@ export function salesFinState(r: Pick<SalesRequestDoc, 'state'> & { finance?: { 
   return 'under_review';
 }
 
+/**
+ * FLW-3 [SAL §6.2; DECISIONS §50]: the closings that end a request — and the event `handoffEvents` publishes with each.
+ * «تم إيقاف المشروع» is not one (the Sales manager may resume it); «تم إلغاء المشروع» already reads «ملغي» at Finance.
+ */
+export const SALES_CLOSED_EVENTS: Readonly<Record<string, string>> = { closed_success: 'sales.request.closed_success', closed_incomplete: 'sales.request.closed' };
+
 type Doc = SalesRequestDoc & { _id: Types.ObjectId; createdAt: Date; updatedAt: Date };
 
 async function toRows(docs: Doc[]): Promise<FinSourceRow[]> {
@@ -69,6 +75,7 @@ async function toRows(docs: Doc[]): Promise<FinSourceRow[]> {
       figuresFrom: 'entered',
       // Sales keeps its own record of the decision; no amount on a Sales request — Finance's file carries what it typed.
       decision: r.finance?.decision === 'approved' || r.finance?.decision === 'rejected' ? { decision: r.finance.decision, byUserId: r.finance.decidedByUserId ? String(r.finance.decidedByUserId) : null, at: r.finance.decidedAt ?? null, approvedHalalas: null } : null,
+      closedEvent: SALES_CLOSED_EVENTS[r.state] ?? null,
       updatedAt: r.updatedAt,
     };
   });

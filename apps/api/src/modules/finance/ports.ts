@@ -49,6 +49,12 @@ export interface FinSourceRow {
   requestTypeCode?: string;
   /** «تُسدَّد من العهدة»: the custody the department named on the request (Q13). */
   custodyId?: string | null;
+  /**
+   * FLW-3 [DECISIONS §50]: the source reached its own closed or completed state — the domain event its module published
+   * when it did. Unset while the source is open. Finance then closes its approval-only file once approved
+   * (`closeWithSource` in `cases.service.ts`); the source says only that it is done, Finance decides what that means.
+   */
+  closedEvent?: string | null;
   updatedAt: Date;
 }
 

@@ -339,10 +339,15 @@ describe('QA flows — Sales service request → Finance → Operations → clos
       'close_success',
     ]);
     // Finance's file and Operations' intake show the outcome under the same number; nobody made a second record.
-    // An approval-only file stays in «معتمد» once Finance approved it, as every approval-only source does (FLW note).
-    const finRow = (await api(t.aziz).get('/finance/inbox?source=sales_request&queue=approved')).body;
+    // FLW-3 (owner 2026-12-24): the approval-only file left «معتمد» for «مغلق» with its source.
+    expect((await api(t.aziz).get('/finance/inbox?source=sales_request&queue=approved')).body.total).toBe(0);
+    const finRow = (await api(t.aziz).get('/finance/inbox?source=sales_request&queue=done')).body;
     expect(finRow.items.map((i: { number: string }) => i.number)).toEqual([number]);
-    expect(finRow.items[0]).toMatchObject({ stateAr: 'تم الإغلاق بنجاح', finState: 'approved' });
+    expect(finRow.items[0]).toMatchObject({
+      stateAr: 'تم الإغلاق بنجاح',
+      finState: 'closed',
+      finStateAr: 'مغلق',
+    });
     const opsRow = (await api(fx.t.khalid).get('/ops/requests?source=sales_request')).body.items[0];
     expect(opsRow).toMatchObject({ number, state: 'closed_success', phase: 'completed' });
     expect(await SalesRequest.countDocuments({})).toBe(1);

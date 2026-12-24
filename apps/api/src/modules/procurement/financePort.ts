@@ -78,6 +78,8 @@ async function toRows(docs: Doc[]): Promise<FinSourceRow[]> {
       decision: f.decision ? { decision: f.decision, byUserId: f.decidedByUserId ? String(f.decidedByUserId) : null, at: f.decidedAt ?? null, approvedHalalas: f.decision === 'approved' ? (f.approvedHalalas ?? null) : null } : null,
       projectLabel: d.projectRef?.label ?? '',
       projectRef: d.projectRef?.id ? { type: d.projectRef.type as string, id: d.projectRef.id } : null,
+      // FLW-3 [PRC §5; DECISIONS §50]: «تم الاستلام» completes the purchase — the event `move` publishes with `receive_full`.
+      closedEvent: d.state === 'received' ? 'procurement.request.updated' : null,
       updatedAt: d.updatedAt,
     });
   }

@@ -227,7 +227,8 @@ export function FinReviewPage() {
             <p className="text-sm text-slate-500">{c.finState === 'sent' ? t('fin.review.figuresAfterStart') : t('fin.review.noFigures')}</p>
           )}
         </Card>
-        {c.closedAt && <Alert kind="info">{t('fin.pay.closed', { at: formatDateTime(c.closedAt) })}</Alert>}
+        {/* FLW-3: an approval-only file closes by itself with its source; a payable one is closed and archived by Finance. */}
+        {c.closedAt && <Alert kind="info">{c.kind === 'approval_only' ? t('fin.review.closedWithSource', { at: formatDateTime(c.closedAt), state: c.stateAr }) : t('fin.pay.closed', { at: formatDateTime(c.closedAt) })}</Alert>}
         <PaymentsCard file={c} base={base} onChanged={refresh} />
         {c.completions.length > 0 && (
           <Card title={t('fin.review.completions')}>

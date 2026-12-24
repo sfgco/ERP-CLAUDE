@@ -19,7 +19,7 @@ import {
   type FinSourceType,
   type FinTaxCategory,
 } from '@eayni/shared';
-import { actorFrom, type AuthedRequest } from '../../core/http/context';
+import { SYSTEM_ACTOR, actorFrom, type AuthedRequest } from '../../core/http/context';
 import { AppError, badRequest, forbidden, notFound } from '../../core/http/errors';
 import { recordAudit } from '../../core/audit/service';
 import { addBusinessDays, loadHolidaySet } from '../../core/dates/businessDays';
@@ -68,11 +68,48 @@ export async function logCaseEvent(req: AuthedRequest | null, caseId: unknown, t
 // ------------------------------------------------------------------------------------------------
 // The index: every source read as rows (the Operations method, DECISIONS §28 Q1)
 // ------------------------------------------------------------------------------------------------
+/**
+ * FLW-3 [DECISIONS §50 «قرارات المالك 2026-12-24»]: an «اعتماد فقط» file Finance approved is «مغلق» once its source
+ * closed or completed (the port's `closedEvent`), and stays so while Finance's approval stands. A payable file, a file
+ * not yet approved, rejected or cancelled, keeps the source's own state.
+ */
+const closesWithSource = (row: FinSourceRow, finState: FinRequestState, existing: { closedAt?: Date | null } | null) =>
+  row.kind === 'approval_only' && finState === 'approved' && (!!row.closedEvent || !!existing?.closedAt);
+
+/**
+ * The move itself, once per file: the closing date, «إغلاق تلقائي مع المصدر» in Finance's own log with the reason and
+ * the source's event, and the audit — one transaction, by the system. A second reader finds the date set and writes
+ * nothing, so repeating it changes nothing.
+ */
+async function closeWithSource(row: FinSourceRow): Promise<void> {
+  const now = new Date();
+  await withTransaction(async (session) => {
+    const c = await FinCase.findOneAndUpdate({ sourceType: row.sourceType, sourceId: row.sourceId, kind: 'approval_only', closedAt: null }, { $set: { finState: 'closed', closedAt: now } }, { session, new: true })
+      .select('_id number')
+      .lean();
+    if (!c) return;
+    const note = `أُغلق ملف المالية تلقائياً لانتهاء مصدره: «${row.stateAr}»`;
+    await logCaseEvent(null, c._id, 'closed_with_source', { note, data: { event: row.closedEvent ?? null, sourceState: row.state, sourceStateAr: row.stateAr } }, session);
+    await recordAudit(
+      SYSTEM_ACTOR,
+      {
+        action: 'transition',
+        resource: 'finance.cases',
+        resourceId: String(c._id),
+        before: { finState: 'approved', closedAt: null },
+        after: { finState: 'closed', closedAt: now },
+        meta: { number: c.number, cause: 'source_closed', reason: note, event: row.closedEvent ?? null, sourceType: row.sourceType, sourceId: row.sourceId, sourceState: row.state },
+      },
+      session,
+    );
+  });
+}
+
 export async function upsertRows(rows: FinSourceRow[]): Promise<void> {
   if (!rows.length) return;
   const [holidays, slaDays] = await Promise.all([loadHolidaySet(), getSetting('finance.reviewSlaBusinessDays') as Promise<number | null>]);
   for (const row of rows) {
-    const existing = await FinCase.findOne({ sourceType: row.sourceType, sourceId: row.sourceId }).select('flags figures figuresFrom approvedHalalas paidHalalas lastPaidAt custody').lean();
+    const existing = await FinCase.findOne({ sourceType: row.sourceType, sourceId: row.sourceId }).select('flags figures figuresFrom approvedHalalas paidHalalas lastPaidAt custody closedAt').lean();
     const amount = row.figuresFrom === 'source' ? row.amountHalalas : (existing?.figures?.totalHalalas ?? row.amountHalalas);
     const authority = await requiredApproval(row.sourceType, amount, isOwnFinance(row));
     const flags = new Set<string>([...(row.flags ?? []), ...(existing?.flags ?? []).filter((f) => OWN_FLAGS.includes(f))]);
@@ -114,7 +151,10 @@ export async function upsertRows(rows: FinSourceRow[]): Promise<void> {
       Object.assign(mirror, { approvedByUserId: ok ? row.decision?.byUserId : null, approvedAt: ok ? row.decision?.at : null, approvedHalalas: approved });
     }
     // F3: once approved, the payments ledger says whether a payable file is «بانتظار السداد» or «مدفوع» [FIN §5, §6 ب].
-    mirror.finState = ledgerFinState(row.finState, row.kind, approved, existing ? paidOf(existing) : 0);
+    const ledger = ledgerFinState(row.finState, row.kind, approved, existing ? paidOf(existing) : 0);
+    // FLW-3: an approved approval-only file closes with its source (the date, log and audit in `closeWithSource`).
+    const closes = closesWithSource(row, ledger, existing);
+    mirror.finState = closes ? 'closed' : ledger;
     if (!reviewDueAt) mirror.lateNotifiedAt = null;
     try {
       await FinCase.updateOne({ sourceType: row.sourceType, sourceId: row.sourceId }, { $set: mirror }, { upsert: true });
@@ -128,8 +168,9 @@ export async function upsertRows(rows: FinSourceRow[]): Promise<void> {
     // copy from before the ledger): the source's own payment is adopted, and the ledger row becomes the truth.
     if (row.sourcePayment && (!existing?.paidHalalas || !existing?.lastPaidAt)) {
       const paid = await adoptSourcePayment(row);
-      if (paid !== null) await FinCase.updateOne({ sourceType: row.sourceType, sourceId: row.sourceId }, { $set: { finState: ledgerFinState(row.finState, row.kind, approved, paid + (existing?.custody?.settledHalalas ?? 0)) } });
+      if (paid !== null) await FinCase.updateOne({ sourceType: row.sourceType, sourceId: row.sourceId }, { $set: { finState: closes ? 'closed' : ledgerFinState(row.finState, row.kind, approved, paid + (existing?.custody?.settledHalalas ?? 0)) } });
     }
+    if (closes && !existing?.closedAt) await closeWithSource(row);
   }
 }
 
