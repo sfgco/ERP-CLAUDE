@@ -182,6 +182,24 @@ const visitEventSchema = new Schema(
     // own format — never written into `to` or the note as text (QA-e SUS-2).
     previousStart: Date,
     scheduledStart: Date,
+    /**
+     * A move the system made by itself (QA owner FLW-13, DECISIONS §50): the rule, the event that started it and the
+     * source's step that caused it (its code, Arabic name and time), on which request and in which state.
+     */
+    cause: {
+      rule: String,
+      event: String,
+      eventId: String,
+      sourceType: String,
+      sourceId: String,
+      sourceNumber: String,
+      sourceState: String,
+      step: String,
+      stepAr: String,
+      stepAt: Date,
+      /** Who took the source's step (left out of the notices). */
+      byUserId: String,
+    },
     byUserId: { type: oid },
     byName: String,
     at: { type: Date, default: () => new Date() },
