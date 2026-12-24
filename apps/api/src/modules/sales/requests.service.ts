@@ -4,6 +4,8 @@ import {
   CONTAINER_SPEC_KEYS,
   DETAILS_SCHEMAS,
   FINAL_STATES,
+  FINANCE_OPTION_TYPES,
+  isOpsStageState,
   REQUEST_HOLDER_AR,
   OPS_MATERIAL_NONE,
   REQUEST_ROUTE_QUESTIONS,
@@ -222,11 +224,13 @@ function assertOpsFactsFor(r: Pick<SalesRequestDoc, 'type' | 'state' | 'details'
  * contract recorded as needing Finance's approval (`needsFinanceApproval`) reaches Operations only once Finance approved
  * it. The answer was stored and never read; with it unset or "no" nothing changes. «إعادة إلى المبيعات للتعديل» clears
  * the decision, so a change goes back through Finance. The answer belongs to the two contracts — the types whose
- * «تحويل إلى المالية» is optional before Operations (shared `createSalesRequestSchema`); any other type refuses it
+ * «تحويل إلى المالية» is optional before Operations (shared `FINANCE_OPTION_TYPES`); any other type refuses it
  * (`assertRouteAnswers`). The rule is read only where «إحالة إلى التشغيل» is a step of the current state, so any other
  * state keeps the workflow's own answer.
+ * FLW-1b (owner, 2026-12-24): the answer is the option «تحويل للمالية» of the form and the page; «تحويل إلى المالية»
+ * records it as chosen, and only the Sales manager takes it off a recorded request (`assertFinanceOptionChange`).
  */
-export const FINANCE_ANSWER_TYPES: readonly SalesServiceType[] = ['sortingContract', 'cleaningContract'];
+export const FINANCE_ANSWER_TYPES = FINANCE_OPTION_TYPES;
 export const waitsForFinance = (
   def: { transitions: { code: string; from: string[] }[] },
   r: Pick<SalesRequestDoc, 'type' | 'state' | 'needsFinanceApproval' | 'finance'>,
@@ -282,9 +286,52 @@ function assertRouteAnswers(type: SalesServiceType, input: { needsProcurement?: 
     ]);
 }
 
-/** «مسار الطلب» of each request [DECISIONS §42 Q16]: computed from its workflow, its two answers and its log. */
+/**
+ * FLW-1b [SAL §5.2, §5.3; DECISIONS §50; «مؤقت حتى اعتماد المالك»]: «تحويل للمالية» is chosen freely on the form, and
+ * turned on later by whoever may edit the request; once the request is recorded, only the Sales manager takes it off.
+ * And not after Finance acted on it (asked for completion or refused it): its workflow then goes back to Finance or
+ * closes, so the option stays true to the route. While Finance holds it, or after it approved, every structural edit is
+ * already refused (`EDIT_LOCKED`); «إعادة إلى المبيعات للتعديل» clears the decision, and the manager may take the
+ * option off from there.
+ * Once the contract was referred to Operations — at Operations' stage, or back with Sales from it («مكتمل», «ملغي»,
+ * «مرفوض») — the option changes no more, either way (review note 1): «إعادة الإحالة إلى التشغيل» would otherwise take
+ * it to Operations past a Finance step chosen after the referral. A request taken back by «إعادة إلى المبيعات
+ * للتعديل» leaves those states, and its option is open again.
+ */
+function assertFinanceOptionChange(
+  r: Pick<SalesRequestDoc, 'needsFinanceApproval' | 'finance' | 'state'>,
+  rel: string[],
+  input: { needsFinanceApproval?: unknown },
+) {
+  if (input.needsFinanceApproval === undefined) return;
+  const changes = (input.needsFinanceApproval === true) !== (r.needsFinanceApproval === true);
+  if (changes && isOpsStageState(r.state))
+    throw conflict('أُحيل الطلب إلى التشغيل؛ لا يتغير «تحويل للمالية» بعد الإحالة', {
+      code: 'finance_option_after_operations',
+    });
+  if (input.needsFinanceApproval !== false || r.needsFinanceApproval !== true) return;
+  if (!rel.includes('sales_manager'))
+    throw forbidden('إلغاء «تحويل للمالية» بعد تسجيل الطلب من صلاحيات مدير المبيعات');
+  if (r.finance?.decision)
+    throw conflict('نظرت المالية في الطلب؛ يبقى «تحويل للمالية» ويُعاد الطلب إليها أو يُغلق', {
+      code: 'finance_option_locked',
+    });
+}
+
+/** «مسار الطلب» of each request [DECISIONS §42 Q16]: computed from its workflow, its answers and its log. */
 export async function routesOf(
-  rows: (Pick<SalesRequestDoc, 'type' | 'state' | 'holder' | 'needsProcurement' | 'needsOperations' | 'workflowType' | 'scrap'> & { _id: unknown })[],
+  rows: (Pick<
+    SalesRequestDoc,
+    | 'type'
+    | 'state'
+    | 'holder'
+    | 'needsProcurement'
+    | 'needsFinanceApproval'
+    | 'needsOperations'
+    | 'workflowType'
+    | 'scrap'
+    | 'finance'
+  > & { _id: unknown })[],
 ) {
   if (!rows.length) return new Map<string, ReturnType<typeof planRoute>>();
   const [log, defs] = await Promise.all([
@@ -428,6 +475,7 @@ export async function updateRequest(req: AuthedRequest, id: string, input: Recor
   if (structural && (r.holder !== 'sales' || r.finance?.decision === 'approved'))
     throw conflict(EDIT_LOCKED, { code: 'edit_locked' });
   assertRouteAnswers(r.type as SalesServiceType, input);
+  assertFinanceOptionChange(r, rel, input);
   const set: Record<string, unknown> = { lastActivityAt: new Date() };
   if (input.details !== undefined) {
     set.details = parseDetails(r.type as SalesServiceType, {
@@ -488,8 +536,17 @@ export async function updateRequest(req: AuthedRequest, id: string, input: Recor
   await withTransaction(async (session) => {
     const files = [...((input.attachmentIds as string[]) ?? []), ...((input.photoIds as string[]) ?? [])];
     if (files.length) await claimAttachments(files, 'sales_request', id, req.auth.user._id, session);
+    // FLW-1b review note 2: a change of «تحويل للمالية» is written only over the value it was decided on, so two edits
+    // at once (the rep turning it on, the manager taking it off) do not overwrite each other unseen.
     const written = await SalesRequest.updateOne(
-      { _id: id, state: r.state, deletedAt: null },
+      {
+        _id: id,
+        state: r.state,
+        deletedAt: null,
+        ...(input.needsFinanceApproval !== undefined
+          ? { needsFinanceApproval: r.needsFinanceApproval === true ? true : { $ne: true } }
+          : {}),
+      },
       { $set: set },
       { session },
     );
@@ -883,6 +940,10 @@ export async function transitionRequest(req: AuthedRequest, id: string, input: S
   // Stage data per department, kept on the same record.
   if (code === 'send_to_procurement' || code === 'resubmit_after_execution_reject')
     set.needsProcurement = true;
+  // FLW-1b: sending a sorting or cleaning contract to Finance is choosing «تحويل للمالية» — «مسار الطلب» and the wait
+  // before Operations follow it, as the supply answer follows «رفع طلب إلى المشتريات».
+  if (code === 'send_to_finance' && FINANCE_OPTION_TYPES.includes(r.type as SalesServiceType))
+    set.needsFinanceApproval = true;
   if (code === 'procurement_to_finance' || code.startsWith('execution_')) {
     for (const k of ['supplierPartyId', 'supplierName', 'receiptFormAttachmentId', 'notes'] as const)
       if (payload[k] !== undefined) set[`procurement.${k}`] = payload[k];
@@ -1077,8 +1138,21 @@ export async function transitionRequest(req: AuthedRequest, id: string, input: S
         action: 'transition',
         resource: 'sales.requests',
         resourceId: id,
-        before: { state: fromState, holder: r.holder },
-        after: { state: toState, holder: holderTo },
+        // A route answer the step records (FLW-1b) keeps its old value in the log too.
+        before: {
+          state: fromState,
+          holder: r.holder,
+          ...(set.needsFinanceApproval !== undefined && r.needsFinanceApproval !== true
+            ? { needsFinanceApproval: r.needsFinanceApproval ?? null }
+            : {}),
+        },
+        after: {
+          state: toState,
+          holder: holderTo,
+          ...(set.needsFinanceApproval !== undefined && r.needsFinanceApproval !== true
+            ? { needsFinanceApproval: true }
+            : {}),
+        },
         meta: { transition: code },
       },
       session,
