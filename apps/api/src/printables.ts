@@ -9,3 +9,5 @@ import './modules/legal/print';
 import './modules/bd/print';
 import './modules/finance/print';
 import './modules/hr/print';
+import './modules/it/print';
+import './modules/sales/print';
