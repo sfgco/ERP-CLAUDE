@@ -24,10 +24,12 @@ registerPrintable({
   resource: 'procurement.requests',
   async build(req, id) {
     const d = await getRequest(req, id);
+    // A draft, a rejected or a cancelled request says so at the top and has no Procurement line [PRC §4].
+    const notFinal = ['draft', 'rejected', 'cancelled'].includes(d.state);
     const html = await printDocument(req, {
       title: 'طلب شراء',
       code: d.number,
-      ribbon: d.state === 'draft' ? d.stateAr : null,
+      ribbon: notFinal ? d.stateAr : null,
       pairs: [
         ['القسم', d.departmentAr],
         ['مقدم الطلب', d.requesterName],
@@ -81,7 +83,7 @@ registerPrintable({
             }
           : { title: 'قرار المالية' },
       ],
-      signatures: ['مدير القسم', 'المشتريات'],
+      signatures: notFinal ? ['مدير القسم'] : ['مدير القسم', 'المشتريات'],
     });
     return { html, resourceId: d._id };
   },

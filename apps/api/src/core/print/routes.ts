@@ -1,6 +1,6 @@
-import { Router } from 'express';
+import { Router, type ErrorRequestHandler } from 'express';
 import { asyncHandler } from '../http/async';
-import { AppError } from '../http/errors';
+import { AppError, forbidden } from '../http/errors';
 import { actorFrom, type AuthedRequest } from '../http/context';
 import { requireAuth } from '../auth/middleware';
 import { authorize } from '../rbac/authorize';
@@ -30,6 +30,8 @@ printRouter.get(
     const r = req as AuthedRequest;
     res.setHeader('Cache-Control', 'no-store');
     try {
+      // A page opened from another site is refused before anything is read (review: the page is a GET with the session).
+      if (req.get('sec-fetch-site') === 'cross-site') throw forbidden('لا يُفتح المستند من موقع آخر');
       const def = getPrintable(String(req.params.kind));
       if (def.permission) await check(r, def.permission.resource, def.permission.action);
       const out = await def.build(r, String(req.params.id));
@@ -42,8 +44,17 @@ printRouter.get(
       });
       sendHtml(res, out.html);
     } catch (e) {
-      if (e instanceof AppError && e.status !== 401) return sendHtml(res, printRefusal(e.message), e.status);
+      if (e instanceof AppError) return sendHtml(res, printRefusal(e.message), e.status);
       throw e;
     }
   }),
 );
+
+/** No session (or an expired one): the same refusal page in the new tab, still 401. */
+printRouter.use(((err, _req, res, next) => {
+  if (err instanceof AppError && err.status === 401) {
+    res.setHeader('Cache-Control', 'no-store');
+    return sendHtml(res, printRefusal(err.message), 401);
+  }
+  next(err);
+}) as ErrorRequestHandler);

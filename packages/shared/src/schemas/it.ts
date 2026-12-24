@@ -199,6 +199,7 @@ export const IT_MANAGER_SETTINGS = [
   'it.assets.warrantyAlertDays',
   'it.assets.preventiveIntervalDays',
   'it.assets.deviceRequestTypes',
+  'it.assets.custodyAcknowledgmentAr',
   'it.subscriptions.kinds',
   'it.subscriptions.renewalAlertDays',
   'it.contracts.services',

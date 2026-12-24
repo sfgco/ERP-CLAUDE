@@ -34,6 +34,8 @@ describe('«نموذج عهدة الجهاز» as a PDF [IT §7.3; DECISIONS §5
       expect(res.text).toContain('نموذج عهدة جهاز');
       expect(res.text).toContain('SN-PRINT-0001');
       expect(res.text).toContain(omar.fullNameAr);
+      // The acknowledgment comes from IT's setting (our text by default).
+      expect(res.text).toContain('أقرّ أنا الموقّع أدناه');
     }
     for (const who of ['omar', 'khalid', 'shahad', 'admin'] as const)
       expect((await print(fx.t[who], id)).status, who).toBe(403);

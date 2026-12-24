@@ -1,4 +1,5 @@
 import { badRequest } from '../../core/http/errors';
+import { getSetting } from '../../core/settings/service';
 import { printDate, printDateTime, printDocument, registerPrintable } from '../../core/print/service';
 import { getAsset } from './assets.service';
 
@@ -13,6 +14,7 @@ registerPrintable({
   async build(req, id) {
     const a = await getAsset(req, id);
     if (!a.holderEmployeeId) throw badRequest('الجهاز غير مسلَّم لموظف: لا يوجد نموذج عهدة');
+    const acknowledgment = (await getSetting('it.assets.custodyAcknowledgmentAr')) as string;
     const handovers = a.movements.filter((m) => m.kind === 'assigned' || m.kind === 'returned');
     const html = await printDocument(req, {
       title: 'نموذج عهدة جهاز',
@@ -37,10 +39,8 @@ registerPrintable({
             rows: handovers.map((m) => [printDateTime(m.at), m.kindAr, m.note, m.byName]),
           },
         },
-        {
-          title: 'الإقرار',
-          text: 'أقرّ أنا الموقّع أدناه باستلام الجهاز الموضح أعلاه بحالة جيدة، وأتعهد بالمحافظة عليه واستخدامه لأغراض العمل وإعادته عند الطلب أو عند انتهاء خدمتي.',
-        },
+        // The acknowledgment is IT's setting (our text by default, «مؤقت حتى اعتماد المالك»); empty prints none.
+        { title: 'الإقرار', text: acknowledgment },
       ],
       signatures: ['الموظف المستلم', 'قسم التقنية'],
     });

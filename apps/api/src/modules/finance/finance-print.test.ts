@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AuditLog } from '../../core/audit/model';
 import { day, finApi as api, finSetup, invoiceBody, sentInvoice } from '../../test/financeFixtures';
 import { FinReceipt } from './receipts.model';
+import { FinRequest } from './requests.model';
 
 /**
  * «تنزيل PDF» for Finance's documents [FIN §3, §4, §7; DECISIONS §52 ط]: «الطلب المالي» and «كشف الفواتير» open for
@@ -24,6 +25,14 @@ describe('«الطلب المالي» as a PDF [FIN §3; DECISIONS §52 ط]', ()
     }
     for (const who of ['lama', 'admin', 'huda', 'turki'] as const)
       expect((await print(fx.t[who], 'finance.request', sent._id)).status, who).toBe(404);
+    // Sent and in review: no ribbon, the approval line. Rejected (set here directly): its state on top, no approval line.
+    const open = await print(fx.t.khalid, 'finance.request', sent._id);
+    expect(open.text).not.toContain('class="ribbon"');
+    expect(open.text).toContain('<div>الاعتماد</div>');
+    await FinRequest.updateOne({ _id: sent._id }, { $set: { state: 'rejected' } });
+    const rejected = await print(fx.t.khalid, 'finance.request', sent._id);
+    expect(rejected.text).toContain('<div class="ribbon">');
+    expect(rejected.text).not.toContain('<div>الاعتماد</div>');
   });
 
   it('a draft stays with its department', async () => {

@@ -55,6 +55,23 @@ describe('the printable route [DECISIONS §52 ط]', () => {
   it('needs a session (401, as every route)', async () => {
     const res = await request(testApp()).get('/api/v1/print/calendar.minutes/000000000000000000000000');
     expect(res.status).toBe(401);
+    // Shown as a page, because the button opens it in a new tab.
+    expect(res.headers['content-type']).toMatch(/text\/html/);
+    expect(res.text).toContain('تعذّر فتح المستند');
+  });
+
+  it('a page asked for from another site is refused (403) before the document is read or audited', async () => {
+    const fx = await setup();
+    const id = await draftMinutes(fx);
+    const res = await api(fx.t.reem).get(`/print/calendar.minutes/${id}`).set('Sec-Fetch-Site', 'cross-site');
+    expect(res.status).toBe(403);
+    expect(res.text).toContain('لا يُفتح المستند من موقع آخر');
+    expect(res.text).not.toContain('متابعة العروض المفتوحة');
+    expect(await AuditLog.countDocuments({ action: 'download', resource: 'calendar.minutes' })).toBe(0);
+    const same = await api(fx.t.reem)
+      .get(`/print/calendar.minutes/${id}`)
+      .set('Sec-Fetch-Site', 'same-origin');
+    expect(same.status).toBe(200);
   });
 
   it('an unknown document is refused as a page (400), and the registry lists the documents', async () => {

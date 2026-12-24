@@ -26,10 +26,12 @@ registerPrintable({
     const d = await getRequest(req, id);
     const party =
       d.payee?.kind === 'employee' ? d.payee.name : d.supplier.name || d.supplier.proposed?.name || '';
+    // A draft, a rejected or a cancelled request says so at the top and has no approval line [FIN §5].
+    const notFinal = ['draft', 'rejected', 'cancelled'].includes(d.state);
     const html = await printDocument(req, {
       title: 'طلب مالي',
       code: d.number,
-      ribbon: d.state === 'draft' ? d.stateAr : null,
+      ribbon: notFinal ? d.stateAr : null,
       pairs: [
         ['القسم', d.departmentAr],
         ['مقدم الطلب', d.requesterName],
@@ -78,7 +80,7 @@ registerPrintable({
           },
         },
       ],
-      signatures: ['مدير القسم', 'المراجعة المالية', 'الاعتماد'],
+      signatures: notFinal ? ['مدير القسم'] : ['مدير القسم', 'المراجعة المالية', 'الاعتماد'],
     });
     return { html, resourceId: d._id };
   },

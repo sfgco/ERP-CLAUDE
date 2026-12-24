@@ -203,7 +203,8 @@ ${(spec.sections ?? []).map(sectionHtml).join('\n')}
 ${(spec.blocks ?? []).map(blockHtml).join('\n')}
 ${spec.signatures?.length ? `<div class="sign">${spec.signatures.map((s) => `<div>${escapeHtml(s)}</div>`).join('')}</div>` : ''}
 <p class="printed">طُبع في ${escapeHtml(printDateTime(new Date()))}${printedBy ? ` — ${escapeHtml(printedBy)}` : ''}</p>`;
-  return htmlDocument(body, spec.code ? `${spec.code} — ${spec.title}` : spec.title);
+  // `htmlDocument` writes the title as given: escaped here (review, DECISIONS §52 ط).
+  return htmlDocument(body, escapeHtml(spec.code ? `${spec.code} — ${spec.title}` : spec.title));
 }
 
 /** `printPage` with the organisation's name from the settings and the reader who prints it. */

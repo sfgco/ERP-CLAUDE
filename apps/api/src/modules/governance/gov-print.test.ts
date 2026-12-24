@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AuditLog } from '../../core/audit/model';
+import { Notification } from '../../core/notifications/model';
 import { govApi as api, govSetup, type GovFx } from '../../test/govFixtures';
 
 /**
@@ -40,8 +41,12 @@ describe('«التعميم / الإشعار» as a PDF [GOV §1.7; DECISIONS §5
   it('the recipient prints his copy (without the others’ read state); someone it did not reach gets 404', async () => {
     const fx = await govSetup();
     const id = await sentNotice(fx);
+    const unread = { userId: fx.u.reem._id, type: 'gov.notice', 'data.noticeId': id };
+    expect(await Notification.findOne(unread).lean()).toMatchObject({ readAt: null });
     const mine = await print(fx.t.reem, 'governance.my-notice', id);
     expect(mine.status, mine.text).toBe(200);
+    // Ruling 3 of §52 ط: printing his copy marks it read, as opening it does.
+    expect((await Notification.findOne(unread).lean())?.readAt).toBeInstanceOf(Date);
     expect(mine.text).toContain('نرجو تحديث البيانات قبل نهاية الأسبوع');
     expect(mine.text).not.toContain('حالة القراءة');
     for (const who of ['majed', 'rashed', 'admin'] as const)

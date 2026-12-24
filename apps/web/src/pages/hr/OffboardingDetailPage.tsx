@@ -164,7 +164,7 @@ export function OffboardingDetailPage() {
         <Card
           className="mt-3"
           title={
-            <span className="flex items-center gap-2">
+            <span className="flex flex-wrap items-center gap-2">
               {t('offboarding.settlement')} <Badge tone={settlementTone[s.state]}>{t(`offboarding.settlementStates.${s.state}`)}</Badge>
               {s.lines.length > 0 && <PdfButton kind="hr.settlement" id={o._id} />}
             </span>

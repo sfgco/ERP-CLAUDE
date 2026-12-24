@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PrcRequest } from './model';
 import { day, inboxAct, prcApi as api, prcSetup, sentRequest, upload } from '../../test/prcFixtures';
 
 /**
@@ -39,6 +40,12 @@ describe('Procurement documents as PDF [PRC §2, §3; DECISIONS §52 ط]', () =>
     }
     for (const who of ['hind', 'lama'] as const)
       expect((await print(fx.t[who], 'procurement.request', r._id)).status, who).toBe(404);
+    expect((await print(fx.t.khalid, 'procurement.request', r._id)).text).not.toContain('class="ribbon"');
+    // Cancelled (set here directly): its state on top, no Procurement signature line.
+    await PrcRequest.updateOne({ _id: r._id }, { $set: { state: 'cancelled' } });
+    const cancelled = await print(fx.t.khalid, 'procurement.request', r._id);
+    expect(cancelled.text).toContain('<div class="ribbon">');
+    expect(cancelled.text).not.toContain('<div>المشتريات</div>');
 
     const cmp = await print(fx.t.talal, 'procurement.quotes', `prc_request:${r._id}`);
     expect(cmp.status, cmp.text).toBe(200);
