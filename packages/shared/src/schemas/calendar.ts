@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { EVENT_STATUSES, EVENT_TYPES } from '../enums';
 import { objectIdSchema, strictDateSchema } from './common';
+import { OPS_VISIT_TYPES } from './ops';
 
 /** Calendar events [EP §13]. */
 export const createEventSchema = z
@@ -44,8 +45,19 @@ export const createEventSchema = z
      * that department without naming each one. The department is the organizer's own, or one in his scope.
      */
     departmentMeeting: z.boolean().default(false),
+    /**
+     * «اجتماع للجميع» [EP §13, §15; DECISIONS §52 ج]: a meeting whose audience is «جميع الموظفين» — every active employee
+     * sees it and is told. Who creates it is the setting `calendar.allStaffMeetingRoles`; the server checks it.
+     */
+    allStaffMeeting: z.boolean().default(false),
+    /** «نوع الزيارة» of an event of type «زيارة», from Operations' list [OPS §2.4; DECISIONS §52 هـ]. */
+    visitType: z.enum(OPS_VISIT_TYPES).optional(),
   })
-  .refine((e) => e.endAt >= e.startAt, { message: 'وقت النهاية قبل وقت البداية', path: ['endAt'] });
+  .refine((e) => e.endAt >= e.startAt, { message: 'وقت النهاية قبل وقت البداية', path: ['endAt'] })
+  .refine((e) => !e.visitType || e.type === 'visit', {
+    message: 'نوع الزيارة لحدث من نوع «زيارة» فقط',
+    path: ['visitType'],
+  });
 export const updateEventSchema = z.object({
   title: z.string().trim().min(2).max(200).optional(),
   type: z.enum(EVENT_TYPES).optional(),
@@ -77,6 +89,8 @@ export const updateEventSchema = z.object({
    * shared-calendar rules again [DECISIONS §40 Q23].
    */
   link: z.object({ type: z.string(), id: z.string() }).nullable().optional(),
+  /** «نوع الزيارة» [DECISIONS §52 هـ]: set or removed (null) on an event of type «زيارة»; the server checks the type. */
+  visitType: z.enum(OPS_VISIT_TYPES).nullable().optional(),
 });
 export const listEventsQuerySchema = z.object({
   from: strictDateSchema,

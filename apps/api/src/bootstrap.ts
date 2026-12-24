@@ -81,6 +81,7 @@ import { GOV_EXECUTIVE_GRANTS, GOV_ROLES, registerGovernanceModule } from './mod
 import { BD_EXECUTIVE_GRANTS, BD_ROLES, registerBdModule } from './modules/bd';
 import { runPrepReminders } from './core/calendar/jobs';
 import { canAccessEvent } from './core/calendar/service';
+import { addOperationsToSharedCalendar } from './core/calendar/repairs';
 import { registerRecordResolver } from './core/records/resolvers';
 import { registerNumberLookup, singleHit } from './core/records/numberSearch';
 import { CalendarEvent } from './core/calendar/model';
@@ -185,8 +186,9 @@ export const registerCoreJobs = registerModules;
  * one container applies the baseline again after the deploy).
  */
 // 2: Governance's takeover of the modules' target rows (g6); 3: the QA repairs of rows written before 2026-12-15 (§41.2, §41.8);
-// 4: the quotes with a discount waiting below the executive's level, raised to it (§52 أ).
-const BASELINE_LOGIC_VERSION = 4;
+// 4: Operations added once to a stored list of the shared calendar's departments (§52 هـ);
+// 5: the quotes with a discount waiting below the executive's level, raised to it (§52 أ).
+const BASELINE_LOGIC_VERSION = 5;
 
 /**
  * Everything the baseline writes, as data. Its hash is the marker kept in the database (core/baseline): a deploy whose
@@ -269,6 +271,8 @@ export async function applyBaseline(): Promise<{ departmentsCreated: number; rep
   // Finance's files, and the account to pay on settlements already sent to Finance. No purge and reseed, so the
   // reviewers' demo accounts keep their passwords.
   const finance = await repairFinanceMirrors();
+  // §52 هـ: «التقويم المشترك» — Operations joins a stored list of the shared departments, once (the owner's note).
+  const sharedCalendarOps = await addOperationsToSharedCalendar();
   const repaired = {
     salesStates: await repairRetiredSalesStates(),
     // DECISIONS §52 أ: a discounted quote waiting at the Sales manager's level goes to the executive.
@@ -280,6 +284,7 @@ export async function applyBaseline(): Promise<{ departmentsCreated: number; rep
   };
   // The baseline gate keeps only its outcome; the counts reach the function's log (each row also has its audit entry).
   if (Object.values(repaired).some(Boolean)) logger.info({ repaired }, 'baseline repaired rows (QA 2026-12-14)');
+  if (sharedCalendarOps) logger.info('baseline added Operations to the stored shared-calendar departments (§52 هـ)');
   return { departmentsCreated, repaired };
 }
 

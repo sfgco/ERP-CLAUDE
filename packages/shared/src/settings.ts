@@ -373,6 +373,18 @@ export const SETTING_DEFINITIONS = {
     default: DEFAULT_CALENDAR_SHARED_RULES,
     provisional: true,
   }),
+  'calendar.allStaffMeetingRoles': def({
+    key: 'calendar.allStaffMeetingRoles',
+    labelAr: 'الأدوار التي تُنشئ «اجتماعًا لجميع الموظفين» (رموز الأدوار)',
+    // DECISIONS §52 ج [EP §13, §15]: the owner's note «اجتماع للجميع»; who creates it is our ruling — the executive
+    // management, the Governance manager and the HR manager. A department manager holds «اجتماع داخلي للقسم» instead.
+    descriptionAr:
+      'الإدارة التنفيذية ومدير الحوكمة والرقابة ومدير الموارد البشرية؛ يُشعَر كل موظف نشط ويظهر الاجتماع في تقويمه. مؤقت حتى اعتماد المالك',
+    group: 'general',
+    schema: z.array(z.string().trim().min(1).max(60)).max(20),
+    default: ['executive', 'gov_manager', 'hr_manager'],
+    provisional: true,
+  }),
   'news.staffAuthoringDepartments': def({
     key: 'news.staffAuthoringDepartments',
     labelAr: 'موظفو القسم يكتبون أخبار قسمهم ويرسلونها لاعتماد المدير (لكل قسم؛ الافتراضي مفعّل)',
@@ -849,7 +861,8 @@ export const SETTING_DEFINITIONS = {
     key: 'marketing.sharedCalendarDepartments',
     labelAr: 'أقسام التقويم المشترك (رموز الأقسام)',
     // [MKT §9; DECISIONS §25]
-    descriptionAr: 'التسويق والمبيعات والتنمية؛ «التنمية» = التنمية المستدامة والشراكات',
+    // DECISIONS §52 هـ: Operations joins the shared departments (the owner's note).
+    descriptionAr: 'التسويق والمبيعات والتنمية والتشغيل؛ «التنمية» = التنمية المستدامة والشراكات',
     group: 'marketing',
     schema: z.array(z.string().trim().min(1).max(40)).min(1).max(10),
     default: DEFAULT_MKT_SHARED_CALENDAR_DEPARTMENTS,

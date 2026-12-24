@@ -556,7 +556,8 @@ describe('EP7 — the seam for a module’s own items, and the menu entry [DECIS
     const meta = async (token: string) => (await api(token).get('/calendar/shared/meta')).body;
     expect(await meta(fx.t.lama)).toMatchObject({ member: true, reader: true });
     expect(await meta(fx.t.talal)).toMatchObject({ member: false, reader: true });
-    expect(await meta(fx.t.omar)).toMatchObject({ member: false, reader: true });
+    // Operations shares MKT §9's calendar since the owner's note (DECISIONS §52 هـ).
+    expect(await meta(fx.t.omar)).toMatchObject({ member: true, reader: true });
     expect((await meta(fx.t.talal)).ruleDepartments.map((d: { code: string }) => d.code).sort()).toEqual([
       'marketing',
       'ops',
