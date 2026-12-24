@@ -13,6 +13,7 @@ import { nextNumber } from '../../core/numbering/service';
 import { notify } from '../../core/notifications/service';
 import { publish } from '../../core/outbox/service';
 import { getSetting } from '../../core/settings/service';
+import { addBusinessDays, loadHolidaySet } from '../../core/dates/businessDays';
 import { applyTransition, availableTransitions, getWorkflow, initWorkflow } from '../../core/workflow/engine';
 import { StageLog } from '../../core/workflow/model';
 import { User, type UserDoc } from '../../core/auth/model';
@@ -552,7 +553,104 @@ export async function requestHistory(id: string) {
   return { actions, stages };
 }
 
-/** Reassign requests waiting for the old manager (DECISIONS §11.4). Returns the count moved. */
+/**
+ * Why a request waiting for the direct manager moved to HR (QA FLW-24, owner 2026-12-24): the manager was removed from
+ * the employee's file, or the new manager has no active account in the system. Written to the stage log and the action
+ * log so the request's page says why HR is deciding it.
+ */
+const MOVED_TO_HR_REASON = {
+  manager_removed: 'أُزيل المدير المباشر من ملف الموظف، فانتقل الطلب إلى الموارد البشرية لتبتّ فيه',
+  manager_without_account: 'المدير المباشر الجديد ليس له حساب نشط في النظام، فانتقل الطلب إلى الموارد البشرية لتبتّ فيه',
+} as const;
+
+/**
+ * A request «بانتظار موافقة المدير» whose direct manager is gone moves to «بانتظار الموارد البشرية», and HR decides it
+ * from there along the type's route (HR final, or on to the final approver — `routedTransition`, FLW-21). The move is
+ * the system's, caused by HR's change to the employee's file: record, stage log, action log, audit and outbox commit
+ * together; a decision that got there first wins (conditional update). Returns false when nothing moved.
+ */
+async function moveToHr(
+  r: HrRequestDoc,
+  args: { fromManagerUserId?: string; toManagerUserId?: string; actor: Actor; reason: string },
+  cause: keyof typeof MOVED_TO_HR_REASON,
+): Promise<boolean> {
+  const def = await getWorkflow('hr_request');
+  const now = new Date();
+  const sla = def.states.awaiting_hr?.slaBusinessDays;
+  const dueAt = sla ? addBusinessDays(now, sla, await loadHolidaySet()) : null;
+  const reason = MOVED_TO_HR_REASON[cause];
+  const fromState = 'awaiting_manager';
+  const change = { fromManagerUserId: args.fromManagerUserId, toManagerUserId: args.toManagerUserId ?? null };
+  return withTransaction(async (session) => {
+    const u = await HrRequest.updateOne(
+      { _id: r._id, state: fromState, deletedAt: null },
+      {
+        $set: { state: 'awaiting_hr', stateEnteredAt: now, dueAt, pendingWith: 'hr' },
+        $unset: { directManagerUserId: 1 },
+      },
+      { session },
+    );
+    if (u.modifiedCount !== 1) return false;
+    await StageLog.create(
+      [
+        {
+          recordType: 'hr_request',
+          recordId: String(r._id),
+          recordNumber: r.number,
+          fromState,
+          toState: 'awaiting_hr',
+          transition: 'moved_to_hr',
+          actorUserId: args.actor.userId,
+          actorEmail: args.actor.email,
+          actorRelations: ['system'],
+          at: now,
+          reason,
+          durationMs: now.getTime() - new Date(r.stateEnteredAt).getTime(),
+          overdue: !!r.dueAt && new Date(r.dueAt) < now,
+          departmentId: r.departmentId ? String(r.departmentId) : undefined,
+          meta: { cause, ...change, changeReason: args.reason },
+        },
+      ],
+      { session },
+    );
+    await logAction(
+      r,
+      'moved_to_hr',
+      args.actor,
+      { fromState, toState: 'awaiting_hr', note: reason, changes: { cause, ...change } },
+      session,
+    );
+    await recordAudit(
+      args.actor,
+      {
+        action: 'transition',
+        resource: 'hr.requests',
+        resourceId: String(r._id),
+        before: { state: fromState, directManagerUserId: args.fromManagerUserId ?? null },
+        after: { state: 'awaiting_hr', directManagerUserId: null },
+        meta: { transition: 'moved_to_hr', cause, reason, changeReason: args.reason },
+      },
+      session,
+    );
+    await publish(
+      {
+        type: 'hr.request.awaiting_hr',
+        aggregateType: 'hr_request',
+        aggregateId: String(r._id),
+        payload: { number: r.number, type: r.type, from: fromState, cause },
+        actorUserId: args.actor.userId,
+      },
+      session,
+    );
+    return true;
+  });
+}
+
+/**
+ * When the direct manager changes, open requests follow the new manager (DECISIONS §11.4). A request waiting for the
+ * manager moves to the new one when they have an active account; when the manager was removed or has no active account
+ * nobody could decide it, so it moves to HR (QA FLW-24) and HR is notified. Returns the count moved to the new manager.
+ */
 async function reassignPending(args: {
   employee: EmployeeDoc;
   fromManagerUserId?: string;
@@ -561,12 +659,27 @@ async function reassignPending(args: {
   reason: string;
 }): Promise<number> {
   const open = await HrRequest.find({ employeeId: args.employee._id, closedAt: null, deletedAt: null });
+  if (!open.length) return 0;
+  // Only a manager who can sign in and decide is a manager the request can wait for.
+  const target =
+    args.toManagerUserId &&
+    (await User.exists({ _id: args.toManagerUserId, status: 'active', deletedAt: null }))
+      ? args.toManagerUserId
+      : undefined;
+  const cause = args.employee.directManagerId ? 'manager_without_account' : 'manager_removed';
   let moved = 0;
   for (const r of open) {
     const wasPending = r.state === 'awaiting_manager';
+    if (wasPending && !target) {
+      if (await moveToHr(r, args, cause)) {
+        const doc = await HrRequest.findById(r._id);
+        if (doc) await notifyPending(doc, args.employee);
+      }
+      continue;
+    }
     // Request, stage log and action log move together (review G9).
     await withTransaction(async (session) => {
-      r.directManagerUserId = (args.toManagerUserId ?? undefined) as never;
+      r.directManagerUserId = (target ?? undefined) as never;
       await r.save({ session });
       if (!wasPending) return;
       await StageLog.create(

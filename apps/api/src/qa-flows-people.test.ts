@@ -102,6 +102,7 @@ async function peopleSetup() {
   );
   await makeUser('peer@eayni.local', [{ role: 'employee' }], { departmentId: ops._id });
   return {
+    ops,
     hr,
     boss: boss.body as { _id: string; userId: string; temporaryPassword: string },
     staff: staff.body as { _id: string; userId: string; temporaryPassword: string },
@@ -473,6 +474,226 @@ describe('Scenario 4 — HR self-service request: employee → direct manager �
     const byCeo = await caseAct(ceo, second.id, 'approve');
     expect(byCeo.status, JSON.stringify(byCeo.body)).toBe(200);
     expect((await api(me).get(`/hr/requests/${second.id}`)).body.state).toBe('approved');
+  });
+
+  // QA FLW-24 (owner 2026-12-24): a request waiting for a manager who is gone moves to HR, and HR decides it.
+  describe('FLW-24 — the direct manager is removed or has no account while a request waits for him', () => {
+    const changeManager = (hr: string, employeeId: string, directManagerId: string | null) =>
+      api(hr).post(`/hr/employees/${employeeId}/manager`, {
+        directManagerId,
+        effectiveDate: '2026-12-20',
+        reason: 'إعادة تنظيم تجريبية',
+      });
+    const raiseLeave = async (me: string) => {
+      const res = await api(me).post('/hr/requests', {
+        type: 'leave',
+        details: {
+          leaveType: 'annual',
+          startDate: '2027-02-07',
+          endDate: '2027-02-09',
+          reason: 'إجازة تجريبية',
+        },
+      });
+      expect(res.status, JSON.stringify(res.body)).toBe(201);
+      expect(res.body.state).toBe('awaiting_manager');
+      return { id: res.body._id as string, number: res.body.number as string };
+    };
+    const raiseAdvance = async (me: string) => {
+      const res = await api(me).post('/hr/requests', {
+        type: 'advance',
+        details: { amountHalalas: 60_000, instalments: 2, reason: 'ظرف طارئ تجريبي' },
+      });
+      expect(res.status, JSON.stringify(res.body)).toBe(201);
+      expect(res.body.state).toBe('awaiting_manager');
+      return { id: res.body._id as string, number: res.body.number as string };
+    };
+    /** The move is in the record, the stage log, the action log and the audit, with its reason, by HR's account. */
+    async function expectMovedToHr(hr: string, id: string, hrUserId: string, reasonPart: string) {
+      const rec = await api(hr).get(`/hr/requests/${id}`);
+      expect(rec.status).toBe(200);
+      expect(rec.body).toMatchObject({ state: 'awaiting_hr', pendingWith: 'hr' });
+      expect(rec.body.directManagerUserId).toBeUndefined();
+      expect(rec.body.actions).toEqual(expect.arrayContaining(['approve', 'reject', 'return']));
+      const t = await trail(id);
+      expect(t.stages.at(-1)).toMatchObject({
+        transition: 'moved_to_hr',
+        fromState: 'awaiting_manager',
+        toState: 'awaiting_hr',
+        actorUserId: hrUserId,
+      });
+      expect(t.stages.at(-1)?.reason).toContain(reasonPart);
+      expect(t.actions.at(-1)).toMatchObject({
+        action: 'moved_to_hr',
+        fromState: 'awaiting_manager',
+        toState: 'awaiting_hr',
+      });
+      expect(t.actions.at(-1)?.note).toContain(reasonPart);
+      expect(String(t.actions.at(-1)?.actorUserId)).toBe(hrUserId);
+      expect(t.audits.at(-1)).toMatchObject({
+        action: 'transition',
+        actorUserId: hrUserId,
+        before: { state: 'awaiting_manager' },
+        after: { state: 'awaiting_hr' },
+        meta: { transition: 'moved_to_hr' },
+      });
+    }
+
+    it('manager removed from the file → «بانتظار الموارد البشرية» with the reason in the stage log and audit, HR notified and decides along the route; the old manager can no longer act', async () => {
+      const { hr, staff, me, mgr, deptMgr } = await peopleSetup();
+      const hrUser = await User.findOne({ email: 'hr.officer@eayni.local' }).lean();
+      const leave = await raiseLeave(me);
+      const perm = await api(me).post('/hr/requests', {
+        type: 'permission',
+        details: { date: '2027-02-10', startTime: '09:00', endTime: '10:00', reason: 'موعد تجريبي' },
+      });
+      expect(perm.body.state).toBe('awaiting_manager');
+      const adv = await raiseAdvance(me);
+      expect(await numbersIn(hr, 'queue')).toEqual([]);
+
+      const res = await changeManager(hr, staff._id, null);
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      for (const id of [leave.id, perm.body._id as string, adv.id])
+        await expectMovedToHr(hr, id, String(hrUser!._id), 'أُزيل المدير المباشر');
+      // HR's own queue and notification center [EP §15].
+      expect((await numbersIn(hr, 'queue')).sort()).toEqual(
+        [leave.number, perm.body.number, adv.number].sort(),
+      );
+      const notes = await inbox(hr);
+      for (const n of [leave.number, perm.body.number, adv.number])
+        expect(
+          notes.filter((x) => x.titleAr === 'طلب موظف بانتظار الموارد البشرية' && x.bodyAr?.includes(n)),
+        ).toHaveLength(1);
+
+      // The old manager can no longer act: the request left his inbox and his team's scope.
+      expect(await numbersIn(mgr, 'inbox')).toEqual([]);
+      expect((await act(mgr, leave.id, 'approve')).status).toBe(404);
+      expect((await act(mgr, leave.id, 'manager_approve')).status).toBe(404);
+      // A department manager who sees it by department scope may not decide it either (DECISIONS §4).
+      expect((await act(deptMgr, leave.id, 'approve')).status).toBe(403);
+      expect((await act(deptMgr, leave.id, 'manager_approve')).status).toBe(400); // the manager's stage is over
+      expect((await act(me, leave.id, 'approve')).status).toBe(403);
+
+      // HR decides along the type's route from the HR state (FLW-21): leave → HR final; a raw code of the other branch
+      // is refused; a rejection needs its reason; an advance goes on to the final approver with the same number.
+      expect((await act(hr, leave.id, 'hr_forward_final')).status).toBe(403);
+      const ok = await act(hr, leave.id, 'approve');
+      expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+      expect(ok.body).toMatchObject({ state: 'approved', pendingWith: null });
+      expect(
+        (await inbox(me)).filter((n) => n.type === 'request.decided' && n.bodyAr?.includes(leave.number)),
+      ).toHaveLength(1);
+      expect((await act(hr, perm.body._id, 'reject')).status).toBe(400);
+      const no = await act(hr, perm.body._id, 'reject', { reason: 'لا يناسب موعد العمل' });
+      expect(no.status).toBe(200);
+      expect(no.body.state).toBe('rejected');
+      expect((await act(hr, adv.id, 'hr_approve')).status).toBe(403);
+      const fwd = await act(hr, adv.id, 'approve');
+      expect(fwd.status, JSON.stringify(fwd.body)).toBe(200);
+      expect(fwd.body).toMatchObject({ state: 'awaiting_final', pendingWith: 'finance', number: adv.number });
+
+      // The whole story of the leave request, append-only.
+      expect((await trail(leave.id)).actions.map((a) => a.action)).toEqual([
+        'created',
+        'submit_to_manager',
+        'moved_to_hr',
+        'hr_approve',
+      ]);
+      // A new request of the same employee goes straight to HR (no manager on file).
+      const next = await api(me).post('/hr/requests', {
+        type: 'leave',
+        details: {
+          leaveType: 'annual',
+          startDate: '2027-03-07',
+          endDate: '2027-03-08',
+          reason: 'إجازة تجريبية',
+        },
+      });
+      expect(next.body).toMatchObject({ state: 'awaiting_hr', pendingWith: 'hr' });
+    });
+
+    it('manager replaced by an employee with no account, or with a disabled account → the same move to HR, the reason says why', async () => {
+      const { ops, hr, boss, staff, me, mgr } = await peopleSetup();
+      const hrUser = await User.findOne({ email: 'hr.officer@eayni.local' }).lean();
+      const noAccount = await api(hr).post(
+        '/hr/employees',
+        employeeBody({
+          firstNameAr: 'فهد',
+          workEmail: 'fahad@eayni.local',
+          identity: { type: 'national_id', number: '1000000103' },
+          departmentId: String(ops._id),
+          createAccount: false,
+        }),
+      );
+      expect(noAccount.status, JSON.stringify(noAccount.body)).toBe(201);
+      expect(noAccount.body.userId).toBeFalsy();
+      const first = await raiseLeave(me);
+      expect((await changeManager(hr, staff._id, noAccount.body._id)).status).toBe(200);
+      await expectMovedToHr(hr, first.id, String(hrUser!._id), 'ليس له حساب نشط');
+      expect(await numbersIn(hr, 'queue')).toEqual([first.number]);
+      expect((await act(mgr, first.id, 'approve')).status).toBe(404);
+      expect((await act(hr, first.id, 'approve')).body.state).toBe('approved');
+
+      // A manager whose account is disabled (for example after the end of service) can't decide either.
+      const disabled = await api(hr).post(
+        '/hr/employees',
+        employeeBody({
+          firstNameAr: 'ماجد',
+          workEmail: 'majed@eayni.local',
+          identity: { type: 'national_id', number: '1000000104' },
+          departmentId: String(ops._id),
+        }),
+      );
+      expect(disabled.status).toBe(201);
+      await User.updateOne(
+        { _id: disabled.body.userId },
+        { $set: { status: 'disabled', disabledAt: new Date() } },
+      );
+      expect((await changeManager(hr, staff._id, boss._id)).status).toBe(200); // back to a manager who can sign in
+      const second = await raiseLeave(me);
+      expect((await changeManager(hr, staff._id, disabled.body._id)).status).toBe(200);
+      await expectMovedToHr(hr, second.id, String(hrUser!._id), 'ليس له حساب نشط');
+      const rec = await HrRequestAction.find({ requestId: second.id }).lean();
+      expect(rec.at(-1)?.changes).toMatchObject({
+        cause: 'manager_without_account',
+        toManagerUserId: disabled.body.userId,
+      });
+      expect((await act(hr, second.id, 'approve')).body.state).toBe('approved');
+    });
+
+    it('manager replaced by one with an active account → the request moves to the new manager, who decides it (existing behaviour)', async () => {
+      const { ops, hr, staff, me, mgr } = await peopleSetup();
+      const newBoss = await api(hr).post(
+        '/hr/employees',
+        employeeBody({
+          firstNameAr: 'نايف',
+          workEmail: 'nayef@eayni.local',
+          identity: { type: 'national_id', number: '1000000105' },
+          departmentId: String(ops._id),
+        }),
+      );
+      expect(newBoss.status).toBe(201);
+      const newMgr = await activateAccount('nayef@eayni.local', newBoss.body.temporaryPassword);
+      const leave = await raiseLeave(me);
+      expect((await changeManager(hr, staff._id, newBoss.body._id)).status).toBe(200);
+      const rec = await api(hr).get(`/hr/requests/${leave.id}`);
+      expect(rec.body).toMatchObject({
+        state: 'awaiting_manager',
+        pendingWith: 'manager',
+        directManagerUserId: newBoss.body.userId,
+      });
+      const t = await trail(leave.id);
+      expect(t.stages.at(-1)).toMatchObject({
+        transition: 'reassigned_manager',
+        toState: 'awaiting_manager',
+      });
+      expect(t.actions.map((a) => a.action)).toEqual(['created', 'submit_to_manager', 'reassigned_manager']);
+      expect(await numbersIn(hr, 'queue')).toEqual([]);
+      expect(await numbersIn(newMgr, 'inbox')).toEqual([leave.number]);
+      expect((await act(mgr, leave.id, 'approve')).status).toBe(404);
+      const ok = await act(newMgr, leave.id, 'approve');
+      expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+      expect(ok.body.state).toBe('awaiting_hr');
+    });
   });
 });
 
