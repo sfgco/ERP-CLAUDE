@@ -47,10 +47,13 @@ export type IndicatorReader = AppraisalHrIndicators['reader'];
 export async function indicatorReaderOf(user: UserDoc, a: AppraisalDoc): Promise<IndicatorReader | null> {
   const employee = await Employee.findById(a.employeeId).select('userId directManagerId').lean();
   if (!employee) return null;
-  if (employee.userId && String(employee.userId) === String(user._id)) return ['approved', 'acknowledged'].includes(a.state) ? 'subject' : null;
+  if (employee.userId && String(employee.userId) === String(user._id))
+    return ['approved', 'acknowledged'].includes(a.state) ? 'subject' : null;
   if (user.roles.some((r) => HR_ROLE_CODES.includes(r.role))) return 'hr';
   if (employee.directManagerId) {
-    const manager = await Employee.findOne({ _id: employee.directManagerId, deletedAt: null }).select('userId').lean();
+    const manager = await Employee.findOne({ _id: employee.directManagerId, deletedAt: null })
+      .select('userId')
+      .lean();
     if (manager?.userId && String(manager.userId) === String(user._id)) return 'direct_manager';
   }
   return null;
@@ -58,35 +61,71 @@ export async function indicatorReaderOf(user: UserDoc, a: AppraisalDoc): Promise
 
 /** The reader may see the records of `resource` for that employee (the same scope the records' own screens apply). */
 async function canSee(user: UserDoc, resource: string, employeeId: unknown): Promise<boolean> {
-  const eff = await effectivePermission(user.roles as RoleAssignment[], user.departmentId ? String(user.departmentId) : undefined, resource, 'view', String(user._id));
+  const eff = await effectivePermission(
+    user.roles as RoleAssignment[],
+    user.departmentId ? String(user.departmentId) : undefined,
+    resource,
+    'view',
+    String(user._id),
+  );
   if (!eff) return false;
   if (eff.scope === 'all') return true;
-  return canAccessEmployee({ resource, action: 'view', scope: eff.scope, departmentIds: eff.departmentIds }, user, String(employeeId));
+  return canAccessEmployee(
+    { resource, action: 'view', scope: eff.scope, departmentIds: eff.departmentIds },
+    user,
+    String(employeeId),
+  );
 }
 
 const qs = (o: Record<string, string>) => new URLSearchParams(o).toString();
 
 /** The figures of one employee for one period, with the links the reader may open. */
-export async function appraisalHrIndicators(a: AppraisalDoc, period: { from: string; to: string }, user: UserDoc, reader: IndicatorReader, now = new Date()): Promise<AppraisalHrIndicators> {
+export async function appraisalHrIndicators(
+  a: AppraisalDoc,
+  period: { from: string; to: string },
+  user: UserDoc,
+  reader: IndicatorReader,
+  now = new Date(),
+): Promise<AppraisalHrIndicators> {
   const { from, to } = period;
   const employeeId = a.employeeId;
   const employee = await Employee.findById(employeeId).select('userId').lean();
   const subject = reader === 'subject';
-  const [seeAttendance, seeRequests, seeDiscipline, seeTraining] = await Promise.all(['hr.attendance', 'hr.requests', 'hr.discipline', 'hr.training'].map((r) => canSee(user, r, employeeId)));
+  const [seeAttendance, seeRequests, seeDiscipline, seeTraining] = await Promise.all(
+    ['hr.attendance', 'hr.requests', 'hr.discipline', 'hr.training'].map((r) => canSee(user, r, employeeId)),
+  );
 
   // ---- attendance [HR §3.4 رابعاً]: the computed days of the period
   const days = await AttendanceDay.find({ employeeId, day: { $gte: from, $lte: to } })
-    .select('day status scheduled workedMinutes lateMinutes overtimeMinutes overtimeApprovedMinutes earlyLeaveMinutes final expectedStart expectedEnd')
+    .select(
+      'day status scheduled workedMinutes lateMinutes overtimeMinutes overtimeApprovedMinutes earlyLeaveMinutes final expectedStart expectedEnd',
+    )
     .lean();
   const s = summarizeDays(days as never);
   // Required hours: the expected window of each scheduled working day, after approved permissions (computeDay sets it);
   // leave, remote work, weekends and holidays require none.
-  const requiredMinutes = days.reduce((sum, d) => (d.expectedStart && d.expectedEnd ? sum + Math.max(0, Math.round((d.expectedEnd.getTime() - d.expectedStart.getTime()) / 60_000)) : sum), 0);
-  const attendanceLink = (extra: Record<string, string> = {}) => (!seeAttendance ? null : subject ? '/me/profile/attendance' : `/hr/attendance?${qs({ employeeId: String(employeeId), from, to, ...extra })}`);
+  const requiredMinutes = days.reduce(
+    (sum, d) =>
+      d.expectedStart && d.expectedEnd
+        ? sum + Math.max(0, Math.round((d.expectedEnd.getTime() - d.expectedStart.getTime()) / 60_000))
+        : sum,
+    0,
+  );
+  const attendanceLink = (extra: Record<string, string> = {}) =>
+    !seeAttendance
+      ? null
+      : subject
+        ? '/me/profile/attendance'
+        : `/hr/attendance?${qs({ employeeId: String(employeeId), from, to, ...extra })}`;
 
   // ---- requests [HR §3.4 ثالثاً, §3.5]
   const requestLink = (r: { _id: unknown }) => (subject ? `/me/requests/${r._id}` : `/hr/requests/${r._id}`);
-  const corrections = await HrRequest.find({ employeeId, type: 'attendance_correction', deletedAt: null, 'details.day': { $gte: from, $lte: to } })
+  const corrections = await HrRequest.find({
+    employeeId,
+    type: 'attendance_correction',
+    deletedAt: null,
+    'details.day': { $gte: from, $lte: to },
+  })
     .select('number state')
     .sort({ createdAt: 1 })
     .lean();
@@ -104,7 +143,11 @@ export async function appraisalHrIndicators(a: AppraisalDoc, period: { from: str
   const leaveRows = leaves
     .map((r) => {
       const d = r.details as { startDate: Date; endDate: Date; leaveType: LeaveType };
-      return { r, leaveType: d.leaveType, days: leaveDaysInWindow(new Date(d.startDate), new Date(d.endDate), from, to) };
+      return {
+        r,
+        leaveType: d.leaveType,
+        days: leaveDaysInWindow(new Date(d.startDate), new Date(d.endDate), from, to),
+      };
     })
     .filter((x) => x.days > 0);
   const byLeaveType = new Map<string, number>();
@@ -116,11 +159,27 @@ export async function appraisalHrIndicators(a: AppraisalDoc, period: { from: str
   const userId = employee?.userId ? String(employee.userId) : null;
   let lateRequests: { _id: unknown; number: string; employeeId: unknown }[] = [];
   if (userId) {
-    const actedLate = await StageLog.distinct('recordId', { recordType: 'hr_request', overdue: true, actorUserId: userId, at: { $gte: dayStart(from), $lte: dayEnd(to) } });
+    const actedLate = await StageLog.distinct('recordId', {
+      recordType: 'hr_request',
+      overdue: true,
+      actorUserId: userId,
+      at: { $gte: dayStart(from), $lte: dayEnd(to) },
+    });
     const until = new Date(Math.min(now.getTime(), dayEnd(to).getTime()));
-    const stillWaiting = await HrRequest.find({ directManagerUserId: userId, pendingWith: 'manager', closedAt: null, deletedAt: null, dueAt: { $gte: dayStart(from), $lt: until } }).distinct('_id');
+    const stillWaiting = await HrRequest.find({
+      directManagerUserId: userId,
+      pendingWith: 'manager',
+      closedAt: null,
+      deletedAt: null,
+      dueAt: { $gte: dayStart(from), $lt: until },
+    }).distinct('_id');
     const ids = [...new Set([...actedLate.map(String), ...stillWaiting.map(String)])];
-    lateRequests = ids.length ? await HrRequest.find({ _id: { $in: ids }, deletedAt: null }).select('number employeeId').sort({ createdAt: 1 }).lean() : [];
+    lateRequests = ids.length
+      ? await HrRequest.find({ _id: { $in: ids }, deletedAt: null })
+          .select('number employeeId')
+          .sort({ createdAt: 1 })
+          .lean()
+      : [];
   }
   // A late request may be another employee's (his team's): its link opens only for a reader who may see that request.
   const seeRequestOf = new Map<string, boolean>();
@@ -128,21 +187,34 @@ export async function appraisalHrIndicators(a: AppraisalDoc, period: { from: str
   for (const r of lateRequests.slice(0, RECORDS_CAP)) {
     const key = String(r.employeeId);
     if (!seeRequestOf.has(key)) seeRequestOf.set(key, await canSee(user, 'hr.requests', r.employeeId));
-    if (seeRequestOf.get(key)) lateRecords.push({ id: String(r._id), label: r.number, link: `/hr/requests/${r._id}` });
+    if (seeRequestOf.get(key))
+      lateRecords.push({ id: String(r._id), label: r.number, link: `/hr/requests/${r._id}` });
   }
 
   // ---- warnings and penalties [HR §3.7 «تسجيل الإنذارات والإجراءات الإدارية»]: delivered, by violation date
-  const actions = await DisciplinaryAction.find({ employeeId, deletedAt: null, state: { $in: DELIVERED_ACTION_STATES }, violationDate: { $gte: from, $lte: to } })
+  const actions = await DisciplinaryAction.find({
+    employeeId,
+    deletedAt: null,
+    state: { $in: DELIVERED_ACTION_STATES },
+    violationDate: { $gte: from, $lte: to },
+  })
     .select('number kind kindLabelAr violationDate')
     .sort({ violationDate: 1 })
     .lean();
   const byKind = new Map<string, { labelAr: string; value: number }>();
-  for (const d of actions) byKind.set(d.kind, { labelAr: d.kindLabelAr, value: (byKind.get(d.kind)?.value ?? 0) + 1 });
+  for (const d of actions)
+    byKind.set(d.kind, { labelAr: d.kindLabelAr, value: (byKind.get(d.kind)?.value ?? 0) + 1 });
 
   // ---- completed trainings [HR §3.8]: participations completed, of courses that ended in the period
-  const participations = await TrainingParticipant.find({ employeeId, status: 'completed' }).select('trainingId').lean();
+  const participations = await TrainingParticipant.find({ employeeId, status: 'completed' })
+    .select('trainingId')
+    .lean();
   const trainings = participations.length
-    ? await Training.find({ _id: { $in: participations.map((p) => p.trainingId) }, deletedAt: null, endAt: { $gte: dayStart(from), $lte: dayEnd(to) } })
+    ? await Training.find({
+        _id: { $in: participations.map((p) => p.trainingId) },
+        deletedAt: null,
+        endAt: { $gte: dayStart(from), $lte: dayEnd(to) },
+      })
         .select('number title endAt')
         .sort({ endAt: 1 })
         .lean()
@@ -163,15 +235,29 @@ export async function appraisalHrIndicators(a: AppraisalDoc, period: { from: str
   };
   const indicators: AppraisalHrIndicator[] = [
     { key: 'lateDays', value: values.lateDays, unit: 'days', link: attendanceLink({ status: 'late' }) },
-    { key: 'lateMinutes', value: values.lateMinutes, unit: 'minutes', link: attendanceLink({ status: 'late' }) },
+    {
+      key: 'lateMinutes',
+      value: values.lateMinutes,
+      unit: 'minutes',
+      link: attendanceLink({ status: 'late' }),
+    },
     { key: 'absentDays', value: values.absentDays, unit: 'days', link: attendanceLink({ status: 'absent' }) },
-    { key: 'missingPunchDays', value: values.missingPunchDays, unit: 'days', link: attendanceLink({ missingPunch: '1' }) },
+    {
+      key: 'missingPunchDays',
+      value: values.missingPunchDays,
+      unit: 'days',
+      link: attendanceLink({ missingPunch: '1' }),
+    },
     {
       key: 'correctionRequests',
       value: values.correctionRequests,
       unit: 'requests',
       link: null,
-      records: seeRequests ? corrections.slice(0, RECORDS_CAP).map((r) => ({ id: String(r._id), label: r.number, link: requestLink(r) })) : undefined,
+      records: seeRequests
+        ? corrections
+            .slice(0, RECORDS_CAP)
+            .map((r) => ({ id: String(r._id), label: r.number, link: requestLink(r) }))
+        : undefined,
     },
     { key: 'workedMinutes', value: values.workedMinutes, unit: 'minutes', link: attendanceLink() },
     { key: 'requiredMinutes', value: values.requiredMinutes, unit: 'minutes', link: attendanceLink() },
@@ -181,22 +267,52 @@ export async function appraisalHrIndicators(a: AppraisalDoc, period: { from: str
       unit: 'actions',
       link: seeDiscipline && subject ? '/me/profile/warnings' : null,
       breakdown: [...byKind].map(([key, v]) => ({ key, labelAr: v.labelAr, value: v.value })),
-      records: seeDiscipline && !subject ? actions.slice(0, RECORDS_CAP).map((d) => ({ id: String(d._id), label: `${d.number} — ${d.kindLabelAr}`, link: `/hr/discipline/${d._id}` })) : undefined,
+      records:
+        seeDiscipline && !subject
+          ? actions
+              .slice(0, RECORDS_CAP)
+              .map((d) => ({
+                id: String(d._id),
+                label: `${d.number} — ${d.kindLabelAr}`,
+                link: `/hr/discipline/${d._id}`,
+              }))
+          : undefined,
     },
     {
       key: 'leaveDays',
       value: values.leaveDays,
       unit: 'days',
       link: null,
-      breakdown: [...byLeaveType].map(([key, value]) => ({ key, labelAr: LEAVE_TYPE_AR[key as LeaveType] ?? key, value })),
-      records: seeRequests ? leaveRows.slice(0, RECORDS_CAP).map((x) => ({ id: String(x.r._id), label: `${x.r.number} — ${LEAVE_TYPE_AR[x.leaveType] ?? x.leaveType}`, link: requestLink(x.r) })) : undefined,
+      breakdown: [...byLeaveType].map(([key, value]) => ({
+        key,
+        labelAr: LEAVE_TYPE_AR[key as LeaveType] ?? key,
+        value,
+      })),
+      records: seeRequests
+        ? leaveRows
+            .slice(0, RECORDS_CAP)
+            .map((x) => ({
+              id: String(x.r._id),
+              label: `${x.r.number} — ${LEAVE_TYPE_AR[x.leaveType] ?? x.leaveType}`,
+              link: requestLink(x.r),
+            }))
+        : undefined,
     },
     {
       key: 'trainingsCompleted',
       value: values.trainingsCompleted,
       unit: 'trainings',
       link: seeTraining && subject ? '/me/profile/performance' : null,
-      records: seeTraining && !subject ? trainings.slice(0, RECORDS_CAP).map((t) => ({ id: String(t._id), label: `${t.number} — ${t.title}`, link: `/hr/training/${t._id}` })) : undefined,
+      records:
+        seeTraining && !subject
+          ? trainings
+              .slice(0, RECORDS_CAP)
+              .map((t) => ({
+                id: String(t._id),
+                label: `${t.number} — ${t.title}`,
+                link: `/hr/training/${t._id}`,
+              }))
+          : undefined,
     },
     { key: 'lateRequests', value: values.lateRequests, unit: 'requests', link: null, records: lateRecords },
   ];

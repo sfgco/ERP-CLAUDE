@@ -39,8 +39,14 @@ async function setup() {
   await makeUser('hr@eayni.local', [{ role: 'employee' }, { role: 'hr_manager' }]);
   await makeUser('hro@eayni.local', [{ role: 'employee' }, { role: 'hr_officer' }]);
   await makeUser('admin@eayni.local', [{ role: 'employee' }, { role: 'system_admin' }]);
-  await makeUser('dm@eayni.local', [{ role: 'employee' }, { role: 'department_manager', departmentId: String(ops._id) }], { departmentId: ops._id });
-  const [hr, hro, admin, dm] = await Promise.all(['hr', 'hro', 'admin', 'dm'].map((u) => loginAs(`${u}@eayni.local`)));
+  await makeUser(
+    'dm@eayni.local',
+    [{ role: 'employee' }, { role: 'department_manager', departmentId: String(ops._id) }],
+    { departmentId: ops._id },
+  );
+  const [hr, hro, admin, dm] = await Promise.all(
+    ['hr', 'hro', 'admin', 'dm'].map((u) => loginAs(`${u}@eayni.local`)),
+  );
   let n = 0;
   const mk = async (email: string, first: string, directManagerId?: string) => {
     const r = await api(hr).post('/hr/employees', {
@@ -49,14 +55,22 @@ async function setup() {
       gender: 'male',
       nationality: 'سعودي',
       workEmail: email,
-      identity: { type: 'national_id', number: `10${String(71000000 + ++n).padStart(8, '0')}`, expiryDate: new Date(Date.now() + 400 * DAY) },
+      identity: {
+        type: 'national_id',
+        number: `10${String(71000000 + ++n).padStart(8, '0')}`,
+        expiryDate: new Date(Date.now() + 400 * DAY),
+      },
       hireDate: '2024-01-10',
       departmentId: String(ops._id),
       directManagerId,
       basicSalaryHalalas: 500_000,
     });
     expect(r.status, JSON.stringify(r.body)).toBe(201);
-    return { employeeId: r.body._id as string, userId: r.body.userId as string, token: await activateAccount(email, r.body.temporaryPassword) };
+    return {
+      employeeId: r.body._id as string,
+      userId: r.body.userId as string,
+      token: await activateAccount(email, r.body.temporaryPassword),
+    };
   };
   const mgr = await mk('mgr@eayni.local', 'مدير');
   const a = await mk('a@eayni.local', 'موظف', mgr.employeeId);
@@ -67,7 +81,15 @@ async function setup() {
 
   const tpl = await api(hr).post('/hr/performance/templates', DEFAULT_APPRAISAL_TEMPLATE);
   expect(tpl.status).toBe(201);
-  const cycle = await api(hr).post('/hr/performance/cycles', { year: 2026, kind: 'semi_annual_1', from: FROM, to: TO, opensAt: today(), dueAt: addDays(today(), 30), templateId: tpl.body._id });
+  const cycle = await api(hr).post('/hr/performance/cycles', {
+    year: 2026,
+    kind: 'semi_annual_1',
+    from: FROM,
+    to: TO,
+    opensAt: today(),
+    dueAt: addDays(today(), 30),
+    templateId: tpl.body._id,
+  });
   expect(cycle.status, JSON.stringify(cycle.body)).toBe(201);
   expect((await api(hr).post(`/hr/performance/cycles/${cycle.body._id}/open`)).status).toBe(200);
   const appraisal = await Appraisal.findOne({ employeeId: a.employeeId }).lean();
@@ -79,7 +101,15 @@ async function setup() {
 async function seed(s: Awaited<ReturnType<typeof setup>>) {
   const { a, report, mgr } = s;
   const day = (d: string, status: string, extra: Record<string, unknown> = {}) =>
-    AttendanceDay.create({ employeeId: a.employeeId, day: d, status, scheduled: true, final: true, computedAt: new Date(), ...extra });
+    AttendanceDay.create({
+      employeeId: a.employeeId,
+      day: d,
+      status,
+      scheduled: true,
+      final: true,
+      computedAt: new Date(),
+      ...extra,
+    });
   const window = (d: string) => ({ expectedStart: at(d, '08:00'), expectedEnd: at(d, '16:00') });
   await day('2026-02-28', 'late', { ...window('2026-02-28'), lateMinutes: 30, workedMinutes: 450 }); // before the period
   await day('2026-03-01', 'late', { ...window('2026-03-01'), lateMinutes: 15, workedMinutes: 465 }); // first day
@@ -93,35 +123,143 @@ async function seed(s: Awaited<ReturnType<typeof setup>>) {
   await day('2026-04-01', 'absent', { ...window('2026-04-01') }); // after the period
 
   let seq = 0;
-  const req = (employeeId: string, requesterUserId: string, type: string, details: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
-    HrRequest.create({ number: `HRQ-2026-${String(++seq).padStart(5, '0')}`, type, employeeId, requesterUserId, details, state: 'approved', stateEnteredAt: new Date(), ...extra });
+  const req = (
+    employeeId: string,
+    requesterUserId: string,
+    type: string,
+    details: Record<string, unknown>,
+    extra: Record<string, unknown> = {},
+  ) =>
+    HrRequest.create({
+      number: `HRQ-2026-${String(++seq).padStart(5, '0')}`,
+      type,
+      employeeId,
+      requesterUserId,
+      details,
+      state: 'approved',
+      stateEnteredAt: new Date(),
+      ...extra,
+    });
   const utc = (d: string) => new Date(`${d}T00:00:00Z`); // details dates are UTC midnights of Riyadh days
   // Correction requests by the corrected day: two inside, one after.
-  await req(a.employeeId, a.userId, 'attendance_correction', { day: '2026-03-04', kind: 'missing_out', requestedTime: '16:00', reason: 'نسيت' }, { state: 'awaiting_manager' });
-  await req(a.employeeId, a.userId, 'attendance_correction', { day: '2026-03-31', kind: 'missing_in', requestedTime: '08:00', reason: 'نسيت' });
-  await req(a.employeeId, a.userId, 'attendance_correction', { day: '2026-04-02', kind: 'missing_in', requestedTime: '08:00', reason: 'نسيت' });
+  await req(
+    a.employeeId,
+    a.userId,
+    'attendance_correction',
+    { day: '2026-03-04', kind: 'missing_out', requestedTime: '16:00', reason: 'نسيت' },
+    { state: 'awaiting_manager' },
+  );
+  await req(a.employeeId, a.userId, 'attendance_correction', {
+    day: '2026-03-31',
+    kind: 'missing_in',
+    requestedTime: '08:00',
+    reason: 'نسيت',
+  });
+  await req(a.employeeId, a.userId, 'attendance_correction', {
+    day: '2026-04-02',
+    kind: 'missing_in',
+    requestedTime: '08:00',
+    reason: 'نسيت',
+  });
   // Leaves: annual 2 days inside; sick across the end (2 of 5 days inside); an approved-then-closed exam day; a
   // rejected one and one before the period are not counted.
-  await req(a.employeeId, a.userId, 'leave', { leaveType: 'annual', startDate: utc('2026-03-06'), endDate: utc('2026-03-07') });
-  await req(a.employeeId, a.userId, 'leave', { leaveType: 'sick', startDate: utc('2026-03-30'), endDate: utc('2026-04-03') });
-  await req(a.employeeId, a.userId, 'leave', { leaveType: 'exam', startDate: utc('2026-03-10'), endDate: utc('2026-03-10') }, { state: 'closed', decision: { outcome: 'approved', at: new Date() } });
-  await req(a.employeeId, a.userId, 'leave', { leaveType: 'annual', startDate: utc('2026-03-15'), endDate: utc('2026-03-16') }, { state: 'rejected' });
-  await req(a.employeeId, a.userId, 'leave', { leaveType: 'annual', startDate: utc('2026-02-20'), endDate: utc('2026-02-25') });
+  await req(a.employeeId, a.userId, 'leave', {
+    leaveType: 'annual',
+    startDate: utc('2026-03-06'),
+    endDate: utc('2026-03-07'),
+  });
+  await req(a.employeeId, a.userId, 'leave', {
+    leaveType: 'sick',
+    startDate: utc('2026-03-30'),
+    endDate: utc('2026-04-03'),
+  });
+  await req(
+    a.employeeId,
+    a.userId,
+    'leave',
+    { leaveType: 'exam', startDate: utc('2026-03-10'), endDate: utc('2026-03-10') },
+    { state: 'closed', decision: { outcome: 'approved', at: new Date() } },
+  );
+  await req(
+    a.employeeId,
+    a.userId,
+    'leave',
+    { leaveType: 'annual', startDate: utc('2026-03-15'), endDate: utc('2026-03-16') },
+    { state: 'rejected' },
+  );
+  await req(a.employeeId, a.userId, 'leave', {
+    leaveType: 'annual',
+    startDate: utc('2026-02-20'),
+    endDate: utc('2026-02-25'),
+  });
 
   // Late requests: a stage `a` left after its time inside the period (Riyadh 2026-03-01 00:30 = 2026-02-28 21:30 UTC),
   // one on time, one late but after the period; and a request of his report still waiting on him past its time.
   const r1 = await req(report.employeeId, report.userId, 'permission', { date: utc('2026-03-02') });
   const r2 = await req(report.employeeId, report.userId, 'permission', { date: utc('2026-03-03') });
   const r3 = await req(report.employeeId, report.userId, 'permission', { date: utc('2026-04-01') });
-  await StageLog.create({ recordType: 'hr_request', recordId: String(r1._id), fromState: 'awaiting_manager', toState: 'awaiting_hr', transition: 'manager_approve', actorUserId: a.userId, at: new Date('2026-02-28T21:30:00Z'), overdue: true });
-  await StageLog.create({ recordType: 'hr_request', recordId: String(r2._id), fromState: 'awaiting_manager', toState: 'awaiting_hr', transition: 'manager_approve', actorUserId: a.userId, at: at('2026-03-05', '10:00'), overdue: false });
-  await StageLog.create({ recordType: 'hr_request', recordId: String(r3._id), fromState: 'awaiting_manager', toState: 'awaiting_hr', transition: 'manager_approve', actorUserId: a.userId, at: new Date('2026-03-31T21:30:00Z'), overdue: true }); // 2026-04-01 00:30 Riyadh
-  await req(report.employeeId, report.userId, 'permission', { date: utc('2026-03-20') }, { state: 'awaiting_manager', pendingWith: 'manager', directManagerUserId: a.userId, dueAt: at('2026-03-22', '12:00') });
+  await StageLog.create({
+    recordType: 'hr_request',
+    recordId: String(r1._id),
+    fromState: 'awaiting_manager',
+    toState: 'awaiting_hr',
+    transition: 'manager_approve',
+    actorUserId: a.userId,
+    at: new Date('2026-02-28T21:30:00Z'),
+    overdue: true,
+  });
+  await StageLog.create({
+    recordType: 'hr_request',
+    recordId: String(r2._id),
+    fromState: 'awaiting_manager',
+    toState: 'awaiting_hr',
+    transition: 'manager_approve',
+    actorUserId: a.userId,
+    at: at('2026-03-05', '10:00'),
+    overdue: false,
+  });
+  await StageLog.create({
+    recordType: 'hr_request',
+    recordId: String(r3._id),
+    fromState: 'awaiting_manager',
+    toState: 'awaiting_hr',
+    transition: 'manager_approve',
+    actorUserId: a.userId,
+    at: new Date('2026-03-31T21:30:00Z'),
+    overdue: true,
+  }); // 2026-04-01 00:30 Riyadh
+  await req(
+    report.employeeId,
+    report.userId,
+    'permission',
+    { date: utc('2026-03-20') },
+    {
+      state: 'awaiting_manager',
+      pendingWith: 'manager',
+      directManagerUserId: a.userId,
+      dueAt: at('2026-03-22', '12:00'),
+    },
+  );
 
   // Warnings and penalties by violation date, delivered and after only.
   let dn = 0;
-  const action = (violationDate: string, state: string, kind = 'written_warning', kindLabelAr = 'إنذار كتابي') =>
-    DisciplinaryAction.create({ number: `DSC-2026-${String(++dn).padStart(5, '0')}`, employeeId: a.employeeId, kind, kindLabelAr, violationDate, description: 'تأخر متكرر', issuedBy: mgr.userId, state, stateEnteredAt: new Date() });
+  const action = (
+    violationDate: string,
+    state: string,
+    kind = 'written_warning',
+    kindLabelAr = 'إنذار كتابي',
+  ) =>
+    DisciplinaryAction.create({
+      number: `DSC-2026-${String(++dn).padStart(5, '0')}`,
+      employeeId: a.employeeId,
+      kind,
+      kindLabelAr,
+      violationDate,
+      description: 'تأخر متكرر',
+      issuedBy: mgr.userId,
+      state,
+      stateEnteredAt: new Date(),
+    });
   await action('2026-03-03', 'delivered');
   await action('2026-03-20', 'upheld', 'deduction', 'حسم من الأجر');
   await action('2026-03-21', 'draft'); // not delivered
@@ -130,7 +268,13 @@ async function seed(s: Awaited<ReturnType<typeof setup>>) {
   // Completed trainings by the course's end, on Riyadh days: 2026-03-01 00:30 Riyadh is in, 2026-04-01 01:00 is out.
   let tn = 0;
   const course = async (endAt: Date, status = 'completed') => {
-    const t = await Training.create({ number: `TRN-2026-${String(++tn).padStart(5, '0')}`, title: `دورة ${tn}`, startAt: new Date(endAt.getTime() - DAY), endAt, state: 'completed' });
+    const t = await Training.create({
+      number: `TRN-2026-${String(++tn).padStart(5, '0')}`,
+      title: `دورة ${tn}`,
+      startAt: new Date(endAt.getTime() - DAY),
+      endAt,
+      state: 'completed',
+    });
     await TrainingParticipant.create({ trainingId: t._id, employeeId: a.employeeId, status });
   };
   await course(new Date('2026-02-28T21:30:00Z'));
@@ -161,28 +305,54 @@ describe('DECISIONS §52 ي — HR indicators on the appraisal [HR §3.7, §3.4]
     expect(fig(b, 'requiredMinutes').value).toBe(6 * 480);
     expect(fig(b, 'correctionRequests').value).toBe(2);
     expect(fig(b, 'leaveDays').value).toBe(2 + 2 + 1);
-    expect(Object.fromEntries(fig(b, 'leaveDays').breakdown!.map((x) => [x.key, x.value]))).toEqual({ annual: 2, sick: 2, exam: 1 });
+    expect(Object.fromEntries(fig(b, 'leaveDays').breakdown!.map((x) => [x.key, x.value]))).toEqual({
+      annual: 2,
+      sick: 2,
+      exam: 1,
+    });
     expect(fig(b, 'disciplinaryActions').value).toBe(2);
-    expect(fig(b, 'disciplinaryActions').breakdown!.map((x) => x.labelAr).sort()).toEqual(['إنذار كتابي', 'حسم من الأجر'].sort());
+    expect(
+      fig(b, 'disciplinaryActions')
+        .breakdown!.map((x) => x.labelAr)
+        .sort(),
+    ).toEqual(['إنذار كتابي', 'حسم من الأجر'].sort());
     expect(fig(b, 'trainingsCompleted').value).toBe(2);
     expect(fig(b, 'lateRequests').value).toBe(2);
     // Links: route + filter for attendance, each record for the rest — HR may open them all.
-    expect(fig(b, 'lateDays').link).toBe(`/hr/attendance?employeeId=${s.a.employeeId}&from=${FROM}&to=${TO}&status=late`);
+    expect(fig(b, 'lateDays').link).toBe(
+      `/hr/attendance?employeeId=${s.a.employeeId}&from=${FROM}&to=${TO}&status=late`,
+    );
     expect(fig(b, 'missingPunchDays').link).toContain('missingPunch=1');
-    expect(fig(b, 'correctionRequests').records!.every((r) => r.link?.startsWith('/hr/requests/'))).toBe(true);
-    expect(fig(b, 'disciplinaryActions').records!.every((r) => r.link?.startsWith('/hr/discipline/'))).toBe(true);
-    expect(fig(b, 'trainingsCompleted').records!.every((r) => r.link?.startsWith('/hr/training/'))).toBe(true);
+    expect(fig(b, 'correctionRequests').records!.every((r) => r.link?.startsWith('/hr/requests/'))).toBe(
+      true,
+    );
+    expect(fig(b, 'disciplinaryActions').records!.every((r) => r.link?.startsWith('/hr/discipline/'))).toBe(
+      true,
+    );
+    expect(fig(b, 'trainingsCompleted').records!.every((r) => r.link?.startsWith('/hr/training/'))).toBe(
+      true,
+    );
     expect(fig(b, 'lateRequests').records!.map((r) => r.id)).toContain(String(r1._id));
     // The owner's weights are empty: figures, no score.
     expect(b.weights).toEqual({});
     expect(b.score).toBeNull();
     expect(b.provisional).toBe(true);
     // The link's window opens: one employee's attendance list may span the whole period (and a year).
-    const days = await api(s.hr).get(`/hr/attendance/days?employeeId=${s.a.employeeId}&from=2026-01-01&to=2026-12-31&status=late`);
+    const days = await api(s.hr).get(
+      `/hr/attendance/days?employeeId=${s.a.employeeId}&from=2026-01-01&to=2026-12-31&status=late`,
+    );
     expect(days.status, JSON.stringify(days.body)).toBe(200);
     expect((await api(s.hr).get('/hr/attendance/days?from=2026-01-01&to=2026-12-31')).status).toBe(400);
     // Reading another employee's attendance and actions is audited as sensitive.
-    expect(await AuditLog.countDocuments({ action: 'view', resource: 'hr.appraisals', resourceId: s.appraisalId, sensitive: true, 'meta.section': 'hr_indicators' })).toBe(1);
+    expect(
+      await AuditLog.countDocuments({
+        action: 'view',
+        resource: 'hr.appraisals',
+        resourceId: s.appraisalId,
+        sensitive: true,
+        'meta.section': 'hr_indicators',
+      }),
+    ).toBe(1);
   });
 
   it('HR officer reads the section', async () => {
@@ -191,7 +361,9 @@ describe('DECISIONS §52 ي — HR indicators on the appraisal [HR §3.7, §3.4]
     const res = await api(s.hro).get(path(s.appraisalId));
     expect(res.status).toBe(200);
     expect(res.body.reader).toBe('hr');
-    expect((await api(s.hro).get(`/hr/performance/appraisals/${s.appraisalId}`)).body.canReadHrIndicators).toBe(true);
+    expect(
+      (await api(s.hro).get(`/hr/performance/appraisals/${s.appraisalId}`)).body.canReadHrIndicators,
+    ).toBe(true);
   });
 
   it('the direct manager by the org chart reads it, and opens only the records he may see', async () => {
@@ -207,22 +379,36 @@ describe('DECISIONS §52 ي — HR indicators on the appraisal [HR §3.7, §3.4]
     // The late requests are his report's report's: the count shows, the records do not open for him.
     expect(fig(b, 'lateRequests').value).toBe(2);
     expect(fig(b, 'lateRequests').records).toEqual([]);
-    expect(await AuditLog.countDocuments({ resource: 'hr.appraisals', resourceId: s.appraisalId, 'meta.section': 'hr_indicators', 'meta.reader': 'direct_manager' })).toBe(1);
+    expect(
+      await AuditLog.countDocuments({
+        resource: 'hr.appraisals',
+        resourceId: s.appraisalId,
+        'meta.section': 'hr_indicators',
+        'meta.reader': 'direct_manager',
+      }),
+    ).toBe(1);
   });
 
   it('the employee reads it only once his appraisal is approved, with his own pages as links, unaudited', async () => {
     const s = await setup();
     await seed(s);
     expect((await api(s.a.token).get(path(s.appraisalId))).status).toBe(404);
-    await Appraisal.updateOne({ _id: s.appraisalId }, { $set: { state: 'approved', approvedAt: new Date() } });
+    await Appraisal.updateOne(
+      { _id: s.appraisalId },
+      { $set: { state: 'approved', approvedAt: new Date() } },
+    );
     const res = await api(s.a.token).get(path(s.appraisalId));
     expect(res.status).toBe(200);
     const b = res.body as AppraisalHrIndicators;
     expect(b.reader).toBe('subject');
     expect(fig(b, 'lateDays').link).toBe('/me/profile/attendance');
     expect(fig(b, 'disciplinaryActions').link).toBe('/me/profile/warnings');
-    expect(fig(b, 'correctionRequests').records!.every((r) => r.link?.startsWith('/me/requests/'))).toBe(true);
-    expect(await AuditLog.countDocuments({ resourceId: s.appraisalId, 'meta.section': 'hr_indicators' })).toBe(0);
+    expect(fig(b, 'correctionRequests').records!.every((r) => r.link?.startsWith('/me/requests/'))).toBe(
+      true,
+    );
+    expect(
+      await AuditLog.countDocuments({ resourceId: s.appraisalId, 'meta.section': 'hr_indicators' }),
+    ).toBe(0);
   });
 
   it('another manager (direct manager of someone else) is refused', async () => {
@@ -233,7 +419,9 @@ describe('DECISIONS §52 ي — HR indicators on the appraisal [HR §3.7, §3.4]
   it('the department manager who is not the direct manager is refused (never a role)', async () => {
     const s = await setup();
     expect((await api(s.dm).get(`/hr/performance/appraisals/${s.appraisalId}`)).status).toBe(200); // he sees the appraisal…
-    expect((await api(s.dm).get(`/hr/performance/appraisals/${s.appraisalId}`)).body.canReadHrIndicators).toBe(false);
+    expect(
+      (await api(s.dm).get(`/hr/performance/appraisals/${s.appraisalId}`)).body.canReadHrIndicators,
+    ).toBe(false);
     expect((await api(s.dm).get(path(s.appraisalId))).status).toBe(404); // …not the HR indicators
   });
 
@@ -250,19 +438,37 @@ describe('DECISIONS §52 ي — HR indicators on the appraisal [HR §3.7, §3.4]
   it('computes the score once the owner sets weights (provisional formula)', async () => {
     const s = await setup();
     await seed(s);
-    await setSetting('hr.appraisal.hrWeights', { lateDays: 100, absentDays: 500, hoursShortfall: 10, trainingsCompleted: 200 }, SYSTEM_ACTOR);
+    await setSetting(
+      'hr.appraisal.hrWeights',
+      { lateDays: 100, absentDays: 500, hoursShortfall: 10, trainingsCompleted: 200 },
+      SYSTEM_ACTOR,
+    );
     const b = (await api(s.hr).get(path(s.appraisalId))).body as AppraisalHrIndicators;
     // 10 000 − 2×100 − 1×500 − ((2880 − 1885) ÷ 60)×10 + 2×200
     const shortfall = Math.round(((2880 - 1885) / 60) * 10);
     expect(b.score!.scoreBp).toBe(10_000 - 200 - 500 - shortfall + 400);
     expect(b.score!.lines.find((l) => l.key === 'trainingsCompleted')!.pointsBp).toBe(400);
     // Never below 0 or above 100 %.
-    const values = { lateDays: 0, lateMinutes: 0, absentDays: 50, missingPunchDays: 0, correctionRequests: 0, workedMinutes: 0, requiredMinutes: 0, disciplinaryActions: 0, leaveDays: 0, trainingsCompleted: 9, lateRequests: 0 };
+    const values = {
+      lateDays: 0,
+      lateMinutes: 0,
+      absentDays: 50,
+      missingPunchDays: 0,
+      correctionRequests: 0,
+      workedMinutes: 0,
+      requiredMinutes: 0,
+      disciplinaryActions: 0,
+      leaveDays: 0,
+      trainingsCompleted: 9,
+      lateRequests: 0,
+    };
     expect(appraisalHrScore({ absentDays: 500 }, values)!.scoreBp).toBe(0);
     expect(appraisalHrScore({ trainingsCompleted: 500 }, values)!.scoreBp).toBe(10_000);
     expect(appraisalHrScore({}, values)).toBeNull();
     // The setting refuses an unknown key or a negative weight.
-    await expect(setSetting('hr.appraisal.hrWeights', { leaveDays: 10 } as never, SYSTEM_ACTOR)).rejects.toThrow();
+    await expect(
+      setSetting('hr.appraisal.hrWeights', { leaveDays: 10 } as never, SYSTEM_ACTOR),
+    ).rejects.toThrow();
     await expect(setSetting('hr.appraisal.hrWeights', { lateDays: -1 }, SYSTEM_ACTOR)).rejects.toThrow();
   });
 
@@ -280,7 +486,10 @@ describe('DECISIONS §52 ي — HR indicators on the appraisal [HR §3.7, §3.4]
     const doc = (await Appraisal.findById(s.appraisalId).lean()) as Record<string, unknown>;
     expect(Object.keys(doc).some((k) => /indicator|hrScore|lateDays/i.test(k))).toBe(false);
     // Changing HR's records changes the figure at the next view: read, never copied.
-    await AttendanceDay.updateOne({ employeeId: s.a.employeeId, day: '2026-03-05' }, { $set: { status: 'late', lateMinutes: 5 } });
+    await AttendanceDay.updateOne(
+      { employeeId: s.a.employeeId, day: '2026-03-05' },
+      { $set: { status: 'late', lateMinutes: 5 } },
+    );
     expect(fig((await api(s.mgr.token).get(path(s.appraisalId))).body, 'lateDays').value).toBe(3);
   });
 });
