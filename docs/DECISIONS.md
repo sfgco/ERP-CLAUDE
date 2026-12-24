@@ -3194,7 +3194,7 @@ The rulings below are the builder's on what the owner's request and the specs le
   | ملصقات QR للحاويات | التشغيل | `/ops/containers/labels` | كان موجوداً |
   | تقارير التشغيل ونموذج الأوزان | التشغيل | `/ops/reports`، `/ops/weights` | كان موجوداً |
   | التقرير الشهري للتشغيل — العرض الحي والتقرير الصادر | التشغيل | `/ops/monthly-report`، `?issued=…` | أُضيف في infra-notes-pdf (بعد دمج `infra-qa-owner-ops`؛ نفس كتل ملف Excel) |
-  | تقرير الزيارة ومحضر الاستلام (السكراب) | التشغيل | `/ops/visits/:id` | ينتظر `sales-notes-photos` (يغيّر `visits.service.ts` — صور النتيجة، البند و) |
+  | تقرير الزيارة ومحضر الاستلام (السكراب) | التشغيل | `/ops/visits/:id` | قيد البناء على `ops-notes-pdf` (`sales-notes-photos` دُمج) |
   | شهادة الجهة للمبادرة | التنمية المستدامة | `/sustainability/certificates` | كان موجوداً (ملف HTML محفوظ) |
   | التقرير السنوي للاستدامة | التنمية المستدامة | `/sustainability/annual-report` › «طباعة» | كان موجوداً |
   | التقرير الشهري — النسخة المصدرة | التنمية المستدامة | `/sustainability/monthly-report?issued=…` | أُضيف في infra-notes-pdf (كان Excel فقط؛ «طباعة النسخة» للسنوي وحده) |
