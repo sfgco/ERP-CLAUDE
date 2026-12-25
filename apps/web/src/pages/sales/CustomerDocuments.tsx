@@ -156,7 +156,7 @@ export function CustomerDocumentsTab({ customerId }: { customerId: string }) {
   return (
     <div className="grid gap-3 lg:grid-cols-2">
       <div className="lg:col-span-2">
-        <CustomerCodesCard codes={d.codes ?? null} pending={d.codesPending ?? null} />
+        <CustomerCodesCard customerId={customerId} codes={d.codes ?? null} pending={d.codesPending ?? null} />
       </div>
       {section(t('sales.customers.docs.contracts'), d.contracts, (rows) =>
         rows.map((c) => (

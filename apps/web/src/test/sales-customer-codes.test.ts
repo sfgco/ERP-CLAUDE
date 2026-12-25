@@ -9,6 +9,7 @@ import { CUSTOMER_CODE_KINDS } from '@eayni/shared';
 import '../i18n';
 import ar from '../locales/ar/common.json';
 import { PreferencesProvider } from '@/lib/preferences';
+import { ToastProvider } from '@/shared/ui/Toast';
 import {
   CustomerCodesCard,
   codeNote,
@@ -70,7 +71,9 @@ describe('§52 ح — «مستندات العميل»', () => {
 
   it('sits at the top of «العقود والمستندات», each row opening its page, the code left to right', () => {
     const page = read('pages/sales/CustomerDocuments.tsx');
-    expect(page).toContain('<CustomerCodesCard codes={d.codes ?? null} pending={d.codesPending ?? null} />');
+    expect(page.replace(/\s+/g, ' ')).toContain(
+      '<CustomerCodesCard customerId={customerId} codes={d.codes ?? null} pending={d.codesPending ?? null} />',
+    );
     const card = read('pages/sales/CustomerCodes.tsx');
     expect(card).toContain('<Link to={c.link}');
     expect(card).toContain('<Link to={p.link}');
@@ -86,7 +89,11 @@ describe('§52 ح — «مستندات العميل»', () => {
 function render(el: ReactElement): string {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false } } });
   return renderToStaticMarkup(
-    h(QueryClientProvider, { client: qc }, h(PreferencesProvider, null, h(MemoryRouter, null, el))),
+    h(
+      QueryClientProvider,
+      { client: qc },
+      h(PreferencesProvider, null, h(ToastProvider, null, h(MemoryRouter, null, el))),
+    ),
   );
 }
 const code = (o: Partial<CustomerCode>): CustomerCode => ({
@@ -122,6 +129,7 @@ describe('§52 ح — the card as the reader sees it', () => {
   it('each code with its kind, classification, state and internal reference, opening its page', () => {
     const html = render(
       h(CustomerCodesCard, {
+        customerId: 'cu1',
         codes: [
           code({ state: 'superseded', stateAr: 'مستبدل بإصدار معدّل', amendedBy: 'QTN-GEN-2026-002' }),
           code({
@@ -161,7 +169,7 @@ describe('§52 ح — the card as the reader sees it', () => {
   });
 
   it('a document before its approval shows its state and «يصدر الرمز عند الاعتماد», and no code', () => {
-    const html = render(h(CustomerCodesCard, { codes: [], pending: [pending] }));
+    const html = render(h(CustomerCodesCard, { customerId: 'cu1', codes: [], pending: [pending] }));
     expect(html).toContain(docs.codeAwaiting as string);
     expect(html).toContain('بانتظار الاعتماد');
     expect(html).toContain('QUO-2026-00009');
@@ -170,7 +178,11 @@ describe('§52 ح — the card as the reader sees it', () => {
   });
 
   it('says so when there is nothing yet, and when the reader may see none of the lists', () => {
-    expect(render(h(CustomerCodesCard, { codes: [], pending: [] }))).toContain(docs.codesEmpty as string);
-    expect(render(h(CustomerCodesCard, { codes: null, pending: null }))).toContain(docs.noAccess as string);
+    expect(render(h(CustomerCodesCard, { customerId: 'cu1', codes: [], pending: [] }))).toContain(
+      docs.codesEmpty as string,
+    );
+    expect(render(h(CustomerCodesCard, { customerId: 'cu1', codes: null, pending: null }))).toContain(
+      docs.noAccess as string,
+    );
   });
 });

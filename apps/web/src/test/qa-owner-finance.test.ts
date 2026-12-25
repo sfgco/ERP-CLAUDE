@@ -229,3 +229,20 @@ describe('QA owner FLW-3 — the closed approval-only file on Finance’s screen
     expect(html).not.toContain('لانتهاء مصدره');
   });
 });
+
+describe('«ورقة مراجعة المالية» — «تنزيل PDF» on the file page [FIN §5, §11; DECISIONS §52 ط]', () => {
+  it('the file page offers the review sheet beside its header actions, labelled from the translation file', () => {
+    const html = render(
+      `/finance/review/sales_request/${ID}`,
+      '/finance/review/:sourceType/:id',
+      h(FinReviewPage),
+      [[['finance', 'case', 'sales_request', ID], caseFile]],
+    );
+    expect(html).toContain(ar.pdfDoc.download);
+    expect(html).toContain(`title="${ar.pdfDoc.hint}"`);
+    // Beside «استقبال ومراجعة الفواتير» and «فتح السجل الأصلي», in the header's wrapping row (no overflow at 375px).
+    const header = html.slice(0, html.indexOf(ar.fin.review.openSource));
+    expect(header).toContain(ar.pdfDoc.download);
+    expect(header).toContain('flex flex-wrap gap-2');
+  });
+});
