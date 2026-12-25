@@ -97,7 +97,13 @@ async function requestsOf(transfers: Awaited<ReturnType<typeof opsTransfersOf>>,
 // ------------------------------------------------------------------------------------------------
 // The customer file with the data the caller may see [CS §6.6 steps 1–4]
 // ------------------------------------------------------------------------------------------------
-export async function getCustomerFile(req: AuthedRequest, id: string) {
+/**
+ * The one reading of the policy for one customer file: the customer (in full only when `basic` is allowed), his
+ * conversations, and one entry per kind of data the caller may see — `undefined` for a kind he may not, so it is absent
+ * from the page's JSON and from the print. Writes nothing: the page (`getCustomerFile`) logs its views, the print
+ * (`print.ts`, «تنزيل PDF» — DECISIONS §52 ط) its downloads (`logCustomerFileDownload`).
+ */
+export async function readCustomerFile(req: AuthedRequest, id: string) {
   if (!(await wide(req, 'cs.customers', 'view')) || !OID.test(id)) throw notFound();
   const customer = await csCustomerBase(id);
   if (!customer) throw notFound();
@@ -106,20 +112,12 @@ export async function getCustomerFile(req: AuthedRequest, id: string) {
   const can = (k: CsShareKind, what: 'view' | 'send' = 'view') => allows(policy[k][what], what === 'send' && level === 'executive' ? null : level);
   const viewConversations = !!(await perm(req, 'cs.conversations', 'view'));
   const conversations = viewConversations ? await listConversations(req, { customerId: id, page: 1, limit: 100 }) : { items: [], total: 0 };
-  const data: Record<string, unknown> = {};
-  if (can('contract')) {
-    const contracts = await contractsForShare(id);
-    data.contracts = contracts.map((c) => ({ ...c, canDownload: can('contract_file') && c.hasSignedFile, canSend: can('contract_file', 'send') && c.hasSignedFile }));
-    for (const c of contracts) await log(req, { customerId: id, action: 'view', dataKind: 'contract', recordType: 'sales_contract', recordId: c._id, recordNumber: c.code ?? c.number });
-  }
-  if (can('invoice')) {
-    const invoice = await lastInvoiceForShare(id);
-    data.lastInvoice = invoice ? { ...invoice, canDownload: can('invoice_file') && invoice.hasFile, canSend: can('invoice_file', 'send') && invoice.hasFile } : null;
-    if (invoice) await log(req, { customerId: id, action: 'view', dataKind: 'invoice', recordType: 'invoice', recordId: invoice._id, recordNumber: invoice.number });
-  }
+  const contracts = can('contract') ? (await contractsForShare(id)).map((c) => ({ ...c, canDownload: can('contract_file') && c.hasSignedFile, canSend: can('contract_file', 'send') && c.hasSignedFile })) : undefined;
+  const invoice = can('invoice') ? await lastInvoiceForShare(id) : undefined;
+  const lastInvoice = invoice ? { ...invoice, canDownload: can('invoice_file') && invoice.hasFile, canSend: can('invoice_file', 'send') && invoice.hasFile } : invoice;
   const [salesRequests, transfers] = can('requests') || can('weights') ? await Promise.all([requestsForShare(id), opsTransfersOf(id)]) : [[], []];
-  if (can('requests')) data.requests = await requestsOf(transfers, salesRequests);
-  if (can('weights')) {
+  const requests = can('requests') ? await requestsOf(transfers, salesRequests) : undefined;
+  const weightsOf = async () => {
     // The Sales requests' own weights; the transfers' come from the weights store below (never counted twice).
     const fromSales = salesRequests.filter((r) => r.weightKg).map((r) => ({ _id: r._id, number: r.number, receivedOn: r.completedAt, sourceLabel: r.typeAr, totalKg: r.weightKg as number, lines: [] as { materialName: string; weightKg: number }[] }));
     // QA-f FLW-14: and what Operations collected on the requests Customer Service transferred for this customer. The rows
@@ -127,28 +125,68 @@ export async function getCustomerFile(req: AuthedRequest, id: string) {
     const [fromSus, susKg, fromTransfers] = await Promise.all([weightsForShare(customer.partyId), weightsTotalForShare(customer.partyId), transferWeightsForShare(id, transfers.map((t) => t._id))]);
     const day = (d: unknown) => (typeof d === 'string' ? d : d ? new Date(new Date(d as Date).getTime() + 3 * 3600_000).toISOString().slice(0, 10) : '');
     const rows = [...fromTransfers.rows, ...fromSus, ...fromSales].sort((a, b) => day(b.receivedOn).localeCompare(day(a.receivedOn)));
-    data.weights = { rows, totalKg: fromTransfers.totalKg + susKg + fromSales.reduce((s, r) => s + (r.totalKg ?? 0), 0) };
-  }
-  if (can('certificates')) {
-    const rows = [...(await salesCertificates(id)), ...(await susCertificates(customer.partyId))];
-    data.certificates = rows.map((c) => ({ ...c, canDownload: true, canSend: can('certificates', 'send') }));
-  }
-  if (can('complaints')) data.complaints = conversations.items.filter((c) => c.type === 'complaint').map((c) => ({ _id: c._id, number: c.number, subject: c.subject, stateAr: c.stateAr, receivedAt: c.receivedAt, repeatedComplaint: c.repeatedComplaint }));
-  if (can('sales_log')) data.salesLog = (await csSalesLogMeta(id)).map((l) => ({ ...l, methodAr: COMMUNICATION_METHOD_AR[l.method as keyof typeof COMMUNICATION_METHOD_AR] ?? l.method }));
+    return { rows, totalKg: fromTransfers.totalKg + susKg + fromSales.reduce((s, r) => s + (r.totalKg ?? 0), 0) };
+  };
+  const weights = can('weights') ? await weightsOf() : undefined;
+  const certificates = can('certificates') ? [...(await salesCertificates(id)), ...(await susCertificates(customer.partyId))].map((c) => ({ ...c, canDownload: true, canSend: can('certificates', 'send') })) : undefined;
+  const complaints = can('complaints') ? conversations.items.filter((c) => c.type === 'complaint').map((c) => ({ _id: c._id, number: c.number, subject: c.subject, stateAr: c.stateAr, receivedAt: c.receivedAt, repeatedComplaint: c.repeatedComplaint })) : undefined;
+  const salesLog = can('sales_log') ? (await csSalesLogMeta(id)).map((l) => ({ ...l, methodAr: COMMUNICATION_METHOD_AR[l.method as keyof typeof COMMUNICATION_METHOD_AR] ?? l.method })) : undefined;
   return {
-    customer: can('basic') ? customer : { _id: customer._id, number: customer.number, kind: customer.kind, nameAr: customer.nameAr, segment: customer.segment, contacts: [] },
-    conversations: conversations.items,
+    // `basic` tells which of the two the customer is: in full, or only what names the file.
+    ...(can('basic') ? { basic: true as const, customer } : { basic: false as const, customer: { _id: customer._id, number: customer.number, kind: customer.kind, nameAr: customer.nameAr, segment: customer.segment, contacts: [] } }),
+    level,
+    conversations,
+    data: { contracts, lastInvoice, requests, weights, certificates, complaints, salesLog },
+    // The kinds the caller is not allowed to see, so the screen (and the print) can say why a section is missing.
+    hidden: CS_SHARE_KINDS.filter((k) => !can(k)),
+  };
+}
+export type CsCustomerFileRead = Awaited<ReturnType<typeof readCustomerFile>>;
+
+export async function getCustomerFile(req: AuthedRequest, id: string) {
+  const f = await readCustomerFile(req, id);
+  // «تسجيل عمليات الاطلاع» [CS §6.6]: each contract and the last invoice shown is a view row (DECISIONS §27 C3).
+  for (const c of f.data.contracts ?? []) await log(req, { customerId: id, action: 'view', dataKind: 'contract', recordType: 'sales_contract', recordId: c._id, recordNumber: c.code ?? c.number });
+  const invoice = f.data.lastInvoice;
+  if (invoice) await log(req, { customerId: id, action: 'view', dataKind: 'invoice', recordType: 'invoice', recordId: invoice._id, recordNumber: invoice.number });
+  return {
+    customer: f.customer,
+    conversations: f.conversations.items,
     counts: {
-      conversations: conversations.total,
-      open: conversations.items.filter((c) => c.open).length,
-      complaints: conversations.items.filter((c) => c.type === 'complaint').length,
+      conversations: f.conversations.total,
+      open: f.conversations.items.filter((c) => c.open).length,
+      complaints: f.conversations.items.filter((c) => c.type === 'complaint').length,
     },
-    data,
-    // The kinds the caller is not allowed to see, so the screen can say why a section is missing.
-    hidden: CS_SHARE_KINDS.filter((k) => !can(k)).map((k) => ({ kind: k, labelAr: CS_SHARE_KIND_AR[k] })),
-    can: { setSegment: !!level && level !== 'executive' },
+    // A kind the caller may not see is `undefined` here, so it is absent from the JSON answer.
+    data: f.data,
+    hidden: f.hidden.map((k) => ({ kind: k, labelAr: CS_SHARE_KIND_AR[k] })),
+    can: { setSegment: !!f.level && f.level !== 'executive' },
     segments: MKT_SEGMENTS.map((s) => ({ code: s, labelAr: MKT_SEGMENT_AR[s] })),
   };
+}
+
+/**
+ * «تنزيل PDF» of the customer file is a download of the customer's data [CS §6.6 «تسجيل عمليات الاطلاع والتنزيل
+ * والإرسال»; DECISIONS §52 ط]: one «download» row in the share log per kind of data the print holds — one per contract
+ * and one for the last invoice with its number, as the page's view rows — and no view row. Each row carries the note
+ * `CS_FILE_PRINT_NOTE_AR`, so the log and its export tell a print from a file's download. The files themselves
+ * (`contract_file`, `invoice_file`) are never in the print.
+ */
+export const CS_FILE_PRINT_NOTE_AR = 'ملف العميل PDF';
+export async function logCustomerFileDownload(req: AuthedRequest, id: string, f: CsCustomerFileRead) {
+  const d = f.data;
+  const row = (dataKind: CsShareKind, record?: { recordType: string; recordId: Id; recordNumber: string }) => log(req, { customerId: id, action: 'download', dataKind, note: CS_FILE_PRINT_NOTE_AR, ...record });
+  if (f.basic) await row('basic');
+  if (d.contracts) {
+    if (!d.contracts.length) await row('contract');
+    for (const c of d.contracts) await row('contract', { recordType: 'sales_contract', recordId: c._id, recordNumber: c.code ?? c.number });
+  }
+  if (d.lastInvoice !== undefined) await row('invoice', d.lastInvoice ? { recordType: 'invoice', recordId: d.lastInvoice._id, recordNumber: d.lastInvoice.number } : undefined);
+  if (d.requests) await row('requests');
+  if (d.weights) await row('weights');
+  if (d.certificates) await row('certificates');
+  if (d.complaints) await row('complaints');
+  if (d.salesLog) await row('sales_log');
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -261,6 +299,8 @@ export async function listShareLog(req: AuthedRequest, q: ListCsShareLogQuery) {
       customerName: customers.get(String(r.customerId))?.nameAr ?? '',
       customerNumber: customers.get(String(r.customerId))?.number ?? '',
       byName: r.byName ?? '',
+      // A send's accompanying message, or the marker of a print of the file (`CS_FILE_PRINT_NOTE_AR`).
+      note: r.note ?? '',
     })),
     total,
     page: q.page,

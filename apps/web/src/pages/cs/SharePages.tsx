@@ -28,6 +28,8 @@ interface LogRow {
   customerName: string;
   customerNumber: string;
   byName: string;
+  /** A send's accompanying message, or the marker of a print of the customer file (DECISIONS §52 rule 9). */
+  note: string;
 }
 export function ShareLogPage() {
   const { t } = useTranslation();
@@ -84,6 +86,7 @@ export function ShareLogPage() {
               <Td>
                 {r.dataKindAr}
                 {r.recordNumber && <div className="text-xs text-slate-500 tabular">{r.recordNumber}</div>}
+                {r.note && <div className="line-clamp-2 text-xs text-slate-500">{r.note}</div>}
               </Td>
               <Td>
                 <Link to={`/cs/customers/${r.customerId}`} className="text-brand-700 hover:underline">
