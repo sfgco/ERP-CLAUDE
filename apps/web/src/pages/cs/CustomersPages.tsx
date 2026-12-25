@@ -9,6 +9,7 @@ import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, FormActions, activeFilterCount } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
+import { PdfButton } from '@/shared/ui/PdfButton';
 import { kg, query, sar, useCsMeta, type CustomerFile, type ShareFileKind } from './_data';
 import { ConversationItem, Row, Stat, TAP } from './_ui';
 import { CustomerSearch, NewCustomerDialog } from './CustomerPicker';
@@ -67,6 +68,8 @@ export function CsCustomerPage() {
             <Link to={`/cs/share-log?customerId=${c._id}`} className={`text-sm text-brand-700 hover:underline ${TAP}`}>
               {t('cs.share.logTitle')}
             </Link>
+            {/* The file as the share policy lets this reader see it; each print is a logged download (DECISIONS §52). */}
+            <PdfButton kind="cs.customer-file" id={c._id} />
             {meta.data?.can.createConversation && <Button onClick={() => setTalking(true)}>{t('cs.inbox.new')}</Button>}
           </>
         }
