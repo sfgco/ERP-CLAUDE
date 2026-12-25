@@ -124,11 +124,11 @@ export function registerCsReports(): void {
   );
   register(
     'cs.report.share_log',
-    [datetime('at', 'الوقت'), plain('action', 'العملية'), plain('kind', 'نوع المعلومة'), plain('recordNumber', 'رقم السجل'), plain('customer', 'العميل'), plain('channel', 'القناة'), plain('byName', 'الموظف')],
+    [datetime('at', 'الوقت'), plain('action', 'العملية'), plain('kind', 'نوع المعلومة'), plain('recordNumber', 'رقم السجل'), plain('customer', 'العميل'), plain('channel', 'القناة'), plain('byName', 'الموظف'), plain('note', 'ملاحظة')],
     async (f, limit) => {
       const rows = await CsShareLog.find({ ...window(f, 'at') }).sort({ at: 1 }).limit(limit).lean();
       const cards = await csCustomerCards(rows.map((r) => r.customerId));
-      return rows.map((r) => ({ at: r.at, action: CS_SHARE_ACTION_AR[r.action as keyof typeof CS_SHARE_ACTION_AR], kind: CS_SHARE_KIND_AR[r.dataKind as keyof typeof CS_SHARE_KIND_AR] ?? r.dataKind, recordNumber: r.recordNumber ?? '', customer: cards.get(String(r.customerId))?.nameAr ?? '', channel: r.channel ? (CS_CHANNEL_AR[r.channel as keyof typeof CS_CHANNEL_AR] ?? r.channel) : '', byName: r.byName ?? '' }));
+      return rows.map((r) => ({ at: r.at, action: CS_SHARE_ACTION_AR[r.action as keyof typeof CS_SHARE_ACTION_AR], kind: CS_SHARE_KIND_AR[r.dataKind as keyof typeof CS_SHARE_KIND_AR] ?? r.dataKind, recordNumber: r.recordNumber ?? '', customer: cards.get(String(r.customerId))?.nameAr ?? '', channel: r.channel ? (CS_CHANNEL_AR[r.channel as keyof typeof CS_CHANNEL_AR] ?? r.channel) : '', byName: r.byName ?? '', note: r.note ?? '' }));
     },
   );
 }
