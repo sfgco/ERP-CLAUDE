@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { CustomerCodeKind } from '@eayni/shared';
 import { usePrefs } from '@/lib/preferences';
 import { Badge, Card, EmptyState } from '@/shared/ui';
+import { PdfButton } from '@/shared/ui/PdfButton';
 import { STATE_TONE, type CodeState } from '../coding/_data';
 import { TAP_BLOCK } from './_mobile';
 
@@ -44,17 +45,23 @@ export function codeNote(c: Pick<CustomerCode, 'state' | 'amendsCode' | 'amended
   return null;
 }
 
+/** The card's printable page (`core/print`, registered by Sales' `print.ts`); its id is the customer's. */
+export const CUSTOMER_DOCUMENTS_PRINT = 'sales.customer-documents';
+
 /**
  * «مستندات العميل» on the customer file [POL-ADM-001; DECISIONS §47, §52 ح]: every official code the customer's documents
  * had — the live one, one superseded by «إصدار معدّل», one cancelled with its reason — read from «سجل الترميز», and the
  * documents still before their approval with their own state and «يصدر الرمز عند الاعتماد» in place of a code. The API
  * lists only the documents the caller may see on their own lists, so each row opens its page; `null` means he may see
- * none of them.
+ * none of them. «تنزيل PDF» in the header prints the same rows for the same reader [DECISIONS §52 ط] — once the card
+ * has loaded, an empty one too; not when he may see none of the lists.
  */
 export function CustomerCodesCard({
+  customerId,
   codes,
   pending = null,
 }: {
+  customerId: string;
   codes: CustomerCode[] | null;
   pending?: CustomerCodePending[] | null;
 }) {
@@ -62,7 +69,10 @@ export function CustomerCodesCard({
   const { formatDate } = usePrefs();
   const waiting = pending ?? [];
   return (
-    <Card title={t('sales.customers.docs.codes')}>
+    <Card
+      title={t('sales.customers.docs.codes')}
+      actions={codes !== null ? <PdfButton kind={CUSTOMER_DOCUMENTS_PRINT} id={customerId} /> : undefined}
+    >
       {codes === null ? (
         <p className="text-sm text-slate-500">{t('sales.customers.docs.noAccess')}</p>
       ) : !codes.length && !waiting.length ? (
